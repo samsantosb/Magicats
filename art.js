@@ -1,10 +1,19 @@
+import { gouache, tailoring } from "./atelier.js";
 import { breeds, appearance } from "./breeds.js";
 import { trunks, daylight } from "./geometry.js";
 import * as T from "three";
-import { seasonAt, seasonTicks, classes, colors, radius, areas } from "./sim";
+import {
+  rollTicks,
+  seasonAt,
+  seasonTicks,
+  classes,
+  colors,
+  radius,
+  areas,
+} from "./sim";
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
 document.body.prepend(renderer.domElement);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 150);
 const sun = new T.DirectionalLight(0xffebbf, 2.1);
@@ -34,9 +43,10 @@ function shape(g, c, x, y, z, a, b, d, type = "ball", top = 0.01, n = 10) {
             ? new T.TorusGeometry(1, top, 5, 64)
             : new T.CylinderGeometry(top, 1, 1, n),
     );
-  if (!mats.has(c))
+  const materialKey = type === "rock" ? "facet:" + c : c;
+  if (!mats.has(materialKey))
     mats.set(
-      c,
+      materialKey,
       c[0] === "!"
         ? new T.MeshBasicMaterial({ color: c.slice(1) })
         : new T.MeshStandardMaterial({
@@ -44,7 +54,7 @@ function shape(g, c, x, y, z, a, b, d, type = "ball", top = 0.01, n = 10) {
             flatShading: type === "rock",
           }),
     );
-  let o = new T.Mesh(geo.get(key), mats.get(c));
+  let o = new T.Mesh(geo.get(key), mats.get(materialKey));
   g.add(o);
   o.position.set(x, y, z);
   o.scale.set(a, b, d);
@@ -59,86 +69,101 @@ const ring = (g, c, y, r, w) => {
 };
 // Warm lit planes, violet half-tones and a narrow ink edge on the silhouette.
 const painted = new Map();
+const softBall = new T.SphereGeometry(1, 32, 22);
 function paintCoat(obj) {
+  if (
+    obj.isMesh &&
+    obj.geometry.type === "SphereGeometry" &&
+    obj.scale.x >= 0.07
+  )
+    obj.geometry = softBall;
   if (!obj.isMesh || !obj.material.isMeshStandardMaterial) return;
   const key = obj.material;
   if (!painted.has(key)) {
     const m = key.clone();
-    m.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <opaque_fragment>",
-        `
- float rimLight=clamp(dot(normal,vec3(0.,0.,1.)),0.,1.);
- float brushLight=dot(normal,normalize(vec3(-.48,.82,.42)));
- vec3 shade=mix(vec3(.44,.39,.58),vec3(.82,.70,.76),smoothstep(-.31,-.22,brushLight));
- shade=mix(shade,vec3(1.16,1.02,.83),smoothstep(.17,.24,brushLight));
- vec3 flatPaint=diffuseColor.rgb*shade;
- flatPaint+=vec3(.14,.089,.038)*smoothstep(.81,.89,brushLight);
- outgoingLight=mix(flatPaint,outgoingLight,.23);
- outgoingLight=mix(vec3(.048,.022,.042),outgoingLight,smoothstep(.07,.24,rimLight));
- #include <opaque_fragment>
- `,
-      );
-    };
+    m.onBeforeCompile = gouache;
     painted.set(key, m);
   }
   obj.material = painted.get(key);
 }
 // Paint directly on the curved head so markings follow every turn and blink.
 const faces = new Map();
-function faceGeometry(kind) {
+function portraitMaterial(kind) {
   if (faces.has(kind)) return faces.get(kind);
-  const { fur, mark, bib } = breeds[kind],
-    base = new T.Color(fur),
+  const { fur, mark, bib } = breeds[kind];
+  const base = new T.Color(fur),
     dark = new T.Color(mark),
-    light = new T.Color(bib);
-  const head = new T.SphereGeometry(1, 88, 56),
-    pos = head.attributes.position,
-    rgb = [];
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i),
-      y = pos.getY(i),
-      z = pos.getZ(i),
-      w = Math.abs(x);
-    const c = base.clone();
-    if (kind === 7)
-      c.lerp(
-        dark,
-        Math.min(1, Math.max(0, (z + 0.13 - y * 0.18 - 0.69) * 3.5)),
-      );
-    if (kind === 8) {
-      if (x < -0.08 + 0.16 * Math.sin(y * 6) && y > -0.19 + x * 0.21)
-        c.set("#ee863a");
-      if (x > 0.28 + 0.1 * Math.sin(y * 7) && y > 0.09 - 0.14 * x) c.copy(dark);
-      if (z < -0.36 && x < 0.34) c.copy(dark);
-    }
-    if (kind === 3 && y < 0.14 - 1.45 * w + 0.035 * Math.sin(x * 13))
-      c.copy(light);
-    if ([1, 4, 5].includes(kind)) {
-      if (y < -0.18 - w * 0.47 && z > 0) c.copy(light);
+    light = new T.Color(bib),
+    c = new T.Color(),
+    apricot = new T.Color("#ee863a");
+  const width = 768,
+    height = 384,
+    data = new Uint8Array(width * height * 4);
+  // Three sphere UVs, painted independently of the triangulation.
+  for (let row = 0; row < height; row++) {
+    const latitude = ((row + 0.5) / height - 0.5) * Math.PI;
+    const r = Math.cos(latitude),
+      y = Math.sin(latitude);
+    for (let col = 0; col < width; col++) {
+      const a = ((col + 0.5) * Math.PI * 2) / width;
+      const x = -Math.cos(a) * r,
+        z = Math.sin(a) * r,
+        w = Math.abs(x);
+      c.copy(base);
+      if (kind === 7)
+        c.lerp(
+          dark,
+          Math.min(1, Math.max(0, (z + 0.13 - y * 0.18 - 0.69) * 3.5)),
+        );
+      if (kind === 8) {
+        if (x < -0.08 + 0.16 * Math.sin(y * 6) && y > -0.19 + x * 0.21)
+          c.copy(apricot);
+        if (x > 0.28 + 0.1 * Math.sin(y * 7) && y > 0.09 - 0.14 * x)
+          c.copy(dark);
+        if (z < -0.36 && x < 0.34) c.copy(dark);
+      }
+      if (kind === 3 && y < 0.14 - 1.45 * w + 0.035 * Math.sin(x * 13))
+        c.copy(light);
+      if ([1, 4, 5].includes(kind)) {
+        if (y < -0.18 - w * 0.47 && z > 0) c.copy(light);
+        if (
+          (y > 0.19 && w < 0.012 + (y - 0.19) * 0.31) ||
+          (y > 0.24 &&
+            Math.abs(w - 0.24 - y * 0.16) <
+              Math.min(0.09, (y - 0.24) * 0.42 + 0.006))
+        )
+          c.copy(dark);
+        if (
+          (w > 0.66 &&
+            Math.abs(y - 0.31 * w + 0.27) < 0.082 * (w - 0.55) * 3) ||
+          (w > 0.7 && Math.abs(y - 0.28 * w + 0.49) < 0.055)
+        )
+          c.copy(dark);
+      }
       if (
-        (y > 0.19 && w < 0.056 + (y - 0.19) * 0.13) ||
-        (y > 0.24 && Math.abs(w - 0.24 - y * 0.16) < 0.082)
+        kind === 2 &&
+        z > 0.65 &&
+        w < 0.33 &&
+        Math.abs(y - 0.41 - w * w * 1.5) < 0.024
       )
-        c.copy(dark);
-      if (
-        (w > 0.66 && Math.abs(y - 0.31 * w + 0.27) < 0.082 * (w - 0.55) * 3) ||
-        (w > 0.7 && Math.abs(y - 0.28 * w + 0.49) < 0.055)
-      )
-        c.copy(dark);
+        c.lerp(dark, 0.38);
+      const k = (row * width + col) * 4;
+      c.convertLinearToSRGB();
+      data[k] = Math.round(c.r * 255);
+      data[k + 1] = Math.round(c.g * 255);
+      data[k + 2] = Math.round(c.b * 255);
+      data[k + 3] = 255;
     }
-    if (
-      kind === 2 &&
-      z > 0.65 &&
-      w < 0.33 &&
-      Math.abs(y - 0.41 - w * w * 1.5) < 0.024
-    )
-      c.lerp(dark, 0.38);
-    rgb.push(c.r, c.g, c.b);
   }
-  head.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
-  faces.set(kind, head);
-  return head;
+  const map = new T.DataTexture(data, width, height);
+  map.colorSpace = T.SRGBColorSpace;
+  map.generateMipmaps = true;
+  map.minFilter = T.LinearMipmapLinearFilter;
+  map.magFilter = T.LinearFilter;
+  map.needsUpdate = true;
+  const m = new T.MeshStandardMaterial({ map });
+  faces.set(kind, m);
+  return m;
 }
 const facePaint = new T.MeshStandardMaterial({ vertexColors: true });
 // A continuous tapered tube with local pivot at the root. Share immutable
@@ -157,7 +182,7 @@ function makeTail(kind, fur, stripe, toe, width) {
       new T.Vector3(coon ? 0.57 : 0.43, coon ? 0.98 : 0.84, 0.035),
       new T.Vector3(coon ? 0.43 : 0.32, coon ? 1.01 : 0.87, 0.085),
     ]);
-    const geo = new T.TubeGeometry(spine, 44, 1, 12, false);
+    const geo = new T.TubeGeometry(spine, 64, 1, 20, false);
     const pos = geo.attributes.position,
       rgb = [];
     for (let i = 0; i < pos.count; i++) {
@@ -219,8 +244,12 @@ function cat(g, id, kind = 0) {
     feet.push(limb(ink, i * 0.22, 0.125, 0.12, 0.158, 0.13, 0.21));
     feet.push(limb(toe, i * 0.22, 0.14, 0.24, 0.14, 0.105, 0.12));
   }
-  disc(g, coat, 0.58, 0.56, 0.8, 0.54, 12);
-  disc(g, trim, 0.205, 0.57, 0.055, 0.98, 12);
+  const fabric = (parent, color, geometry) => {
+    const mesh = shape(parent, color, 0, 0, 0, 1, 1, 1);
+    mesh.geometry = geometry;
+  };
+  fabric(g, coat, tailoring.robe);
+  fabric(g, trim, tailoring.hem);
   limb(ink, 0, 0.59, 0.353, 0.155, 0.38, 0.09);
   for (let i of [-1, 1]) {
     limb(coat, i * 0.41, 0.64, 0, 0.19, 0.32, 0.22).rotation.z = i * 0.45;
@@ -237,7 +266,8 @@ function cat(g, id, kind = 0) {
   }
   limb(coat, 0, 0.96, 0, 0.55, 0.19, 0.48);
   limb(trim, 0, 0.878, 0.463, 0.136, 0.143, 0.07, "rock");
-  limb(gem, 0, 0.88, 0.52, 0.08, 0.095, 0.038, "rock");
+  limb(gem, 0, 0.88, 0.52, 0.08, 0.095, 0.038);
+  const headStart = g.children.length;
   const face = limb(
     fur,
     0,
@@ -248,8 +278,7 @@ function cat(g, id, kind = 0) {
     0.54,
   );
   if (kind) {
-    face.geometry = faceGeometry(kind);
-    face.material = facePaint;
+    face.material = portraitMaterial(kind);
   }
   const ears = [];
   for (const i of [-1, 1]) {
@@ -456,31 +485,17 @@ function cat(g, id, kind = 0) {
           0.012,
         ).rotation.z = i * (0.12 - j * 0.32);
   }
-  limb("#71394a", 0, 1.28, 0.562, 0.067, 0.045, 0.038, "rock");
+  limb("#71394a", 0, 1.28, 0.562, 0.067, 0.045, 0.038);
   const hat = group(g, 0, 1.825, -0.056);
   hat.rotation.z = -0.095;
   hat.rotation.x = -0.11;
-  disc(hat, trim, 0, 0.95, 0.058, 0.985, 20);
-  disc(hat, coat, 0.055, 0.94, 0.097, 0.96, 20);
-  disc(hat, coat, 0.41, 0.675, 0.72, 0.5, 12);
-  disc(hat, ink, 0.196, 0.647, 0.18, 0.88, 12);
-  disc(hat, trim, 0.275, 0.606, 0.043, 0.93, 12);
-  let tip = group(hat, 0.119, 0.867);
-  tip.rotation.z = -0.55;
-  disc(tip, coat, 0.052, 0.36, 0.54, 0.44, 12);
-  shape(
-    hat,
-    coat,
-    0.457,
-    1.091,
-    0,
-    0.174,
-    0.47,
-    0.164,
-    "cone",
-    0.02,
-    10,
-  ).rotation.z = -1.72;
+  if (id === 0) {
+    fabric(hat, trim, tailoring.piping);
+    fabric(hat, coat, tailoring.brim);
+    fabric(hat, coat, tailoring.crown);
+    disc(hat, ink, 0.196, 0.682, 0.18, 0.91, 48);
+    disc(hat, trim, 0.275, 0.643, 0.043, 0.96, 48);
+  }
   shape(hat, trim, 0.692, 1.015, 0, 0.083, 0.102, 0.083, "rock");
   shape(hat, trim, 0, 0.219, 0.64, 0.159, 0.174, 0.066, "rock");
   shape(hat, gem, 0, 0.222, 0.69, 0.102, 0.12, 0.055, "rock");
@@ -496,6 +511,7 @@ function cat(g, id, kind = 0) {
       0.03,
       "rock",
     );
+  const headEnd = g.children.length;
   const rod = group(g, -0.62, 0.54, 0.23);
   rod.rotation.z = 0.16;
   disc(rod, "#79453c", 0.19, 0.045, 1.46, 1, 8);
@@ -682,6 +698,7 @@ function cat(g, id, kind = 0) {
         0.093,
       );
   }
+  const accentStart = g.children.length;
   for (const side of [-1, 1]) {
     limb(trim, side * 0.137, 1.673, 0.472, 0.018, 0.084, 0.018).rotation.z =
       side * 0.49;
@@ -702,8 +719,17 @@ function cat(g, id, kind = 0) {
     eye.scale.multiplyScalar(bare ? 1.42 : 1.24);
     if (orange) eye.scale.y *= 0.86;
     eye.userData.height = eye.scale.y;
+    eye.userData.offset = eye.position.y - 1.423;
   }
 
+  const headParts = g.children
+    .slice(headStart, headEnd)
+    .concat(g.children.slice(accentStart));
+  const head = group(g, 0, 1.4, 0);
+  for (const part of headParts) {
+    part.position.y -= 1.4;
+    head.add(part);
+  }
   g.userData.animate = (time, moving, cast, hit) => {
     const stride = Math.sin(g.userData.stride || 0),
       run = Number(moving),
@@ -723,7 +749,15 @@ function cat(g, id, kind = 0) {
     rod.rotation.z = 0.16 + 0.71 * prep - 0.48 * lift;
     hat.rotation.x = -0.11 + 0.24 * lift - 0.17 * prep;
     const blink = Math.pow(Math.max(0, Math.cos(time * 1.73 + id)), 160);
-    eyes.forEach((o) => (o.scale.y = o.userData.height * (1 - 0.95 * blink)));
+    head.rotation.z = 0.045 * Math.sin(time * 1.39 + id) + run * stride * 0.035;
+    head.rotation.x =
+      0.024 * Math.sin(time * 2.4 + kind) + prep * 0.09 - lift * 0.065;
+    head.rotation.y = 0.065 * Math.sin(time * 1.09 + kind) * (1 - run);
+    eyes.forEach((o) => {
+      const open = 1 - 0.95 * blink;
+      o.scale.y = o.userData.height * open;
+      o.position.y = 0.023 + o.userData.offset * open;
+    });
     tail.rotation.x =
       (bare ? 0.34 : 0.23) * Math.sin(time * (coon ? 2.1 : 3) + id) -
       0.16 * run;
@@ -1051,6 +1085,13 @@ let playing = false,
   scale;
 function resize() {
   aspect = innerWidth / innerHeight;
+  const budget = playing ? 3000000 : 4300000;
+  const sample = Math.min(
+    2,
+    Math.max(devicePixelRatio, playing ? 1.2 : 1.65),
+    Math.max(1, Math.sqrt(budget / (innerWidth * innerHeight))),
+  );
+  if (renderer.getPixelRatio() !== sample) renderer.setPixelRatio(sample);
   renderer.setSize(innerWidth, innerHeight);
   scale = playing
     ? Math.min(43.9 / aspect, Math.min(16, Math.max(11.2, 12 / aspect)))
@@ -1076,7 +1117,7 @@ export function preview(id, kind) {
   playing = false;
   hero.clear();
   cat(hero, id, appearance(kind));
-  hero.scale.setScalar(1.32);
+  hero.scale.setScalar(id === 0 ? 1.23 : 1.32);
   resize();
 }
 export function arena(s, me, looks) {
@@ -1323,6 +1364,21 @@ export function draw(s, time) {
         (a.userData.impact =
           (a.userData.impact || 0) * (1 - blend) + blend * (c.hit / 8)),
       );
+      if (!c.dummy) {
+        body.rotation.order = "YXZ";
+        if (c.rolling) {
+          const progress = 1 - c.rolling / rollTicks;
+          const arc = Math.sin(progress * Math.PI);
+          const spin = progress * Math.PI * 2;
+          body.rotation.y = c.angle;
+          body.rotation.x = spin;
+          body.scale.y *= 1 - 0.25 * arc;
+          const pivot = 1.22 * body.scale.y;
+          body.position.y += pivot * (1 - Math.cos(spin)) + 0.3 * arc;
+          body.position.x = -pivot * Math.sin(spin) * Math.sin(c.angle);
+          body.position.z = -pivot * Math.sin(spin) * Math.cos(c.angle);
+        } else body.position.x = body.position.z = 0;
+      }
       if (c.skin === 2 || c.skin === 3)
         body.position.y +=
           (a.userData.rise || 0) * (0.45 + 0.15 * Math.sin(time * 4));

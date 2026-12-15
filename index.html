@@ -19,7 +19,11 @@
         <div id="traits"></div>
         <div id="stats"></div>
         <div id="powers"></div>
-        <h3>MODO DE BATALHA</h3>
+        <div id="movement" role="group" aria-label="Movimento">
+          <b>Movimento</b
+          ><button id="moba" title="Clique direito para andar">MOBA</button
+          ><button id="wasd" title="Andar com W, A, S e D">WASD</button>
+        </div>
         <div id="modes"></div>
         <div id="training">
           <button id="play">Batalha com bots</button
@@ -68,20 +72,26 @@
           <div id="keys"></div>
           <div class="globe" id="special">
             <div class="fluid"></div>
-            <b id="timer"></b><em>ESPAÇO</em>
+            <b id="timer"></b><em>Z</em>
           </div>
         </div>
-        <span>Direito move　·　S para　·　Q lança　·　E em si　·　C limpa</span>
+        <span id="commands"
+          ><b id="hint"></b> · Tab troca　<b id="roll"></b>　Z especial · Q
+          lança · E em si</span
+        >
       </footer>
     </div>
     <dialog>
       <h2>Como jogar</h2>
       <p>
-        <b>Clique direito</b> marca o destino no chão ou minimapa. Segure para
-        seguir o cursor. S para. Combine até três elementos com as teclas
-        <b>1, 2, 3 e 4</b> da barra. Q ou clique esquerdo lança na mira. E
-        conjura em você. C limpa a fila. Espaço usa a especial sem gastar a
-        fila. Fogo e gelo se anulam.
+        <b>WASD</b> move pelo teclado com mira livre. Tab alterna os controles
+        durante a luta. Em <b>MOBA</b>, o clique direito marca o destino no chão
+        ou minimapa. Segure para seguir o cursor. S para. Combine até três
+        elementos com as teclas <b>1, 2, 3 e 4</b> da barra. Q ou clique
+        esquerdo lança na mira. E conjura em você. C limpa a fila. Espaço rola a
+        cada 1 s na direção das teclas ou da mira. Z usa a especial sem gastar a
+        fila. Fogo e gelo se anulam. Sem combinação, Q usa a afinidade do mago.
+        Terra dispara um seixo com Q e ergue a muralha com 4 + Q.
       </p>
       <p>
         <b>12 · Alvo direto　24 · Laço</b><br />Passe o cursor sobre um inimigo
@@ -111,7 +121,7 @@
         O anel dourado mostra o acúmulo de usos. Se um elemento for usado seis
         vezes em quatro segundos, ele recarrega por três segundos. Cada
         repetição conta. Preparar ou limpar a fila não gasta usos. Cada ponto de
-        Especial reduz em um segundo a recarga base de 30 segundos.
+        Especial reduz em um segundo a recarga base de 37 segundos.
       </p>
       <p>
         Segure Q ou o clique esquerdo para repetir projéteis, jatos, raios e

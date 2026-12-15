@@ -922,6 +922,16 @@ export function projectile(ctx, p, u, time) {
     if (p.type === "fireball") {
       fire(0, 0, u * 0.52, 0, t);
       flameCrest(0, 0, u * 0.69, 0, t * 0.52);
+    } else if (p.type === "orb" && p.ids[0] === 6) {
+      local(0, 0, t * 0.54, () => basalt(0, u * 0.31, u * 0.44, 0, "#ffce66"));
+      for (let j = 0; j < 3; j++)
+        shard(
+          -u * (0.6 + j * 0.39),
+          u * 0.18 * sin(t + j * 3),
+          u * (0.2 - j * 0.04),
+          pi,
+          "#e7a767",
+        );
     } else if (p.type === "shards") {
       shard(0, 0, u * 0.69, pi, "#3baced");
       shard(-u * 0.21, u * 0.08, u * 0.36, pi + 0.45, "#80ffff");

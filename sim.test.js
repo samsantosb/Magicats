@@ -190,7 +190,7 @@ test("dummy stays put, counts damage and never ends the match", () => {
   assert.equal(s.cats[1].x, 2);
   assert.ok(!s.end);
 });
-test("Space consumes independent cooldown, preserves rollback with late command", () => {
+test("Z consumes independent cooldown, preserves rollback with late command", () => {
   for (let id = 0; id < builds.length; id++) {
     const a = new Rollback(practice(id), [0]),
       b = new Rollback(practice(id), [0]);
@@ -256,8 +256,8 @@ test("number keys resolve to the current mage and never accept legacy slots", ()
     "meteor",
     "sun",
     "void",
-    "garden",
-    "garden",
+    "cyclone",
+    "crag",
     "garden",
   ];
   for (const [i, b] of builds.entries()) {
@@ -656,7 +656,7 @@ test("selection ratings match movement, health, special recovery and damage in a
     step(s, [idle, idle]);
     assert.equal(t.hp, b.hp - Math.round((b.power * (100 - b.def)) / 100));
     cast(s, 10);
-    assert.equal(c.ultimate, (30 - specialScore(skin)) * 60);
+    assert.equal(c.ultimate, (37 - specialScore(skin)) * 60);
   }
 });
 
@@ -774,4 +774,71 @@ test("demon's shadow beam overheats only after twelve shots", () => {
   }
   assert.ok(c.slots[0].lock);
   assert.equal(c.hp, c.max);
+});
+import { rollCode, rollTicks, rollCooldown } from "./sim.js";
+test("roll travels on a fixed diagonal, ignores spell heat and recharges independently", () => {
+  const s = practice(4),
+    c = s.cats[0];
+  c.slots[0].lock = 120;
+  c.cd = 32;
+  c.ultimate = 240;
+  const roll = [0, 0, 1, -1, rollCode];
+  step(s, [roll, idle]);
+  assert.equal(c.rollCD, rollCooldown);
+  for (let t = 1; t < rollTicks; t++) step(s, [[0, 1, 0, 1, 0], idle]);
+  assert.ok(Math.abs(c.x + 5 - 4.5 / Math.sqrt(2)) < 1e-6);
+  assert.ok(Math.abs(c.y + 4.5 / Math.sqrt(2)) < 1e-6);
+  assert.equal(c.rolling, 0);
+  assert.equal(c.dodge, 0);
+  assert.equal(c.cd, 32 - rollTicks);
+  assert.equal(c.ultimate, 240 - rollTicks);
+  assert.equal(c.slots[0].lock, 120 - rollTicks);
+  for (let t = rollTicks; t < rollCooldown; t++) step(s, [roll, idle]);
+  assert.equal(c.rollCD, 1);
+  step(s, [roll, idle]);
+  assert.equal(c.rollCD, rollCooldown);
+});
+test("roll cannot escape roots or freeze and a late roll replays exactly once", () => {
+  for (const k of ["snare", "freeze"]) {
+    const s = practice(0);
+    s.cats[0][k] = 10;
+    cast(s, rollCode);
+    assert.equal(s.cats[0].rollCD, 0);
+  }
+  const a = new Rollback(duel(), [0, 1]),
+    b = new Rollback(duel(), [0, 1]),
+    roll = [0, 0, 0, 1, rollCode];
+  for (let t = 0; t < 25; t++)
+    for (const game of [a, b]) {
+      if (game === a || t !== 2) game.put(t, 0, t === 2 ? roll : idle);
+      game.put(t, 1, idle);
+      game.advance();
+    }
+  b.put(2, 0, roll);
+  assert.deepEqual(b.s, a.s);
+  assert.equal(b.corrections, 1);
+});
+import { primaryCode, affinity as primaryElements } from "./sim.js";
+test("each unqueued spell uses the mage affinity and Terra keeps its wall", () => {
+  const names = new Set();
+  for (const [id, b] of builds.entries()) {
+    const p = spell(id, primaryCode(id));
+    assert.deepEqual(p.ids, [primaryElements[id]]);
+    assert.ok(spell(id, -primaryCode(id)));
+    names.add(p.name);
+    assert.deepEqual(spell(id, b.rite).ids, Array(3).fill(primaryElements[id]));
+  }
+  assert.equal(names.size, 7);
+  const s = practice(5),
+    c = s.cats[0];
+  cast(s, primaryCode(5));
+  assert.equal(s.shots[0].name, "Seixo lunar");
+  assert.equal(c.slots[3].uses.length, 1);
+  c.cd = 0;
+  cast(s, 4);
+  assert.ok(s.effects.some((e) => e.type === "wall"));
+  assert.equal(c.slots[3].uses.length, 2);
+  c.cd = 0;
+  cast(s, -primaryCode(5));
+  assert.ok(c.guard > 0);
 });

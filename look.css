@@ -1258,3 +1258,55 @@ main {
     top: 20px;
   }
 }
+#movement {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 8px auto;
+  color: #ffe3a1;
+  font: bold 12px Georgia;
+}
+#movement b {
+  margin-right: 5px;
+  letter-spacing: 0.5px;
+}
+#movement button {
+  padding: 5px 14px;
+  font: bold 11px system-ui;
+  border-radius: 16px;
+  background: #112d38;
+  color: #f3e0af;
+  border: 1px solid #b49968;
+}
+#movement button[aria-pressed="true"] {
+  background: linear-gradient(#fff3bf, #e6ac53);
+  color: #36241b;
+  box-shadow: 0 1px 6px #dfab5266;
+}
+#hud footer #commands {
+  grid-column: 1/-1;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+#roll {
+  display: inline-block;
+  border: 1px solid #eacb83;
+  border-radius: 10px;
+  min-width: 93px;
+  color: #fff1cf;
+  background: linear-gradient(
+    to right,
+    #377969 var(--fill),
+    #172f37 var(--fill)
+  );
+  padding: 3px 5px;
+}
+@media (max-height: 730px) {
+  #movement {
+    margin: 4px auto;
+  }
+  #movement button {
+    padding: 3px 12px;
+  }
+}

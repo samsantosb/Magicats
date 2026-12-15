@@ -14,7 +14,10 @@ import {
   seasonAt,
   seasonTicks,
   canMark,
+  primaryCode,
   meleeCode,
+  rollCode,
+  rollCooldown,
   transformed,
   affinity,
   stab,
@@ -269,7 +272,7 @@ buttons("skins", classes, (i) => {
     )
     .join("");
   $("stats").lastElementChild.title =
-    "Cada ponto reduz em 1 s a recarga base de 30 s.";
+    "Cada ponto reduz em 1 s a recarga base de 37 s.";
   $("title").textContent = classes[i][0] + " Mage";
   $("powers").innerHTML = powers(i);
   $("recipes").textContent = [
@@ -330,6 +333,8 @@ function launch(skins, humans, index, training = false) {
   $("radar").dataset.pickups = "";
   $("radar").innerHTML = skins.map(() => "<i></i>").join("");
 
+  directions.clear();
+  rollAim = null;
   held = 0;
   $("reset").hidden = !training;
   queue = "";
@@ -477,7 +482,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v15-" + code,
+  let id = "magicats-sam-v16-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -515,10 +520,59 @@ $("begin").onclick = () => {
   if (!host || players.length !== count(mode)) return;
   nextRound();
 };
+const directions = new Set();
+let keyboardMove = false,
+  rollAim = null;
+function setMovement(wasd) {
+  keyboardMove = wasd;
+  directions.clear();
+  destination = null;
+  steering = false;
+  $("wasd").setAttribute("aria-pressed", String(wasd));
+  $("moba").setAttribute("aria-pressed", String(!wasd));
+  $("hint").textContent = wasd ? "WASD" : "MOBA";
+  try {
+    localStorage.setItem("magicats.movement", wasd ? "wasd" : "moba");
+  } catch {}
+}
+try {
+  keyboardMove = localStorage.getItem("magicats.movement") === "wasd";
+} catch {}
+setMovement(keyboardMove);
+$("wasd").onclick = () => setMovement(true);
+$("moba").onclick = () => setMovement(false);
+const direction = () => [
+  Number(directions.has("KeyD")) - Number(directions.has("KeyA")),
+  Number(directions.has("KeyS")) - Number(directions.has("KeyW")),
+];
 onkeydown = (e) => {
   if (document.querySelector("dialog[open]")) return;
   if (finished && e.code === "Escape") return leave();
-  if (!running || e.repeat) return;
+  if (!running || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (["Tab", "Space"].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === "Tab") {
+    setMovement(!keyboardMove);
+    return;
+  }
+  if (keyboardMove && ["KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) {
+    directions.add(e.code);
+    return;
+  }
+  if (e.code === "Space") {
+    const c = game.s.cats[me];
+    if (!c.rollCD && !c.dodge && !c.freeze && !c.snare && !c.push) {
+      const [x, y] = direction(),
+        point = world();
+      rollAim =
+        x || y ? [x, y] : mouse ? [point.x - c.x, point.y - c.y] : [0, 0];
+      if (!keyboardMove) {
+        destination = null;
+        steering = false;
+      }
+    }
+    return;
+  }
   if (e.code === "KeyQ") requestSpell(1, "KeyQ");
   if (e.code === "KeyE") requestSpell(-1);
   if (e.code === "KeyS") {
@@ -535,7 +589,7 @@ onkeydown = (e) => {
     queue = "";
     held = 0;
   }
-  if (e.code === "Space") {
+  if (e.code === "KeyZ") {
     held = 0;
     if (
       !game.s.cats[me].ultimate &&
@@ -590,7 +644,7 @@ function move(onMap = false) {
 }
 function requestSpell(sign, source) {
   const c = game.s.cats[me],
-    cmd = Number(queue || builds[skin].basic);
+    cmd = Number(queue || primaryCode(skin));
   if (c.armor && source === "mouse") {
     if (!cast) {
       cast = held = meleeCode;
@@ -629,9 +683,12 @@ function requestSpell(sign, source) {
   queue = "";
 }
 onkeyup = (e) => {
+  directions.delete(e.code);
   if (channel === e.code) held = 0;
 };
 onblur = () => {
+  directions.clear();
+  rollAim = null;
   destination = pendingAim = null;
   steering = false;
   held = cast = 0;
@@ -648,7 +705,7 @@ $("hud").oncontextmenu = (e) => e.preventDefault();
 $("hud").onpointerdown = (e) => {
   if (!running || e.target.closest("button")) return;
   mouse = [e.clientX, e.clientY];
-  if (e.button === 2) {
+  if (e.button === 2 && !keyboardMove) {
     const onMap = !!e.target.closest("#radar");
     steering = onMap ? false : performance.now() + 120;
     move(onMap);
@@ -679,18 +736,29 @@ function tick() {
       d = Math.hypot(dx, dy);
     if (d < (following ? 0.63 : 0.12)) destination = null;
     if (held && held !== meleeCode && locked(c, held)) held = 0;
-    const fire = cast && !c.freeze && (cast === 10 || c.cd <= 1);
+    const fire =
+      !rollAim && !c.rolling && cast && !c.freeze && (cast === 10 || c.cd <= 1);
     const target = fire
       ? pendingAim
       : held || (c.skin === 6 && c.form)
         ? spellTarget()
         : world();
     const v = [
-      ...(destination ? steer(c, dx, dy, s.cats) : [0, 0]),
+      ...(keyboardMove
+        ? direction()
+        : destination
+          ? steer(c, dx, dy, s.cats)
+          : [0, 0]),
       target.x - c.x,
       target.y - c.y,
       fire ? cast : cast ? 0 : held,
     ];
+    if (rollAim) {
+      v[2] = rollAim[0];
+      v[3] = rollAim[1];
+      v[4] = rollCode;
+      rollAim = null;
+    } else if (c.rolling) v[4] = 0;
     if (fire && target.id !== undefined && [12, 21, 24, 42].includes(cast))
       v.push(target.id);
     if (fire) {
@@ -738,6 +806,13 @@ function hud(s, now) {
     $("health").style.setProperty("--level", (100 * c.hp) / c.max + "%");
     $("health").classList.toggle("critical", c.hp / c.max < 0.25);
     $("vital").textContent = c.hp + " / " + c.max;
+    $("roll").textContent = c.rollCD
+      ? "Espaço · " + (Math.ceil(c.rollCD / 6) / 10).toFixed(1) + "s"
+      : "Espaço · Rolar";
+    $("roll").style.setProperty(
+      "--fill",
+      100 * (1 - c.rollCD / rollCooldown) + "%",
+    );
     $("timer").textContent = c.ultimate
       ? (Math.ceil(c.ultimate / 6) / 10).toFixed(1) + "s"
       : c.armor
@@ -757,8 +832,10 @@ function hud(s, now) {
       spell(c.skin, 11).name +
       "　·　123 " +
       spell(c.skin, 123).name +
-      "　·　111 " +
-      spell(c.skin, 111).name;
+      "　·　" +
+      b.rite +
+      " " +
+      spell(c.skin, b.rite).name;
     if (c.armor || c.form) {
       $("ult").textContent =
         u[0] +
@@ -897,7 +974,7 @@ function hud(s, now) {
           ? String(heatLimit - uses.length)
           : "";
     });
-    const cmd = Number(queue || builds[skin].basic);
+    const cmd = Number(queue || primaryCode(skin));
     $("slots").textContent =
       [0, 1, 2]
         .map((k) =>
@@ -945,7 +1022,10 @@ function hud(s, now) {
           : "Aponte para um inimigo";
     } else if (!c.form && !c.armor)
       $("quick").textContent =
-        "12 Alvo direto　·　24 Laço　·　111 " + spell(c.skin, 111).name;
+        "12 Alvo direto　·　24 Laço　·　" +
+        b.rite +
+        " " +
+        spell(c.skin, b.rite).name;
     $("combo").textContent = !c.hp
       ? "Espectador"
       : locked(c, cmd)
@@ -1035,6 +1115,8 @@ function interpolate({ s, history }, alpha) {
       const old = prev.cats[i];
       return {
         ...c,
+        rolling:
+          old.rolling > c.rolling ? mix(old.rolling, c.rolling) : c.rolling,
         beamAngle:
           old.form && c.beamAngle != null
             ? mix(old.beamAngle, c.beamAngle)
@@ -1079,7 +1161,7 @@ function loop(now) {
     now / 1000,
     me,
     !game || finished || !mouse ? null : spellTarget(),
-    spell(skin, Number(queue || builds[skin].basic)),
+    spell(skin, Number(queue || primaryCode(skin))),
     alpha,
     destination,
   );

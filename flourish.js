@@ -447,6 +447,12 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
           innerWidth * (0.62 + 0.24 * Math.sin(t * 0.23 + i * 5)),
           innerHeight * (0.52 + 0.32 * Math.cos(t * 0.5 + i)),
         ];
+    if (
+      !s &&
+      Math.abs(x - innerWidth * (innerWidth < innerHeight ? 0.5 : 0.6975)) <
+        innerHeight * 0.26
+    )
+      continue;
     ctx.fillStyle = i % 2 ? "#8bfbff" : "#ffb645";
     ctx.strokeStyle = "#4b495a";
     for (let k of [-1, 1]) {

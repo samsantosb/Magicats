@@ -89,16 +89,16 @@ export const builds = [
     def: 8,
     speed: 113,
     power: 100,
-    basic: 1,
-    rite: 111,
+    basic: 4,
+    rite: 444,
   },
   {
     hp: 218,
     def: 15,
     speed: 82,
     power: 92,
-    basic: 1,
-    rite: 111,
+    basic: 4,
+    rite: 444,
   },
   { hp: 162, def: 6, speed: 102, power: 93, basic: 1, rite: 111 },
 ];
@@ -326,6 +326,8 @@ export function start(mode, skins, opening = 0) {
         def: builds[skin].def,
         haste: 0,
         dodge: 0,
+        rollCD: 0,
+        rolling: 0,
         taken: 0,
         hits: 0,
         buff: -1,
@@ -372,56 +374,56 @@ export function aim(x, y, ax, ay, scale = 1) {
 export const ultimates = [
   [
     "Monção das carpas",
-    22,
+    29,
     "Chuva por 7 s. Cura 6 HP/s, desacelera os demais e fortalece água e raio em 25%.",
     "#82ebff",
     420,
   ],
   [
     "Insolação",
-    25,
+    32,
     "Sol por 6 s. Queima os demais e reduz a defesa deles em 20%.",
     "#ff9948",
     360,
   ],
   [
     "Serafim",
-    23,
+    30,
     "Asas por 6 s. Recargas −70% e roubo de vida de 35%.",
     "#ffea96",
     360,
   ],
   [
     "Pacto do eclipse",
-    21,
+    28,
     "Forma demoníaca por 1,5 s. Dano +45%, recargas −80% e 12 cargas de Sombra.",
     "#eb83ff",
     90,
   ],
   [
     "Vendaval",
-    23,
+    30,
     "Rajadas por 7 s. Outras classes têm −18% de velocidade e +50% no tempo de recarga das magias. Ar e raio +25%.",
     "#aaffce",
     420,
   ],
   [
     "Colosso de âmbar",
-    22,
+    29,
     "+65 HP de pedra até quebrar. Clique esquerdo golpeia em arco. Q mantém as magias.",
     "#ffbe61",
     0,
   ],
   [
     "Sol em flor",
-    21,
+    28,
     "Um feixe de pétalas segue a mira por 4 s, atravessa o mapa e rouba 30% de vida.",
     "#ffda81",
     240,
   ],
 ];
-// 1 point of special recovery removes one second from a 30 s baseline.
-export const specialScore = (skin) => 30 - ultimates[skin][1];
+// 1 point of special recovery removes one second from a 37 s baseline.
+export const specialScore = (skin) => 37 - ultimates[skin][1];
 export const specialTypes = [
   "monsoon",
   "solstice",
@@ -431,6 +433,9 @@ export const specialTypes = [
   "colossus",
   "bloom",
 ];
+export const rollCode = 30,
+  rollTicks = 15,
+  rollCooldown = 60;
 export const meleeCode = 20,
   meleeReach = 3.8,
   meleeHalfAngle = 1.1;
@@ -682,7 +687,22 @@ export function canMark(s, c, t, range) {
     clearDistance(s, c, Math.atan2(x, y), d) >= d
   );
 }
+// An unqueued stone attack and an explicit 4 share the same heat slot.
+// The wire code preserves the distinction during rollback.
+const stoneCode = 40;
+export const primaryCode = (skin) =>
+  skin === 5 ? stoneCode : builds[skin].basic;
 export function spell(skin, code) {
+  if (skin === 5 && code === stoneCode)
+    return {
+      ids: [6],
+      type: "orb",
+      name: "Seixo lunar",
+      color: colors[6],
+      damage: 12,
+      range: 3.66,
+    };
+  if (skin === 5 && code === -stoneCode) code = -4;
   if (!allowed(skin, code)) return null;
   const ids = [...String(Math.abs(code))]
     .map((k) => classes[skin][3][k - 1])
@@ -1056,6 +1076,7 @@ export const heatLimit = 6,
 export const capacity = (c, index) =>
   c.skin === 3 && c.form && index === 0 ? 12 : heatLimit;
 export function locked(c, code) {
+  if (c.skin === 5 && Math.abs(code) === stoneCode) code = 4;
   return [...String(Math.abs(code))].some((k) => c.slots[k - 1]?.lock > 0);
 }
 function cool(c, t) {
@@ -1106,6 +1127,7 @@ export function step(s, inputs) {
       "reactionTime",
       "healTime",
       "ultimate",
+      "rollCD",
       "shatter",
       "haste",
       "proc",
@@ -1129,9 +1151,35 @@ export function step(s, inputs) {
     cool(c, s.t);
     collect(s, c);
     if (!c.hp || c.freeze) return;
-    const [x, y, aimX, aimY, cast] = inputs[i],
+    const [x, y, aimX, aimY, command] = inputs[i],
+      cast =
+        c.skin === 5 && Math.abs(command) === stoneCode
+          ? Math.sign(command) * 4
+          : command,
       originX = c.x,
       originY = c.y;
+    // Roll is a single input, just like a cast. Store the direction so a
+    // late correction or a change in cursor position cannot bend the arc.
+    if (cast === rollCode && !c.rollCD && !c.snare && !c.push && !c.dodge) {
+      const angle = aimX || aimY ? Math.atan2(aimX, aimY) : c.angle;
+      c.rollCD = rollCooldown;
+      c.rolling = rollTicks;
+      c.dodge = rollTicks;
+      c.vx = Math.sin(angle) * 0.3;
+      c.vy = Math.cos(angle) * 0.3;
+      c.castTick = s.t;
+      c.casting = 0;
+      c.action = "dash";
+      c.angle = angle;
+      effect(
+        s,
+        c,
+        { color: classes[c.skin][1], ids: [8] },
+        "dash",
+        2,
+        rollTicks,
+      );
+    }
     const v =
       ((builds[c.skin].speed / 100) *
         (c.snare ? 0 : 1) *
@@ -1160,6 +1208,10 @@ export function step(s, inputs) {
     const d = Math.max(1, Math.hypot(c.x, c.y) / radius);
     c.x /= d;
     c.y /= d;
+    if (c.rolling) {
+      c.rolling--;
+      return;
+    }
     const ax = aimX - (c.x - originX),
       ay = aimY - (c.y - originY);
     if (c.moving && !cast && !c.casting) c.angle = Math.atan2(x * v, y * v);
@@ -1183,7 +1235,7 @@ export function step(s, inputs) {
         "",
       ) === String(Math.abs(cast))
     ) {
-      const magic = spell(c.skin, cast),
+      const magic = spell(c.skin, command),
         target = inputs[i][5];
       if (
         magic.type === "mark" &&

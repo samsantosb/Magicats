@@ -14,7 +14,7 @@ Escolha o mago e o modo. Treine com bots ou crie uma sala e compartilhe o códig
 
 ## Grimório
 
-Clique direito marca o destino, segurar segue o cursor. S para, Q lança na mira, C limpa a fila, Esc sai. Cada gato usa as teclas 1, 2, 3 e 4 para combinar até três ingredientes. O espaço ativa a especial com recarga própria. Os valores de atributos ficam em builds e as habilidades em ultimates e passives, em sim.js.
+Tab alterna WASD e MOBA. Em MOBA, clique direito marca o destino, segurar segue o cursor. S para, Q lança na mira, C limpa a fila, Esc sai. Cada gato usa as teclas 1, 2, 3 e 4 para combinar até três ingredientes. Espaço rola a cada segundo na direção do teclado ou da mira. Z ativa a especial com recarga de 28 a 32 segundos. Os valores de atributos ficam em builds e as habilidades em ultimates e passives, em sim.js.
 
 Treino livre mantém um espantalho imóvel com HP renovável e mede o dano entre o primeiro e o último acerto (mínimo de um segundo). Os cristais aparecem a cada 19 a 29 segundos após o primeiro e concedem 10 segundos de bônus. Corações restauram até 30 HP. Ambos têm aviso prévio no radar.
 
@@ -40,8 +40,8 @@ O áudio é sintetizado localmente após a primeira interação. O botão de mú
 | Red | Fogo | Raio | Água | Ar | 111 Cometas |
 | White | Luz | Gelo | Água | Pedra | 111 Santuário |
 | Dark | Sombra | Raio | Fogo | Gelo | 111 Vórtice |
-| Wind | Folha | Luz | Água | Ar | 111 Jardim |
-| Terra | Folha | Fogo | Água | Pedra | 222 Cometas |
+| Wind | Folha | Luz | Água | Ar | 444 Ciclone |
+| Terra | Folha | Fogo | Água | Pedra | 444 Terremoto |
 | Forest | Folha | Luz | Pedra | Água | 111 Jardim |
 
 Com Q, gelo duplo abre um leque, fogo duplo explode no impacto e raio duplo salta entre até três inimigos. Sombra inverte o movimento por 0,7 s com intervalo mínimo de 3 s. Triplicações e receitas 123 usam a geometria compartilhada em patterns.js para mira, animação e acerto. Cada alvo recebe no máximo um acerto por pulso. Duas diferentes formam uma reação. Por exemplo, 13 dá estilhaços no Blue e vapor no Red. Fogo e gelo se anulam. A mira de área usa as coordenadas do chão, limitada a 17,5 unidades do mago antes dos bônus. Os efeitos de combate são simulados em ticks e os detalhes visuais ficam em flourish.js e brush.js.
@@ -64,7 +64,7 @@ O ciclo visual dura 90 s. Aos 30 s há um aviso de Lua Cheia. A relíquia surge 
 
 Com 12 ou 21, mire sobre o adversário e pressione Q ou clique esquerdo para lançar uma magia que segue o alvo. Com 24 ou 42, o acerto também prende por 0,65 s. Troncos e paredes impedem a marcação. Disparos em linha podem percorrer as 72 unidades da arena se o caminho estiver livre.
 
-Espaço ativa a especial. Blue invoca chuva que regenera sua vida e desacelera os demais. Red queima os outros gatos e reduz a defesa deles em 20%. Wind atrapalha o movimento e as recargas dos gatos de outras classes. Esses efeitos também podem atingir aliados. White e Dark aceleram as conjurações, com roubo de vida para White e 45% de dano extra, 80% de redução de recarga comum e 12 cargas de Sombra sem custo de vida durante 1,5 s para Dark. Terra ganha 65 de vida máxima até a armadura quebrar. Enquanto isso, o clique esquerdo golpeia de perto e Q ainda lança magias. Forest dispara um feixe solar que segue o cursor por 4 s, atravessa cobertura e rouba vida.
+Z ativa a especial. Blue invoca chuva que regenera sua vida e desacelera os demais. Red queima os outros gatos e reduz a defesa deles em 20%. Wind atrapalha o movimento e as recargas dos gatos de outras classes. Esses efeitos também podem atingir aliados. White e Dark aceleram as conjurações, com roubo de vida para White e 45% de dano extra, 80% de redução de recarga comum e 12 cargas de Sombra sem custo de vida durante 1,5 s para Dark. Terra ganha 65 de vida máxima até a armadura quebrar. Enquanto isso, o clique esquerdo golpeia de perto e Q ainda lança magias. Forest dispara um feixe solar que segue o cursor por 4 s, atravessa cobertura e rouba vida.
 
 A estação muda a cada 22,5 s. Magias com pelo menos um elemento favorecido recebem 12% de dano extra. A primavera favorece folha e luz, o verão favorece fogo e raio, o outono favorece pedra, sombra e ar e o inverno favorece água e gelo.
 
@@ -79,3 +79,5 @@ Use `node balance.mjs` para simular 672 duelos de bots com sete classes, quatro 
 As muralhas de pedra se erguem em linha reta, perpendicular à mira, a 2,6 unidades do mago. Bloqueiam disparos inimigos. É possível acertar por fora das pontas.
 
 Para conferir outros ângulos e sementes, rode `node balance.mjs --validate` (mais 672 duelos). Use `node group-balance.mjs` para testar 420 trios, 560 partidas de quatro jogadores e 420 partidas de duplas, sempre com classes distintas. Em FFA os bots ajustam a distância para evitar fogo cruzado. Os atributos de cada classe são iguais em todos os modos.
+
+Sem combinação, Q e o clique esquerdo usam a afinidade de cada mago. Wind lança Rajada, Forest dispara Semente e Terra arremessa Seixo lunar. Para Terra, 4 + Q continua formando a muralha, E dá Égide e 444 + Q abre Terremoto. O seixo e a muralha aquecem a mesma tecla.
