@@ -392,7 +392,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
       }
     }
   }
-  const season = seasonAt(s?.t || 0);
+  const season = seasonAt(s?.t || 0, s?.opening);
   // Drifting petals and paired butterfly wings
   for (let i = 0; i < 48; i++) {
     const x = ((i * 0.618 + t * 0.019) % 1) * innerWidth + Math.sin(i + t) * 30,

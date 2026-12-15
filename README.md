@@ -50,7 +50,7 @@ No treino, jogar de novo reinicia a partida. Na sala, cada participante vota uma
 
 Cada um dos quatro elementos recarrega por 3 segundos após 6 usos em uma janela móvel de 4 segundos. Repetições contam por ingrediente lançado. A especial continua independente.
 
-Os campos duram 1,6 s e liberam outra conjuração após 0,3 s. O jogo aceita o próximo comando nos últimos 10 ticks da recarga. Projéteis e esferas de equipes rivais se anulam ao se cruzar. Gelo contra fogo produz vapor visual. Feixes instantâneos e campos persistentes não entram nessa colisão.
+Os campos duram 1,6 s e liberam outra conjuração após 0,3 s. O jogo aceita o próximo comando nos últimos 13 ticks da recarga. Projéteis e esferas de equipes rivais se anulam ao se cruzar. Gelo contra fogo produz vapor visual. Feixes instantâneos e campos persistentes não entram nessa colisão.
 
 ## Afinidades e eventos
 
@@ -64,6 +64,14 @@ O ciclo visual dura 90 s. Aos 30 s há um aviso de Lua Cheia. A relíquia surge 
 
 Com 12 ou 21, mire sobre o adversário e pressione Q ou clique esquerdo para lançar uma magia que segue o alvo. Com 24 ou 42, o acerto também prende por 0,65 s. Troncos e paredes impedem a marcação. Disparos em linha podem percorrer as 72 unidades da arena se o caminho estiver livre.
 
-Espaço ativa a especial. Blue invoca chuva que regenera sua vida e desacelera os demais. Red queima os outros gatos e reduz a defesa deles em 20%. Wind atrapalha o movimento e as recargas dos gatos de outras classes. Esses efeitos também podem atingir aliados. White e Dark aceleram as conjurações, com roubo de vida para White e dano extra em troca de vida para Dark. Terra ganha 90 de vida máxima até a armadura quebrar. Enquanto isso, o clique esquerdo golpeia de perto e Q ainda lança magias. Forest dispara um feixe solar que segue o cursor por 4 s, atravessa cobertura e rouba vida.
+Espaço ativa a especial. Blue invoca chuva que regenera sua vida e desacelera os demais. Red queima os outros gatos e reduz a defesa deles em 20%. Wind atrapalha o movimento e as recargas dos gatos de outras classes. Esses efeitos também podem atingir aliados. White e Dark aceleram as conjurações, com roubo de vida para White e dano extra em troca de vida para Dark. Terra ganha 65 de vida máxima até a armadura quebrar. Enquanto isso, o clique esquerdo golpeia de perto e Q ainda lança magias. Forest dispara um feixe solar que segue o cursor por 4 s, atravessa cobertura e rouba vida.
 
 A estação muda a cada 22,5 s. Magias com pelo menos um elemento favorecido recebem 12% de dano extra. A primavera favorece folha e luz, o verão favorece fogo e raio, o outono favorece pedra, sombra e ar e o inverno favorece água e gelo.
+
+### Ritmo da arena
+
+Segure Q ou o botão esquerdo para repetir disparos direcionais até o elemento superaquecer. Ao colidir projéteis rivais, uma Fagulha pode aparecer após 0,4 s. Durante 4 s, o primeiro gato que a pegar recupera as recargas comuns e esfria os elementos. A ultimate continua recarregando. O intervalo mínimo entre Fagulhas é de 6 s.
+
+A estação inicial varia entre partidas. O treino começa na primavera. Partidas locais guardam só o quadro anterior para interpolação. Salas online preservam o histórico de rollback.
+
+Use `node balance.mjs` para simular 672 duelos de bots com sete classes, quatro estações iniciais, quatro ângulos de saída e troca de lados. A taxa de vitória mede também as decisões dos bots.

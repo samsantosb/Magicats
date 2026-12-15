@@ -1249,8 +1249,8 @@ export function draw(s, time) {
       1 - 0.69 * night - 0.18 * dusk,
       1 - 0.32 * night - 0.31 * dusk,
     );
-    const season = seasonAt(s.t),
-      phase = Math.min(1, (s.t % seasonTicks) / 160);
+    const season = seasonAt(s.t, s.opening),
+      phase = s.t < seasonTicks ? 1 : Math.min(1, (s.t % seasonTicks) / 160);
     const mix = phase * phase * (3 - 2 * phase);
     const palette = [
       [1, 0.94, 1.1],
@@ -1258,9 +1258,10 @@ export function draw(s, time) {
       [1.24, 0.68, 0.49],
       [0.78, 1.03, 1.68],
     ];
-    const tint = new T.Color(
-      ...palette[s.t < seasonTicks ? 0 : (season + 3) % 4],
-    ).lerp(new T.Color(...palette[season]), mix);
+    const tint = new T.Color(...palette[(season + 3) % 4]).lerp(
+      new T.Color(...palette[season]),
+      mix,
+    );
     const weight = (i) =>
       (season === i ? mix : 0) +
       (s.t >= seasonTicks && (season + 3) % 4 === i ? 1 - mix : 0);

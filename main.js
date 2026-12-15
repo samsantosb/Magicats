@@ -83,6 +83,7 @@ let skin = 0,
   code = "",
   finished = false;
 const status = (m) => ($("msg").textContent = m);
+let localSeason = Math.floor(Math.random() * 4);
 let round = 0,
   votes = new Set(),
   pendingSince = 0;
@@ -296,7 +297,13 @@ function launch(skins, humans, index, training = false) {
   pendingSince = 0;
   $("result").hidden = true;
   me = index;
-  game = new Rollback(training ? practice(skin) : start(mode, skins), humans);
+  const opening = peer ? (parseInt(code, 36) + round - 1) % 4 : localSeason;
+  if (!peer && !training) localSeason = (localSeason + 1) % 4;
+  game = new Rollback(
+    training ? practice(skin) : start(mode, skins, opening),
+    humans,
+    !peer,
+  );
   arena(game.s, me, peer ? looks : botBreeds(breed, skins.length));
   track(game.s);
   $("radar").dataset.pickups = "";
@@ -449,7 +456,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v12-" + code,
+  let id = "magicats-sam-v13-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -571,7 +578,7 @@ function requestSpell(sign, source) {
     }
     return;
   }
-  if (c.cd > 10 || c.freeze > 10 || locked(c, cmd) || cast) return;
+  if (c.cd > 13 || c.freeze > 13 || locked(c, cmd) || cast) return;
   const magic = spell(skin, sign * cmd);
   const point = spellTarget();
   if (
@@ -584,7 +591,18 @@ function requestSpell(sign, source) {
   channel = source;
   held =
     sign > 0 &&
-    ["cone", "beam", "steam", "gust"].includes(spell(skin, cast).type)
+    [
+      "cone",
+      "beam",
+      "steam",
+      "gust",
+      "orb",
+      "root",
+      "fireball",
+      "shards",
+      "bolt",
+      "chain",
+    ].includes(magic.type)
       ? cast
       : 0;
   queue = "";
@@ -639,6 +657,7 @@ function tick() {
       dy = destination ? destination.y - c.y : 0,
       d = Math.hypot(dx, dy);
     if (d < (following ? 0.63 : 0.12)) destination = null;
+    if (held && held !== meleeCode && locked(c, held)) held = 0;
     const fire = cast && !c.freeze && (cast === 10 || c.cd <= 1);
     const target = fire
       ? pendingAim
@@ -685,14 +704,14 @@ function hud(s, now) {
     if (s.end && !finished) $("clock").textContent = "Confirmando resultado…";
     const u = ultimates[c.skin],
       b = builds[c.skin];
-    const index = seasonAt(s.t),
+    const index = seasonAt(s.t, s.opening),
       [season, ids, tone] = seasons[index],
       next = Math.ceil((seasonTicks - (s.t % seasonTicks)) / 60);
     $("season").style.color = tone;
     $("belt").parentElement.dataset.season = index;
     $("season").textContent = season + " · " + next + "s";
     $("seasonEffect").textContent =
-      next <= 4 && (index !== 3 || s.practice)
+      next <= 4 && (s.t < 3 * seasonTicks || s.practice)
         ? "Em breve · " + seasons[(index + 1) % 4][0]
         : ids.map((id) => elements[id]).join(" · ") + " +12%";
     $("health").style.setProperty("--level", (100 * c.hp) / c.max + "%");
@@ -724,17 +743,17 @@ function hud(s, now) {
         u[0] +
         "　" +
         (c.armor
-          ? "◆ " + c.armor + " / 90"
+          ? "◆ " + c.armor + " / 65"
           : (Math.ceil(c.form / 6) / 10).toFixed(1) + "s");
       $("ult").style.color = u[3];
       $("quick").textContent = [
         "+6 HP/s · Água e raio +25%",
         "Queimadura · Defesa −20%",
         "Roubo de vida 35% · Recarga −70%",
-        "Ataque −5 HP · Dano +45%",
+        "Ataque −5 HP · Dano +30%",
         "Rajadas · Ar e raio +25%",
         "Clique esquerdo · Esmagar　Q · Magia",
-        "Siga com a mira · Dreno 40%",
+        "Siga com a mira · Dreno 30%",
       ][c.skin];
     }
     const warning = s.cats
@@ -807,7 +826,7 @@ function hud(s, now) {
           (50 + (47 * d.y) / radius) +
           "%;color:" +
           charms[d.kind][2];
-        el.textContent = ["◆", "◆", "◆", "♥", "➤", "⬟", "✚", "☾"][d.kind];
+        el.textContent = ["◆", "◆", "◆", "♥", "➤", "⬟", "✚", "☾", "✦"][d.kind];
         $("radar").append(el);
       }
     }
@@ -1004,6 +1023,11 @@ function interpolate({ s, history }, alpha) {
             : c.casting,
       };
     }),
+    effects: s.effects.map((e) =>
+      e.type !== "sphere" || e.life === e.total
+        ? e
+        : { ...e, x: e.x - e.dx * (1 - alpha), y: e.y - e.dy * (1 - alpha) },
+    ),
     shots: s.shots.map((p) => ({
       ...p,
       x: p.x - p.dx * (1 - alpha),

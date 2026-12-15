@@ -360,6 +360,7 @@ test("opposing ice and fire disappear in steam, even after rollback", () => {
   b.put(0, 1, [0, 0, -1, 0, 11]);
   assert.deepEqual(a.s, b.s);
   assert.ok(b.s.effects.some((e) => e.type === "clash" && e.vapor));
+  assert.equal(b.s.items.filter((d) => d.kind === 8).length, 1);
   assert.equal(b.s.shots.length, 0);
   assert.ok(b.s.cats.every((c) => !c.hits));
 });
@@ -567,7 +568,7 @@ test("armor lasts until destroyed and melee does not charge elements", () => {
   c.x = 0;
   t.x = 3;
   cast(s, 10);
-  assert.equal(c.max, builds[5].hp + 90);
+  assert.equal(c.max, builds[5].hp + 65);
   cast(s, meleeCode);
   assert.ok(t.taken > 48);
   assert.ok(c.slots.every((slot) => !slot.uses.length));
@@ -697,4 +698,37 @@ test("all cosmetic choices have portraits and distinct bots, invalid choices fal
   }
   for (const bad of [null, undefined, NaN, 1.5, -1, breeds.length, "2"])
     assert.equal(appearance(bad), 0);
+});
+test("spark clears heat and ordinary cooldown once, preserving ultimate", () => {
+  const s = practice(0),
+    c = s.cats[0];
+  c.ultimate = 400;
+  c.cd = 21;
+  c.slots[0].lock = 41;
+  c.slots[1].uses = [0];
+  s.items.push(
+    { kind: 8, x: c.x, y: c.y, ready: 1, expires: 241 },
+    { kind: 8, x: 4, y: 4, ready: 0, expires: 1 },
+  );
+  step(s, [idle, idle]);
+  assert.equal(c.ultimate, 399);
+  assert.equal(c.cd, 0);
+  assert.ok(c.slots.every((slot) => !slot.lock && !slot.uses.length));
+  assert.equal(c.pickups, 1);
+  assert.equal(s.items.length, 0);
+});
+test("local play preserves full rollback simulation with one render frame", () => {
+  const a = new Rollback(start(0, [0, 1], 2), [0], true),
+    b = new Rollback(start(0, [0, 1], 2), [0]);
+  for (let t = 0; t < 160; t++) {
+    for (const g of [a, b]) {
+      g.put(t, 0, [1, 0, 1, 0, t % 20 ? 0 : 1]);
+      assert.ok(g.advance());
+    }
+  }
+  assert.deepEqual(a.s, b.s);
+  assert.equal(a.history.size, 1);
+  assert.equal(a.frames.size, 0);
+  assert.equal(seasonAt(0, 2), 2);
+  assert.equal(seasonAt(2700, 2), 0);
 });

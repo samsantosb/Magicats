@@ -1078,7 +1078,20 @@ export function drawItems(ctx, s, u) {
     swirl(x, y, u, 0.66, t, 2.3, color);
     if (item.ready > s.t) continue;
     glow(x, h, u * 1.25, color);
-    if (item.kind === 7) {
+    if (item.kind === 8) {
+      const f = Math.min(1, (item.expires - s.t) / 60);
+      const r = u * (0.44 + 0.06 * sin(t * 4)) * f;
+      for (const side of [-1, 1])
+        petal(
+          x + side * r * 0.95,
+          h - r * 0.29,
+          r * 0.9,
+          side === 1 ? -0.6 + 0.36 * sin(t * 8) : pi + 0.6 - 0.36 * sin(t * 8),
+          "#a9ffe9",
+        );
+      starBloom(x, h, r);
+      swirl(x, h, r * 1.55, 0.6, t * 2, u * 0.032, color);
+    } else if (item.kind === 7) {
       for (let j = 0; j < 3; j++)
         swirl(
           x,
