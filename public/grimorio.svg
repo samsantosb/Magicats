@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 202">
+<defs>
+ <linearGradient id="lake" x2="0" y2="1"><stop stop-color="#30595a"/><stop offset=".36" stop-color="#193f46"/><stop offset="1" stop-color="#102f39"/></linearGradient>
+ <linearGradient id="wood" x2=".2" y2="1"><stop stop-color="#f8d887"/><stop offset=".3" stop-color="#c68b48"/><stop offset=".7" stop-color="#775032"/><stop offset="1" stop-color="#c6974f"/></linearGradient>
+ <linearGradient id="fern" x2=".4" y2="1"><stop stop-color="#b2d779"/><stop offset="1" stop-color="#358267"/></linearGradient>
+ <path id="panel" d="M340 5 Q315 16 186 13 Q136 12 119 41 Q107 65 51 61 Q85 79 67 97 Q42 121 79 150 Q109 175 86 187 Q132 171 164 190 Q176 197 340 196 Q504 197 516 190 Q548 171 594 187 Q571 175 601 150 Q638 121 613 97 Q595 79 629 61 Q573 65 561 41 Q544 12 494 13 Q365 16 340 5Z"/>
+ <g id="leaf"><path d="M0 0Q-4 -25 32 -26Q27 -3 0 0" fill="url(#fern)" stroke="#15494a" stroke-width="1.6"/><path d="M0 0Q6 -16 32 -26Q24 -7 0 0" fill="#225a50" opacity=".66"/><path d="M0 0Q12 -18 27 -22" fill="none" stroke="#ffe594" stroke-width="1.2"/></g>
+ <g id="petal"><path d="M0 0C-12 -5 -8 -17 -2 -13L0 -16 Q10 -14 0 0" fill="#fff3c9" stroke="#aa7952" stroke-width=".7"/><path d="M0 0L-2 -10L3 -5" fill="#fac385"/></g>
+ <g id="bloom"><use href="#petal"/><use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/><use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/><circle r="4" fill="#ffc75c" stroke="#945234"/></g>
+ <g id="side">
+ <path d="M91 169Q40 161 39 100Q53 119 68 103Q98 84 110 66Q145 12 181 14L174 20Q120 36 110 98Z" fill="#254e46"/>
+ <path d="M224 182Q118 187 97 146Q65 111 45 115Q104 111 134 58Q128 105 82 120Q118 124 129 153Q152 177 224 182Z" fill="url(#wood)" stroke="#69402f" stroke-width="2"/>
+ <path d="M143 184Q112 162 125 132M51 116Q115 107 139 46Q147 29 168 25M97 77Q48 77 51 91Q54 100 62 91" fill="none" stroke="#e4b969" stroke-width="2.5"/>
+ <use href="#leaf" transform="translate(72 107) rotate(-74) scale(1.44)"/>
+ <use href="#leaf" transform="translate(88 92) rotate(-32) scale(1.57)"/>
+ <use href="#leaf" transform="translate(92 78) rotate(-100) scale(1.36)"/>
+ <use href="#leaf" transform="translate(124 65) rotate(-80) scale(1.39)"/>
+ <use href="#leaf" transform="translate(123 52) rotate(-12) scale(1.13)"/>
+ <use href="#leaf" transform="translate(149 29) rotate(-60) scale(.59)"/>
+ <use href="#leaf" transform="translate(69 130) rotate(-135) scale(1.58)"/>
+ <use href="#leaf" transform="translate(77 136) rotate(-162) scale(1.13)"/>
+ <use href="#leaf" transform="translate(93 163) rotate(-162) scale(1.12)"/>
+ <use href="#leaf" transform="translate(119 174) rotate(170) scale(.85)"/>
+ <use href="#leaf" transform="translate(140 174) rotate(26) scale(.9)"/>
+ <use href="#bloom" transform="translate(103 61) rotate(-33) scale(.9)"/>
+ <use href="#bloom" transform="translate(79 78) scale(.55)"/>
+ <use href="#bloom" transform="translate(76 157) rotate(25) scale(.78)"/>
+ <use href="#bloom" transform="translate(114 177) scale(.63)"/>
+ <path d="M44 53L47 61L54 63L47 66L44 76L42 66L35 63L42 61Z" fill="#ffe48e"/>
+ <path d="M134 63Q149 27 189 23L284 19" stroke="#f4d68c" fill="none" opacity=".64"/>
+ </g>
+</defs>
+<use href="#panel" fill="url(#lake)" stroke="#3c342b" stroke-width="9"/>
+<use href="#panel" fill="none" stroke="url(#wood)" stroke-width="6"/>
+<use href="#panel" fill="none" stroke="#f7e0a6" stroke-width="1.4"/>
+<path d="M152 71Q205 85 340 75Q475 85 528 71Q487 88 340 78Q193 88 152 71" fill="#97b68c" opacity=".65"/>
+<use href="#side"/><use href="#side" transform="translate(680) scale(-1 1)"/>
+<path d="M329 9L340 1L351 9L340 18Z" fill="#ffe193" stroke="#795133"/><path d="M334 9L340 4L346 9L340 14Z" fill="#66c9ac"/>
+</svg>

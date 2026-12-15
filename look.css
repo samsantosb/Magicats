@@ -805,60 +805,26 @@ main {
 #hud footer {
   pointer-events: none;
   display: grid;
-  grid-template-columns: 1fr 1fr;
   align-items: center;
-  bottom: 5px;
-  width: 540px;
-  padding: 6px 14px !important;
-  background: linear-gradient(100deg, #141626f5, #233744fa 46%, #141626f5);
-  border: 1px solid #d0ad6e;
-  border-radius: 32px 32px 16px 16px;
-  box-shadow:
-    0 0 0 3px #191821,
-    0 0 0 4px #f1c77eab,
-    inset 0 2px 5px #ffde983d,
-    0 6px 21px #121222;
+  bottom: 7px;
 }
 #hud footer > span,
 #hud #combo,
-#belt {
+#belt,
+#hud #quick {
   grid-column: 1/-1;
-}
-#hud footer > span {
-  font-size: 11px;
-  color: #ebdabe;
 }
 #hud #slots,
 #hud #ult {
-  font: bold 13px Georgia;
-  margin: 0;
   padding: 0;
   letter-spacing: 0;
-}
-#hud #quick {
-  grid-column: 1/-1;
-  font-size: 11px;
-  margin: 0 0 4px;
-  color: #eccf9c;
-}
-#hud #combo {
-  font-size: 13px;
-  margin: 3px 0 0;
-  color: #fff5da;
 }
 #belt,
 #hud #keys {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 17px;
-}
-#hud #keys {
   margin: 0;
-  gap: 15px;
-}
-#belt {
-  margin: 1px -30px 3px;
 }
 .globe,
 .jewel {
@@ -867,47 +833,27 @@ main {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: radial-gradient(at 46% 76%, #373047, #090d19 75%);
-  border: 2px solid #efce8c;
-  box-shadow:
-    0 0 0 2px #201522,
-    0 0 0 3px #ac7744,
-    0 4px 10px #090817;
 }
 .globe {
-  width: 88px;
-  height: 88px;
-  --ink: #fa2446;
   font: bold 15px Georgia;
+  color: white;
   text-shadow:
     0 2px 3px black,
     0 0 3px #230c19;
-  color: white;
 }
 .globe::after,
 .jewel::after {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: 50%;
   z-index: -1;
-  box-shadow:
-    inset 0 0 10px #0e072cdd,
-    inset 0 -3px 4px #fff7bf94;
-  background:
-    radial-gradient(ellipse 33% 15% at 40% 14%, #fff9e89c, transparent),
-    radial-gradient(circle at 23% 26%, #fff 1%, transparent 4%);
+  border-radius: 50%;
 }
 .globe em,
 .jewel kbd {
   position: absolute;
-  bottom: -5px;
-  font: bold 10px system-ui;
-  color: #ffe8b0;
-  letter-spacing: 1px;
-  background: #1b1926;
-  border: 1px solid #c39c62;
   border-radius: 9px;
+  letter-spacing: 1px;
   padding: 1px 7px;
 }
 .fluid {
@@ -918,11 +864,6 @@ main {
   z-index: -2;
   clip-path: inset(calc(100% - var(--level)) 0 0 0);
   transition: clip-path 0.16s linear;
-  background: radial-gradient(
-    ellipse at 45% 72%,
-    var(--ink),
-    color-mix(in srgb, var(--ink) 38%, #200e30) 86%
-  );
 }
 .fluid::after {
   content: "";
@@ -960,45 +901,20 @@ main {
 }
 .rune {
   color: var(--ink);
-  font-weight: 600;
-  font-size: 12px;
 }
 .rune label {
   display: block;
-  margin-top: 8px;
-}
-.jewel {
-  width: 58px;
-  height: 58px;
-  border-color: #b39161;
-  background: radial-gradient(
-    circle at 53% 68%,
-    color-mix(in srgb, var(--ink) 49%, #142033),
-    #121724 78%
-  );
 }
 .jewel::before {
   content: "";
   position: absolute;
-  inset: -4px;
   border-radius: 50%;
-  background: conic-gradient(#ffb441 var(--fill), transparent 0);
-  mask: radial-gradient(transparent 61%, black 63%);
-}
-.jewel svg {
-  width: 63%;
-  filter: drop-shadow(0 1px 2px #101b32);
 }
 .jewel strong {
   position: absolute;
   color: white;
   font-size: 16px;
   text-shadow: 0 1px 4px black;
-}
-.jewel kbd {
-  font-size: 12px;
-  letter-spacing: 0;
-  padding: 0 6px;
 }
 .locked svg {
   opacity: 0.19;
@@ -1010,11 +926,6 @@ main {
 }
 .locked .jewel {
   border-color: #ff9061;
-}
-.queued .jewel {
-  transform: translateY(-4px);
-  border-color: white;
-  box-shadow: 0 0 13px var(--ink);
 }
 @media (max-height: 770px) {
   #hud footer {
@@ -1047,16 +958,6 @@ main {
     padding: 10px 0;
   }
 }
-@media (max-width: 680px) {
-  #hud footer {
-    transform: translateX(-50%) scale(min(0.82, calc(94vw / 540px)));
-    transform-origin: bottom center;
-    max-width: none;
-  }
-  #audio {
-    bottom: 165px;
-  }
-}
 .hot .jewel {
   box-shadow: 0 0 12px #ff9138;
 }
@@ -1072,5 +973,180 @@ main {
 @media (min-height: 771px) {
   #hud footer {
     bottom: 9px;
+  }
+}
+#hud footer {
+  width: 604px;
+  height: 180px;
+  padding: 18px 30px 8px !important;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: 17px 19px 21px 82px 15px;
+  isolation: isolate;
+  text-shadow: 0 1px 2px #112f34;
+}
+#hud footer::before {
+  content: "";
+  position: absolute;
+  inset: -4px -30px -9px;
+  z-index: -1;
+  background: center/100% 100% no-repeat url(/grimorio.svg);
+  filter: drop-shadow(0 4px 5px #132a32a1);
+}
+#hud footer[data-season="2"]::before {
+  filter: sepia(0.38) saturate(1.36) drop-shadow(0 4px 5px #261a19a8);
+}
+#hud footer[data-season="3"]::before {
+  filter: hue-rotate(22deg) saturate(0.57) brightness(1.12)
+    drop-shadow(0 4px 5px #182336ac);
+}
+#hud footer[data-season="1"]::before {
+  filter: saturate(1.25) drop-shadow(0 4px 5px #12373799);
+}
+#hud #recipe {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#hud #quick {
+  color: #d4ebd4;
+  margin: 0;
+  font: 600 11px system-ui;
+}
+#hud #ult,
+#hud #slots {
+  font: bold 13px Georgia;
+  margin: 0;
+  color: #ffe7a4;
+}
+#hud #ult {
+  text-align: right;
+  padding-right: 11px;
+}
+#hud #slots {
+  text-align: left;
+  padding-left: 11px;
+  border-left: 1px solid #d2b87f88;
+}
+#hud #combo {
+  color: #fff2d3;
+  font: bold 15px Georgia;
+  letter-spacing: 0.1px;
+  margin: 0 0 6px;
+}
+#hud #belt {
+  gap: 24px;
+  margin: 0;
+}
+#hud #keys {
+  gap: 17px;
+}
+#hud footer > span {
+  font-size: 11px;
+  color: #d7e6cf;
+  line-height: 1;
+}
+.globe,
+.jewel {
+  border: 2px solid #ffe3a1;
+  box-shadow:
+    0 0 0 2px #79502c,
+    0 0 0 3px #c9944e,
+    0 4px 7px #061c29;
+  background: #15323c;
+}
+.globe {
+  width: 86px;
+  height: 86px;
+  --ink: #ea594a;
+  transform: translateY(-9px);
+}
+.globe::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border-block: 3px solid #fee6a6;
+  border-inline: 1px solid #e8b157;
+}
+.globe::after,
+.jewel::after {
+  box-shadow:
+    inset 0 -4px 4px #15354042,
+    inset 0 2px 3px #f7ffe0ab;
+  background:
+    radial-gradient(ellipse 28% 13% at 36% 14%, #fff7ce94, transparent),
+    radial-gradient(circle at 22% 24%, #fff3c4 2%, transparent 3%);
+}
+.fluid {
+  background: radial-gradient(
+    ellipse at 40% 82%,
+    var(--ink),
+    color-mix(in srgb, var(--ink) 57%, #312735) 90%
+  );
+}
+.globe em,
+.jewel kbd {
+  font: bold 11px Georgia;
+  color: #ffedbd;
+  background: #23474a;
+  border: 1px solid #ffe2a1;
+  box-shadow: 0 1px 2px #3c2f23;
+  bottom: -6px;
+}
+.rune label {
+  color: #ffedc8;
+  font: bold 13px Georgia;
+  margin-top: 9px;
+}
+.jewel {
+  width: 55px;
+  height: 55px;
+  background: radial-gradient(
+    ellipse at 50% 72%,
+    color-mix(in srgb, var(--ink) 53%, #113344),
+    #1e4345 92%
+  );
+  transition: transform 0.16s ease-out;
+}
+.jewel kbd {
+  background: #ffe3a1;
+  color: #4e3527;
+  text-shadow: none;
+  font-size: 13px;
+  padding: 0 6px;
+  border-color: #805632;
+  bottom: -8px;
+}
+.jewel svg {
+  width: 83%;
+  filter: drop-shadow(0 1px 1px #183642);
+}
+.jewel::before {
+  inset: -5px;
+  background: conic-gradient(#ff9d37 var(--fill), transparent 0);
+  mask: radial-gradient(transparent 59%, black 61%);
+}
+.queued .jewel {
+  transform: translateY(-4px);
+  box-shadow:
+    0 0 0 2px #fff7c2,
+    0 0 0 4px #edb757,
+    0 2px 7px #f2c479;
+}
+.locked .jewel::before {
+  background: conic-gradient(#142935f2 var(--fill), transparent 0);
+}
+@media (max-width: 740px) {
+  #hud footer {
+    transform: translateX(-50%) scale(min(0.82, calc(98vw / 664px)));
+    transform-origin: bottom center;
+    max-width: none;
+  }
+  #audio {
+    bottom: 165px;
   }
 }

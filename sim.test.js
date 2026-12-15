@@ -657,3 +657,30 @@ test("selection ratings match movement, health, special recovery and damage in a
     assert.equal(c.ultimate, (30 - specialScore(skin)) * 60);
   }
 });
+
+test("Wind Mage slows movement by 18% and gusts cannot drag stationary or rooted cats", () => {
+  const s = start(0, [4, 2]),
+    [wind, other] = s.cats;
+  Object.assign(wind, { x: -5, y: 0 });
+  Object.assign(other, { x: 4, y: 0 });
+  cast(s, 10);
+  for (let i = 0; i < 40; i++) step(s, [idle, idle]);
+  assert.equal(other.x, 4);
+  assert.equal(other.y, 0);
+  const walk = [1, 0, 1, 0, 0];
+  step(s, [walk, walk]);
+  assert.ok(Math.abs(wind.x + 5 - (0.17 * builds[4].speed) / 100) < 1e-8);
+  assert.ok(
+    Math.abs(
+      other.x -
+        4 -
+        ((0.17 * builds[2].speed) / 100) * 0.82 -
+        0.032 * Math.sin(s.t / 33),
+    ) < 1e-8,
+  );
+  assert.ok(Math.abs(other.y - 0.022 * Math.cos(s.t / 33)) < 1e-8);
+  const pos = [other.x, other.y];
+  other.snare = 12;
+  step(s, [idle, walk]);
+  assert.deepEqual([other.x, other.y], pos);
+});

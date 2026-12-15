@@ -5,7 +5,7 @@ import { ultimates, meleeHalfAngle, charms, areas, colors } from "./sim";
 const pi = Math.PI,
   tau = pi * 2,
   { sin, cos } = Math;
-const paper = "#fffde2";
+const paper = "#fff4d9";
 let g;
 function local(x, y, angle, fn) {
   g.save();
@@ -23,8 +23,8 @@ function oval(x, y, w, h, color, angle = 0) {
 function glow(x, y, r, c) {
   if (r <= 0) return;
   const grad = g.createRadialGradient(x, y, 0, x, y, r);
-  grad.addColorStop(0, c + "b0");
-  grad.addColorStop(0.42, c + "66");
+  grad.addColorStop(0, c + "83");
+  grad.addColorStop(0.42, c + "41");
   grad.addColorStop(1, c + "00");
   oval(x, y, r, r, grad);
 }
@@ -209,16 +209,16 @@ function wall(e, x, y, r, age, u) {
 // envelope and moving front interpolate on every frame.
 function thunder(x, y, len, a, u, t, c, seed = 0) {
   local(x, y, a, () => {
-    const frame = Math.floor(t / 3) + seed,
+    const frame = t / 4 + seed,
       n = Math.min(162, Math.max(8, Math.ceil((len / u) * 3)));
     const path = curve(n, (k) => [
       k * len,
       u *
-        (0.23 * sin(k * n * 8.2 + frame * 5) +
+        (0.19 * sin(k * n * 8.2 + frame * 5) +
           0.34 * sin(k * n * 1.7 + seed + t * 0.3)) *
         sin(k * pi) ** 0.45,
     ]);
-    stroke(path, 0.44 * u, "#9c4aff40", 0.36);
+    stroke(path, 0.34 * u, "#9c4aff28", 0.36);
     stroke(path, 0.18 * u, "#96518f", 0.32);
     stroke(path, 0.13 * u, c, 0.28);
     stroke(path, 0.066 * u, paper, 0.22);
@@ -242,24 +242,105 @@ function thunder(x, y, len, a, u, t, c, seed = 0) {
     }
   });
 }
-function breaker(x, y, r, a, t) {
+// Each ridge is a single moving waterline. Break it into foam only at
+// the leading edge, leaving the interior clear enough to see a target.
+function tideJet(radius, u, f, t, double) {
+  const reach = radius * (0.52 + 0.48 * (1 - (1 - Math.min(1, f * 3.8)) ** 3));
+  function point(k, d) {
+    const a = (k - 0.5) * 1.16;
+    const h =
+      reach *
+      d *
+      (0.963 + 0.019 * sin(13 * k + t) + 0.015 * sin(22 * k - t * 0.72));
+    return [h * cos(a), h * sin(a)];
+  }
+  const pool = g.createLinearGradient(0, 0, reach, 0);
+  pool.addColorStop(0, "#65e6ff12");
+  pool.addColorStop(0.6, "#219fca40");
+  pool.addColorStop(1, "#088eae96");
+  g.beginPath();
+  g.moveTo(0, 0);
+  for (let i = 0; i <= 48; i++) g.lineTo(...point(i / 48, 1));
+  g.closePath();
+  g.fillStyle = pool;
+  g.fill();
+  for (let i = 0; i < 6; i++) {
+    const k = i / 5;
+    const flow = curve(24, (h) =>
+      point(k + 0.145 * sin(k * 6 + h * 8 - t) * sin(pi * k), h),
+    );
+    stroke(flow, u * (i % 2 ? 0.29 : 0.11), i % 2 ? "#48cbbf88" : "#bdffffab");
+    if (i % 2) stroke(flow, u * 0.066, "#c8fff5a8");
+  }
+  if (double) {
+    const d = 0.34 + 0.5 * (1 - (1 - f) ** 2);
+    const swim = (k) => point(0.5 + 0.17 * sin(7 * k - t), d - 0.31 * k);
+    const body = curve(18, swim);
+    stroke(body, u * 0.25, "#27658a");
+    stroke(body, u * 0.207, "#fff4d9");
+    stroke(body.slice(4, 10), u * 0.17, "#ed8756");
+    oval(...body[1], u * 0.15, u * 0.15, paper);
+    for (const side of [-1, 1])
+      petal(...body.at(-1), u * 0.24, pi + side * 0.48 + 0.31 * cos(t), paper);
+  }
+  for (let i = 0; i < (double ? 3 : 2); i++) {
+    const d = i === 0 ? 1 : 0.25 + 0.66 * ((f * 1.52 + i * 0.5) % 1);
+    const ridge = curve(48, (k) => point(k, d));
+    stroke(ridge, u * (i ? 0.11 : 0.32), i ? "#67eee8a9" : "#207fa8", 0.8);
+    stroke(ridge, u * (i ? 0.032 : 0.21), i ? "#e5fff8" : "#54dbda", 0.75);
+    if (i) continue;
+    stroke(
+      curve(48, (k) => point(k, 1.014 + 0.015 * cos(k * 42 - t))),
+      u * 0.09,
+      "#e3fff3",
+      0.74,
+    );
+    for (let j = 0; j < 5; j++) {
+      const k = 0.1 + j * 0.2 + 0.024 * sin(t + j);
+      const [x, y] = point(k, 0.99);
+      local(x, y, (k - 0.5) * 1.16, () => {
+        const size = u * (0.34 + 0.19 * sin(k * pi) + 0.055 * sin(t + j));
+        const path = curve(24, (q) => {
+          const a = q * 5.4 + 0.38 * sin(t + k * 8),
+            r = size * (1 - q * 0.88);
+          return [(cos(a) * r - size) * 0.85, sin(a) * r];
+        });
+        stroke(path, size * 0.32, "#137d9f");
+        stroke(path, size * 0.19, "#ecfff6");
+        for (let m = 0; m < 5; m++) {
+          const p = (f * 1.6 + j * 0.34 + m * 0.2) % 1;
+          const w = size * (0.21 + 0.09 * cos(j + m)) * sin(pi * p);
+          oval(
+            size * (0.07 + 0.75 * sin(p * pi)),
+            size * ((m - 2) * 0.46 + p * 0.56),
+            w * 1.34,
+            w,
+            "#eefff5",
+            p,
+          );
+        }
+      });
+    }
+  }
+}
+function swift(x, y, r, a, t) {
   cel(x, y, r, a, () => {
-    g.scale(1, 1 + 0.13 * sin(t));
+    const beat = 0.75 + 0.34 * sin(t);
+    for (const side of [-1, 1]) {
+      g.save();
+      g.scale(1, side * beat);
+      wash("M39 5Q0 -72 -106 -83Q-49 -48 -36 5Z", "#77b6aa", "#275964", 4);
+      wash("M35 0Q-11 -72 -106 -83L-20 -23Z", "#fff4cf");
+      g.restore();
+    }
     wash(
-      "M-154 34Q-82 42 -35 -49C8 -121 118 -87 78 -4Q68 22 41 12Q67 -27 26 -19C1 -10 3 80 -154 34",
-      "#348aca",
-      "#204d86",
-      6,
+      "M87 0L55 -8Q42 -28 4 -14L-98 -39L-49 0L-98 39L4 14Q42 28 55 8Z",
+      "#e4ffe9",
+      "#30576a",
+      4,
     );
-    wash(
-      "M-124 34Q-51 30 -22 -50Q10 -89 55 -66Q5 -64 -4 -11Q-18 27 -124 34",
-      "#50d9de",
-    );
-    wash(
-      "M-38 -42Q-27 -77 1 -76Q22 -102 51 -78Q83 -83 83 -56Q110 -39 82 -15Q82 15 44 17Q65 1 48 -9Q69 -21 49 -38Q40 -55 14 -41Q4 -61 -14 -38Q-22 -54 -38 -42",
-      paper,
-    );
-    wash("M-74 21Q-27 3 -15 -40M-18 26Q-4 20 8 -3", null, "#a7fffb", 6);
+    wash("M-91 33L-36 1L48 1L-5 12Z", "#4e978b");
+    oval(40, -6, 5, 5, "#25394a");
   });
 }
 function flameCrest(x, y, r, a, t) {
@@ -282,7 +363,7 @@ function torrent(e, u, age) {
   const [x, y] = screen(e.x, e.y, 0.94),
     dx = sin(e.angle),
     dy = cos(e.angle) * 0.79;
-  const t = age * 0.29,
+  const t = age * 0.226,
     f = age / e.total,
     L = Math.hypot(dx, dy) * u * e.size;
   const bolt = e.type === "bolt",
@@ -300,7 +381,7 @@ function torrent(e, u, age) {
     if (bolt) thunder(0, 0, L, 0, u, age, c);
     else if (beam) {
       const n = Math.ceil((L / u) * 2) + 8;
-      const width = u * (0.28 + 0.18 * sin(pi * f));
+      const width = u * (0.23 + 0.14 * sin(pi * f));
       const path = curve(n, (k) => [
         L * k,
         u * 0.07 * sin(((k * L) / u) * 1.9 - t),
@@ -330,6 +411,14 @@ function torrent(e, u, age) {
       g.rotate(pi / 2 - e.angle);
       const radius = u * e.size,
         reach = Math.min(1, 0.3 + f * 4);
+      if (!steam && !wind && !flame)
+        return tideJet(
+          radius,
+          u,
+          f,
+          t,
+          e.ids.filter((id) => id === 7).length > 1,
+        );
       for (let j = -3; j <= 3; j++) {
         const a = j * 0.166,
           len = radius * reach * (0.94 + 0.055 * cos(j + t));
@@ -339,7 +428,7 @@ function torrent(e, u, age) {
         ]);
         stroke(
           path,
-          u * 0.53,
+          u * 0.43,
           (steam
             ? "#efddcd"
             : wind
@@ -349,7 +438,7 @@ function torrent(e, u, age) {
                 : "#2299cd") + "7a",
         );
         stroke(path, u * 0.22, c + "b5");
-        stroke(path, u * 0.052, paper);
+        stroke(path, u * 0.035, paper);
         const [px, py] = path.at(-1),
           r = u * (0.65 + 0.13 * sin(t + j));
         if (steam) puff(px, py, r, "#e7f7ffac", t + j);
@@ -358,7 +447,7 @@ function torrent(e, u, age) {
           swirl(px - r * 0.56, py, r * 0.9, 0.75, -t + j, u * 0.07, paper);
           petal(px, py, r * 0.52, a + t, c);
         } else if (flame) flameCrest(px, py, r, a, t + j);
-        else breaker(px, py, r, a, t + j);
+
         for (let q = 0; q < 3; q++) {
           const k = (age * 0.055 + q / 3 + 0.146 * (j + 3)) % 1;
           const [sx, sy] = path[Math.floor(k * 28)];
@@ -549,18 +638,60 @@ function fieldArt(e, age, u) {
         break;
       }
       case "rain": {
-        breaker(x, y, r * (0.51 + 0.19 * impact), -0.6 + 0.21 * cos(i), a);
+        const mist = g.createRadialGradient(x, y, 0, x, y, r);
+        mist.addColorStop(0, "#227fcf62");
+        mist.addColorStop(1, "#209aca00");
+        oval(x, y, r, r * 0.79, mist);
+        swirl(
+          x,
+          y,
+          r * (0.76 + 0.08 * cos(a)),
+          0.58,
+          a * 0.48,
+          u * 0.04,
+          "#c5fdf6b5",
+          2.7,
+        );
         for (let j = 0; j < 4; j++) {
-          const k = (age / 19 + j * 0.25 + i * 0.21) % 1;
-          shard(
-            x + r * cos(j * 5 + i) * 0.67 + u * (1 - k),
-            y - u * 4 * (1 - k),
-            u * 0.32,
-            -1.33,
-            "#55cfff",
-          );
-          if (k > 0.66)
-            swirl(x, y, r * (k - 0.66) * 2.9, 0.58, a, u * 0.05, paper);
+          const k = (age / 27 + j * 0.25 + i * 0.213) % 1;
+          const px = x + r * 0.69 * cos(j * 5 + i),
+            py = y + r * 0.5 * sin(7 * j + i);
+          if (k < 0.72) {
+            const fall = 1 - (k / 0.72) ** 1.5;
+            const sx = px + u * 0.94 * fall,
+              sy = py - u * 4.6 * fall;
+            stroke(
+              [
+                [sx + u * 0.16, sy - u * 0.91],
+                [sx + 0.04 * u, sy - u * 0.35],
+                [sx, sy],
+              ],
+              u * 0.075,
+              "#78e6ff",
+            );
+            oval(sx, sy, 0.064 * u, 0.14 * u, "#eeffff", 0.19);
+          } else {
+            const p = (k - 0.72) / 0.28;
+            swirl(
+              px,
+              py,
+              p * r * 0.6,
+              0.48,
+              a,
+              u * 0.046 * (1 - p),
+              paper,
+              5.75,
+            );
+          }
+        }
+        if (phase >= 16) {
+          const p = (phase - 16) / 8;
+          for (let j = 0; j < 5; j++) {
+            const a = j * 1.256 + i;
+            const px = x + cos(a) * r * p,
+              py = y + sin(a) * r * p * 0.64 - u * 0.67 * sin(p * pi);
+            oval(px, py, u * 0.1 * (1 - p), u * 0.17 * (1 - p), "#c8ffff", a);
+          }
         }
         break;
       }
@@ -697,6 +828,21 @@ function wave(e, x, y, r, u, f, t) {
     id = ids[0],
     c = pigments[id],
     d = r * (1 - (1 - f) ** 3);
+  if (e.type === "veil") {
+    const h = y - u * 0.72;
+    const water = g.createRadialGradient(x, h, d * 0.38, x, h, d);
+    water.addColorStop(0, "#77ccef00");
+    water.addColorStop(0.81, "#4cdaff39");
+    water.addColorStop(1, "#a8fff2a3");
+    oval(x, h, d, d, water);
+    swirl(x, h, d, 0.99, t, u * 0.046, "#bcffff", 5.6);
+    swirl(x, h, d * 0.88, 1, 3.6 + t * 0.18, u * 0.097, paper, 0.94);
+    for (let j = 0; j < 9; j++) {
+      const a = j * 2.4 + t * 0.5;
+      oval(x + d * cos(a), h + d * sin(a), u * 0.078, u * 0.094, "#eeffff");
+    }
+    return;
+  }
   if (e.type === "dash") {
     local(x, y, Math.atan2(cos(e.angle) * 0.79, sin(e.angle)), () => {
       for (let j = -2; j <= 2; j++) {
@@ -718,8 +864,7 @@ function wave(e, x, y, r, u, f, t) {
     if (e.type === "heal") {
       petal(px, py - u * f, u * 0.54, a + t, i % 2 ? paper : "#ffa8bc");
       starBloom(px, py - u * f * 2, u * 0.26);
-    } else if (e.type === "veil") breaker(px, py, u * 0.38, a, t);
-    else if (id === 1)
+    } else if (id === 1)
       thunder(
         x,
         y,
@@ -747,7 +892,7 @@ export function projectile(ctx, p, u, time) {
   const [x, y] = screen(p.x, p.y, 0.72),
     angle = Math.atan2(p.dy * 0.79, p.dx);
   local(x, y, angle, () => {
-    const t = time * 15;
+    const t = time * (p.type === "orb" ? 15 : 11);
     for (const side of [-1, 1]) {
       const trail = curve(18, (k) => [
         -k * u * 3.2,
@@ -757,8 +902,8 @@ export function projectile(ctx, p, u, time) {
       stroke(trail, u * 0.028, paper);
     }
     if (p.type !== "orb") {
-      for (let j = 0; j < 6; j++) {
-        const f = (t * 0.067 + j / 6) % 1;
+      for (let j = 0; j < 4; j++) {
+        const f = (t * 0.067 + j / 4) % 1;
         petal(
           -u * 3 * f,
           u * f * 0.59 * sin(t * 0.5 + j),
@@ -809,7 +954,8 @@ export function paintMagic(ctx, s, e, u, sub) {
   )
     return;
   g.save();
-  g.globalAlpha = Math.min(1, (1 - f) * 6);
+  g.globalAlpha =
+    (0.9 - 0.1 * Number(areas.includes(e.type))) * Math.min(1, (1 - f) * 5);
   if (["bolt", "beam", "cone", "steam", "gust"].includes(e.type))
     torrent(e, u, age);
   if (areas.includes(e.type) && !["sphere", "void"].includes(e.type))
@@ -1057,7 +1203,18 @@ function koi(x, y, r, t) {
   stroke(spine, r * 0.106, "#c3fff9");
   stroke(spine.slice(3, 13), r * 0.084, "#46bdf6");
   const head = pos(0.08);
-  oval(...head, r * 0.09, r * 0.09, paper);
+  oval(...head, r * 0.099, r * 0.099, paper);
+  oval(...pos(0.22), r * 0.069, r * 0.085, "#f68350");
+  oval(...pos(0.53), r * 0.076, r * 0.09, "#ffbb73");
+  for (const side of [-1, 1]) {
+    oval(
+      head[0] + side * r * 0.058 * cos(t),
+      head[1] + side * r * 0.058 * sin(t),
+      r * 0.018,
+      r * 0.018,
+      "#183449",
+    );
+  }
   for (const side of [-1, 1]) {
     const a = t - 1.37;
     stroke(
@@ -1120,11 +1277,11 @@ export function sky(ctx, s, u, sub) {
     const elapsed = ultimates[id][4] - owner.form + sub,
       t = (s.t + sub) / 60;
     g.save();
-    g.globalAlpha = Math.min(1, elapsed / 24, owner.form / 28);
+    g.globalAlpha = 0.74 * Math.min(1, elapsed / 30, owner.form / 36);
     if (id === 0) {
       g.fillStyle = "#16386e42";
       g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 145; i++) {
+      for (let i = 0; i < 93; i++) {
         const f = (t * (0.76 + 0.34 * sin(i * 61)) + i * 0.347) % 1,
           x = ((i * 0.618) % 1) * (w + 150) - 150 * f,
           y = f * h;
@@ -1164,7 +1321,7 @@ export function sky(ctx, s, u, sub) {
         );
       }
       sunwheel(x, y, u * 1.25, t);
-      for (let i = 0; i < 42; i++)
+      for (let i = 0; i < 28; i++)
         petal(
           w * ((i * 0.38) % 1) + 20 * sin(i + t * 2),
           h * (1 - ((t * 0.22 + i * 0.715) % 1)),
@@ -1173,16 +1330,18 @@ export function sky(ctx, s, u, sub) {
           "#ffce57",
         );
     } else {
-      for (let i = 0; i < 12; i++) {
-        const x = ((i * 0.417 + t * 0.48) % 1) * (w + 390) - 180,
-          y = h * (0.053 + i * 0.081) + 19 * sin(t + i);
-        const path = curve(25, (k) => [
-          x + k * 246 - 123,
-          y + 18 * sin(i + k * 5 + t) + 12 * cos(k * 7),
+      for (let i = 0; i < 7; i++) {
+        const f = (i * 0.417 + t * 0.23) % 1;
+        const x = f * (w + 440) - 200,
+          y = h * (0.07 + i * 0.136) + 29 * sin(i + t * 2);
+        const path = curve(28, (k) => [
+          x + k * 220 - 190,
+          y + 16 * sin(i + k * 5 + t) + 10 * cos(k * 7),
         ]);
-        stroke(path, 2, "#e2fffcad");
-        const [px, py] = path[17];
-        petal(px, py, u * 0.24, i + t * 4, i % 3 ? "#8ae195" : "#ffe882");
+        stroke(path, 1.32, "#f3ffeeb8");
+        const [px, py] = path[27];
+        if (i % 3 === 0) swift(px, py, u * 0.49, -0.17 * cos(i + t), t * 9 + i);
+        else petal(px, py, u * 0.19, i + t * 3, i % 2 ? "#aaefb4" : "#ffe39d");
       }
     }
     g.restore();
@@ -1237,10 +1396,10 @@ function blossomRay(c, x, y, u, age) {
   local(sx, sy, Math.atan2(dy, dx), () => {
     const width = (r * 0.79) / Math.hypot(dx, dy);
     for (const [size, color] of [
-      [1.6, "#7dff984f"],
+      [1.38, "#7dff9834"],
       [1.12, "#ffc35cba"],
-      [0.78, "#fff476"],
-      [0.39, "#fffef0"],
+      [0.65, "#fff093"],
+      [0.28, "#fff5d8"],
     ]) {
       const ribbon = curve(45, (k) => [
         k * reach,
@@ -1259,7 +1418,7 @@ function blossomRay(c, x, y, u, age) {
         u * 0.081,
         ["#ff9892", "#fffbe3", "#48bc85"][j],
       );
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 28; i++) {
       const p = (age * 0.007 + i * 0.618) % 1,
         b = i + age * 0.105;
       petal(
@@ -1293,7 +1452,7 @@ function incarnation(c, u, sub) {
   const f = Math.min(1, age / 22, c.armor ? 1 : c.form / 22),
     rise = f * f * (3 - 2 * f);
   g.save();
-  g.globalAlpha = rise;
+  g.globalAlpha = rise * 0.9;
   const color = ultimates[c.skin][3];
   const id = [7, 3, 2, 4, 8, 6, 5][c.skin];
   if (age < 34) scatter(x, y, u * 3.2, age / 34, [id]);
@@ -1332,17 +1491,20 @@ function incarnation(c, u, sub) {
   } else if (c.skin === 3) {
     nightWings(x, y - u * 0.36, u * rise, t);
   } else if (c.skin === 4) {
-    for (let i = 0; i < 7; i++)
-      swirl(
-        x,
-        y + u * (0.81 - i * 0.4),
-        u * (1 + i * 0.18),
-        0.37,
-        t * 2.2 + i,
-        u * 0.066,
-        i % 2 ? "#97ffc5" : paper,
-        3.68,
+    for (let j = 0; j < 2; j++) {
+      const a = t * 0.86 + j * pi,
+        d = u * (1.92 + 0.18 * sin(t + j));
+      const point = (k) => [x + d * cos(k), y + d * 0.53 * sin(k) - u * 0.24];
+      const tail = curve(26, (k) => point(a - 2.4 * (1 - k)));
+      stroke(tail, u * 0.067, "#7cdab4");
+      stroke(tail, u * 0.029, paper);
+      swift(
+        ...point(a),
+        u * 0.52,
+        Math.atan2(0.53 * cos(a), -sin(a)),
+        t * 2.5 + j,
       );
+    }
   } else if (c.skin === 5) {
     for (let i = 0; i < Math.ceil(c.armor / 15); i++)
       shard(
@@ -1412,7 +1574,7 @@ export function accents(ctx, s, u, sub) {
       [x, y] = screen(e.x, e.y),
       r = e.size * u;
     g.save();
-    g.globalAlpha = Math.min(1, age / 5, e.life / 12);
+    g.globalAlpha = 0.81 * Math.min(1, age / 7, e.life / 14);
     if (e.type === "meteor" && age < 38) {
       g.globalAlpha *= 1 - age / 38;
       wings(x, y - r * 0.65, r * 0.87, t, true);
@@ -1420,9 +1582,8 @@ export function accents(ctx, s, u, sub) {
     if (e.type === "blessing" || e.type === "sun") {
       wings(x, y - u * 1.5, r * 0.88, t * 0.6, false);
     }
-    if (e.type === "bubble" || e.type === "veil") {
+    if (e.type === "veil") {
       koi(x, y - u, r, t * 0.68);
-      koi(x, y - u, r, t * 0.68 + pi);
     }
     if ((e.type === "sphere" && e.ids.includes(4)) || e.type === "void") {
       const h = y - (e.type === "sphere" ? u : 0);

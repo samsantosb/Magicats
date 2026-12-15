@@ -160,6 +160,21 @@ function glyph(id) {
   ][id];
   return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${d}" fill="${[0, 8].includes(id) ? "none" : "#ffffff44"}" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
+// Small painted emblems share the same element order as the recipe book.
+function emblem(id) {
+  const drawing = [
+    '<path fill="#7ce1ed" d="M20 2L29 19L20 36L11 19Z"/><path fill="#508bc6" d="M20 36L29 19L20 14Z"/><path fill="#e6ffff" d="M20 2L20 14L11 19Z"/><path fill="#a2eaff" d="M4 16L12 21L16 33L7 28ZM36 16L28 21L24 33L33 28Z"/>',
+    '<path fill="#ed8c3d" d="M23 3L7 23L17 24L12 38L34 14H23Z"/><path fill="#fff8ad" d="M23 3L7 21L21 19L12 38L31 15H20Z"/>',
+    '<path fill="#ffc255" d="M20 1L24 11L33 7L29 16L39 20L29 24L33 33L24 29L20 39L16 29L7 33L11 24L1 20L11 16L7 7L16 11Z"/><circle cx="20" cy="20" r="9" fill="#fffaca"/>',
+    '<path fill="#fa653e" d="M17 2C25 18 3 16 9 30C14 40 34 36 33 22Q32 16 28 12L26 21Q25 7 17 2Z"/><path fill="#ffc454" d="M21 13C22 22 8 22 15 32Q29 41 28 23L24 27Z"/><path fill="#fff6b0" d="M21 24Q12 33 21 35Q26 32 21 24"/>',
+    '<path fill="#c086ed" d="M25 4A16 16 0 1 0 36 26Q14 31 25 4Z"/><path fill="#f9d7fb" d="M25 4Q2 18 23 35Q-7 24 25 4Z"/><path fill="#fff2bc" d="M30 7L32 13L38 15L32 17L30 23L28 17L22 15L28 13Z"/>',
+    '<path fill="#a9d760" d="M35 4Q6 6 9 27Q36 41 35 4Z"/><path fill="#3d9b6a" d="M9 27Q36 41 35 4Q22 22 9 27Z"/><path fill="none" stroke-width="2" d="M4 34Q16 22 29 14M15 24L15 16M18 22L26 23"/>',
+    '<path fill="#d28a55" d="M5 27L10 12L25 5L35 14L33 30L20 35Z"/><path fill="#815247" d="M19 18L35 14L33 30L20 35Z"/><path fill="#ffdd8b" d="M10 12L25 5L35 14L19 18Z"/><path fill="#94c766" d="M8 13Q9 7 15 8Q20 1 26 6L30 9L19 13Z"/>',
+    '<path fill="#3fa7d5" d="M19 2C19 12 3 18 10 30Q18 40 29 32Q40 21 19 2Z"/><path fill="#71e0dc" d="M8 25Q10 11 23 19Q30 25 32 18Q35 32 22 33Q13 34 8 25"/><path fill="#fff9de" d="M10 20Q17 10 24 20Q29 27 32 18Q32 28 25 25Q16 15 10 20"/>',
+    '<path fill="#97e5ba" d="M3 24Q28 21 32 5Q33 18 26 22L32 20Q27 28 16 27L22 30L8 29Z"/><path fill="#fff4d9" d="M4 18Q16 4 36 4Q29 12 18 14L21 15L8 19Z"/><path fill="none" d="M4 33Q18 27 28 32Q35 35 35 28"/>',
+  ][id];
+  return `<svg viewBox="0 0 40 40" aria-hidden="true" stroke="#ffeec2" stroke-width=".82" stroke-linecap="round" stroke-linejoin="round">${drawing}<path fill="#fff9cf" stroke="none" d="M8 4L9 8L12 9L9 10L8 14L7 10L4 9L7 8Z"/></svg>`;
+}
 function powers(id) {
   return classes[id][3]
     .map(
@@ -274,7 +289,7 @@ function launch(skins, humans, index, training = false) {
   $("keys").innerHTML = classes[skins[me]][3]
     .map(
       (n, i) =>
-        `<div class="rune" style="--ink:${colors[n]}"><div class="jewel">${glyph(n)}<strong></strong><kbd>${i + 1}</kbd></div><label>${elements[n]}${affinity[skins[me]] === n ? " ✦" : ""}</label></div>`,
+        `<div class="rune" style="--ink:${colors[n]}"><div class="jewel">${emblem(n)}<strong></strong><kbd>${i + 1}</kbd></div><label>${elements[n]}${affinity[skins[me]] === n ? " ✦" : ""}</label></div>`,
     )
     .join("");
   $("special").style.setProperty("--ink", ultimates[skins[me]][3]);
@@ -396,7 +411,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v10-" + code,
+  let id = "magicats-sam-v11-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -635,6 +650,7 @@ function hud(s, now) {
       [season, ids, tone] = seasons[index],
       next = Math.ceil((seasonTicks - (s.t % seasonTicks)) / 60);
     $("season").style.color = tone;
+    $("belt").parentElement.dataset.season = index;
     $("season").textContent = season + " · " + next + "s";
     $("seasonEffect").textContent =
       next <= 4 && (index !== 3 || s.practice)
@@ -883,7 +899,7 @@ function hud(s, now) {
       .map(([k, name]) => name + " " + Math.ceil(b[k] / 6) / 10 + "s");
     if (b.armor) timers.push("◆ " + b.armor);
     if (b.scorched) timers.push("Def −20%");
-    if (b.stormDrag) timers.push("Vento");
+    if (b.stormDrag) timers.push("Vento −18%");
     if (!b.dummy && i !== me) {
       if (b.form)
         timers.push(ultimates[b.skin][0] + " " + Math.ceil(b.form / 60) + "s");

@@ -222,7 +222,7 @@ export const classes = [
   ["Red", "#bf4939", "#fc9953", [3, 1, 7, 8]],
   ["White", "#f6e7c8", "#fffbef", [2, 0, 7, 6]],
   ["Dark", "#654793", "#51456b", [4, 1, 3, 0]],
-  ["Wild", "#398669", "#edb77c", [5, 2, 7, 8]],
+  ["Wind", "#398669", "#edb77c", [5, 2, 7, 8]],
   ["Terra", "#ac693e", "#dab983", [5, 3, 7, 6]],
   ["Forest", "#277462", "#ffd9b5", [5, 2, 6, 7]],
 ];
@@ -387,7 +387,7 @@ export const ultimates = [
   [
     "Vendaval",
     23,
-    "Rajadas por 7 s. Exceto Wild, todos perdem mobilidade e recarregam 50% mais devagar. Ar e raio +25%.",
+    "Rajadas por 7 s. Outras classes têm −18% de velocidade e +50% no tempo de recarga das magias. Ar e raio +25%.",
     "#aaffce",
     420,
   ],
@@ -1121,7 +1121,7 @@ export function step(s, inputs) {
     const v =
       ((builds[c.skin].speed / 100) *
         (c.snare ? 0 : 1) *
-        (c.stormDrag ? 0.74 : 1) *
+        (c.stormDrag ? 0.82 : 1) *
         (c.confuse ? -1 : 1) *
         (c.haste ? 1.18 : 1) *
         (c.buff === 4 ? 1.25 : 1) *
@@ -1135,9 +1135,9 @@ export function step(s, inputs) {
       if (c.dodge) c.dodge--;
       else c.push--;
     } else {
-      if (c.stormDrag) {
-        c.x += 0.047 * Math.sin(s.t / 33);
-        c.y += 0.032 * Math.cos(s.t / 33);
+      if (c.stormDrag && c.moving && !c.snare) {
+        c.x += 0.032 * Math.sin(s.t / 33);
+        c.y += 0.022 * Math.cos(s.t / 33);
       }
       c.x += x * v;
       c.y += y * v;

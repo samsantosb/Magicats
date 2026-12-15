@@ -38,7 +38,7 @@ O áudio é sintetizado localmente após a primeira interação. O botão de mú
 | Red | Fogo | Raio | Água | Ar | 111 Cometas |
 | White | Luz | Gelo | Água | Pedra | 111 Santuário |
 | Dark | Sombra | Raio | Fogo | Gelo | 111 Vórtice |
-| Wild | Folha | Luz | Água | Ar | 111 Jardim |
+| Wind | Folha | Luz | Água | Ar | 111 Jardim |
 | Terra | Folha | Fogo | Água | Pedra | 222 Cometas |
 | Forest | Folha | Luz | Pedra | Água | 111 Jardim |
 
@@ -52,7 +52,7 @@ Os campos duram 1,6 s e liberam outra conjuração após 0,3 s. O jogo aceita o 
 
 ## Afinidades e eventos
 
-O símbolo ✦ indica a afinidade do gato. Blue domina gelo, Red fogo, White luz, Dark sombra, Wild ar, Terra pedra e Forest folha. O STAB multiplica o dano base do acerto por 1,15 antes de defesa e arredondamento, uma vez por acerto, mesmo com repetições. Cura e queimadura residual não ganham esse multiplicador.
+O símbolo ✦ indica a afinidade do gato. Blue domina gelo, Red fogo, White luz, Dark sombra, Wind ar, Terra pedra e Forest folha. O STAB multiplica o dano base do acerto por 1,15 antes de defesa e arredondamento, uma vez por acerto, mesmo com repetições. Cura e queimadura residual não ganham esse multiplicador.
 
 Campos de luz restauram vida e dissipam confusão dos aliados. Chuva apaga queimaduras. Pedra estilhaça alvos congelados ou causa lama em molhados. Ar intensifica fogo. Jade acelera, ametista reduz o dano recebido e pérola regenera vida.
 
@@ -62,6 +62,6 @@ O ciclo visual dura 90 s. Aos 30 s há um aviso de Lua Cheia. A relíquia surge 
 
 Com 12 ou 21, mire sobre o adversário e pressione Q ou clique esquerdo para lançar uma magia que segue o alvo. Com 24 ou 42, o acerto também prende por 0,65 s. Troncos e paredes impedem a marcação. Disparos em linha podem percorrer as 72 unidades da arena se o caminho estiver livre.
 
-Espaço ativa a especial. Blue invoca chuva que regenera sua vida e desacelera os demais. Red queima os outros gatos e reduz a defesa deles em 20%. Wild atrapalha o movimento e as recargas dos gatos de outras classes. Esses efeitos também podem atingir aliados. White e Dark aceleram as conjurações, com roubo de vida para White e dano extra em troca de vida para Dark. Terra ganha 90 de vida máxima até a armadura quebrar. Enquanto isso, o clique esquerdo golpeia de perto e Q ainda lança magias. Forest dispara um feixe solar que segue o cursor por 4 s, atravessa cobertura e rouba vida.
+Espaço ativa a especial. Blue invoca chuva que regenera sua vida e desacelera os demais. Red queima os outros gatos e reduz a defesa deles em 20%. Wind atrapalha o movimento e as recargas dos gatos de outras classes. Esses efeitos também podem atingir aliados. White e Dark aceleram as conjurações, com roubo de vida para White e dano extra em troca de vida para Dark. Terra ganha 90 de vida máxima até a armadura quebrar. Enquanto isso, o clique esquerdo golpeia de perto e Q ainda lança magias. Forest dispara um feixe solar que segue o cursor por 4 s, atravessa cobertura e rouba vida.
 
 A estação muda a cada 22,5 s. Magias com pelo menos um elemento favorecido recebem 12% de dano extra. A primavera favorece folha e luz, o verão favorece fogo e raio, o outono favorece pedra, sombra e ar e o inverno favorece água e gelo.
