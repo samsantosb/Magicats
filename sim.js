@@ -20,14 +20,13 @@ export const colors = [
   "#63baff",
   "#b5ffe5",
 ];
-export const deck = [0, 1, 2, 6, 7, 3, 4, 5, 8];
+
 export const builds = [
   {
     hp: 115,
     def: 14,
     speed: 94,
     power: 94,
-    keys: "123459",
     basic: 1,
     rite: 111,
   },
@@ -36,51 +35,44 @@ export const builds = [
     def: 4,
     speed: 103,
     power: 114,
-    keys: "245679",
-    basic: 6,
-    rite: 666,
+    basic: 1,
+    rite: 111,
   },
   {
     hp: 110,
     def: 10,
     speed: 98,
     power: 88,
-    keys: "134589",
     basic: 1,
-    rite: 335,
+    rite: 113,
   },
   {
     hp: 100,
     def: 6,
     speed: 100,
     power: 108,
-    keys: "124567",
-    basic: 7,
-    rite: 777,
+    basic: 1,
+    rite: 111,
   },
   {
     hp: 90,
     def: 2,
     speed: 113,
     power: 100,
-    keys: "235689",
-    basic: 8,
-    rite: 888,
+    basic: 1,
+    rite: 111,
   },
   {
     hp: 130,
     def: 18,
     speed: 82,
     power: 92,
-    keys: "124568",
-    basic: 8,
-    rite: 888,
+    basic: 1,
+    rite: 111,
   },
 ];
 export const allowed = (skin, code) =>
-  /^-?[1-9]{1,3}$/.test(code) &&
-  [...String(Math.abs(code))].every((k) => builds[skin].keys.includes(k));
-
+  !!builds[skin] && /^-?[1-4]{1,3}$/.test(code);
 export const passives = [
   ["Maré fria", "Frio e congelamento duram metade do tempo em você."],
   ["Brasa viva", "Acertos em alvos em chamas causam +3 de dano."],
@@ -163,12 +155,12 @@ function collect(s, c) {
   }
 }
 export const classes = [
-  ["Blue", "#398ac6", "#99cbea", deck],
-  ["Red", "#bf4939", "#fc9953", deck],
-  ["White", "#f6e7c8", "#fffbef", deck],
-  ["Dark", "#654793", "#51456b", deck],
-  ["Wild", "#398669", "#edb77c", deck],
-  ["Terra", "#ac693e", "#dab983", deck],
+  ["Blue", "#398ac6", "#99cbea", [0, 1, 7, 6]],
+  ["Red", "#bf4939", "#fc9953", [3, 1, 7, 8]],
+  ["White", "#f6e7c8", "#fffbef", [2, 0, 7, 6]],
+  ["Dark", "#654793", "#51456b", [4, 1, 3, 0]],
+  ["Wild", "#398669", "#edb77c", [5, 2, 7, 8]],
+  ["Terra", "#ac693e", "#dab983", [5, 3, 7, 6]],
 ];
 export const modes = ["1v1", "FFA · 3", "FFA · 4", "2v2"];
 export const count = (m) => [2, 3, 4, 4][m];
@@ -176,8 +168,8 @@ export const idle = [0, 0, 0, 0, 0];
 export const radius = 22;
 const opposite = { 0: 3, 3: 0, 2: 4, 4: 2, 6: 6 };
 export function combine(skin, queue, key) {
-  if (!allowed(skin, key)) return queue;
-  const ids = deck;
+  if (!/^[1-4]$/.test(key) || !allowed(skin, key)) return queue;
+  const ids = classes[skin][3];
   const cancel = [...queue].findLastIndex(
     (k) => ids[k - 1] === opposite[ids[key - 1]],
   );
@@ -440,6 +432,7 @@ function pulse(s, e) {
 }
 
 export function spell(skin, code) {
+  if (!allowed(skin, code)) return null;
   const self = code < 0,
     ids = [...String(Math.abs(code))]
       .map((k) => classes[skin][3][k - 1])
@@ -448,16 +441,19 @@ export function spell(skin, code) {
     n = ids.length;
   const steam = has(7) && has(3),
     ice = has(7) && has(0);
-  const special = {
-    111: [rites[0], signatures[0], "#64edff"],
-    666: [rites[1], signatures[1], "#ff7037"],
-    335: [rites[2], signatures[2], "#fff290"],
-    777: [rites[3], signatures[3], "#b775ff"],
-    888: [rites[4], signatures[4], "#73ff99"],
-    222: ["cone", "Leque astral", colors[ids[0]]],
-    333: ["sphere", "Esfera pulsante", colors[ids[0]]],
-    555: ["rain", "Chuva de marés", "#4dbaff"],
-  }[code > 0 ? [...String(code)].sort().join("") : code];
+  // Recipes use sorted element IDs, independent of the keys assigned to a mage.
+  const special =
+    !self &&
+    {
+      "000": [rites[0], signatures[0], "#64edff"],
+      333: [rites[1], signatures[1], "#ff7037"],
+      227: [rites[2], signatures[2], "#fff290"],
+      444: [rites[3], signatures[3], "#b775ff"],
+      555: [rites[4], signatures[4], "#73ff99"],
+      111: ["cone", "Leque astral", colors[ids[0]]],
+      222: ["sphere", "Esfera pulsante", colors[ids[0]]],
+      777: ["rain", "Chuva de marés", "#4dbaff"],
+    }[ids.join("")];
   if (special)
     return {
       ids,
@@ -849,13 +845,13 @@ export function bot(s, i) {
       ? 10
       : (s.t + 13 * i) % 76 === 0
         ? [
-            5,
+            3,
             builds[c.skin].rite,
             builds[c.skin].basic,
             builds[c.skin].basic * 11,
-            c.skin === 4 ? -9 : -4,
+            c.skin === 3 ? -1 : -4,
             builds[c.skin].rite,
-            555,
+            333,
           ][(Math.floor((s.t + 13 * i) / 76) + i) % 7]
         : 0,
   ];

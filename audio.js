@@ -76,7 +76,7 @@ export function setupAudio(button) {
   addEventListener("keydown", (e) => {
     if (
       !e.repeat &&
-      /^[1-9]$/.test(e.key) &&
+      /^[1-4]$/.test(e.key) &&
       !document.querySelector("dialog[open]") &&
       !document.getElementById("hud").hidden
     )

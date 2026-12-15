@@ -12,7 +12,7 @@ Escolha o mago e o modo. Treine com bots ou crie uma sala e compartilhe o códig
 
 ## Grimório
 
-WASD move, mouse mira, C limpa a fila, Esc sai. Cada gato tem seis teclas dentre 1 gelo, 2 raio, 3 luz, 4 pedra, 5 água, 6 fogo, 7 sombra, 8 folha e 9 ar. O espaço ativa a especial com recarga própria. Os valores de atributos ficam em builds e as habilidades em ultimates e passives, em sim.js.
+WASD move, mouse mira, C limpa a fila, Esc sai. Cada gato usa as teclas 1, 2, 3 e 4 para combinar até três ingredientes. O espaço ativa a especial com recarga própria. Os valores de atributos ficam em builds e as habilidades em ultimates e passives, em sim.js.
 
 Treino livre mantém um espantalho imóvel com HP renovável e mede o dano entre o primeiro e o último acerto (mínimo de um segundo). Os cristais aparecem a cada 19 a 29 segundos após o primeiro e concedem 10 segundos de bônus. Corações restauram até 30 HP. Ambos têm aviso prévio no radar.
 
@@ -32,6 +32,15 @@ O áudio é sintetizado localmente após a primeira interação. O botão de mú
 
 ## Magias de três teclas e revanche
 
-Com clique esquerdo, 111 conjura nevasca, 666 cometas, 335 santuário, 777 vórtice e 888 jardim. 222 abre um leque, 333 envia uma esfera que pulsa em movimento e 555 faz chover. A mira de área usa as coordenadas do chão, limitada a 15 unidades do mago. Os efeitos de combate são simulados em ticks e os detalhes visuais ficam em flourish.js e brush.js.
+| Mago | 1 | 2 | 3 | 4 | Exemplo com clique esquerdo |
+|---|---|---|---|---|---|
+| Blue | Gelo | Raio | Água | Pedra | 111 Nevasca |
+| Red | Fogo | Raio | Água | Ar | 111 Cometas |
+| White | Luz | Gelo | Água | Pedra | 113 Santuário |
+| Dark | Sombra | Raio | Fogo | Gelo | 111 Vórtice |
+| Wild | Folha | Luz | Água | Ar | 111 Jardim |
+| Terra | Folha | Fogo | Água | Pedra | 222 Cometas |
+
+As receitas dependem dos elementos. Por exemplo, 13 dá estilhaços no Blue e vapor no Red. A mira de área usa as coordenadas do chão, limitada a 15 unidades do mago. Os efeitos de combate são simulados em ticks e os detalhes visuais ficam em flourish.js e brush.js.
 
 No treino, jogar de novo reinicia a partida. Na sala, cada participante vota uma vez e a partida recomeça quando todos aceitam. Os comandos são separados por rodada. Sair encerra a sala. Todos precisam usar a mesma versão.

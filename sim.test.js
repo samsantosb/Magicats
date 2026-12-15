@@ -33,7 +33,7 @@ test("allies immune, enemy takes damage", () => {
   s.cats[2].x = -3;
   s.cats[1].y = 0;
   for (let i = 0; i < 20; i++)
-    step(s, [[0, 0, 1, 0, i ? 0 : 123], idle, idle, idle]);
+    step(s, [[0, 0, 1, 0, i ? 0 : 122], idle, idle, idle]);
   assert.equal(s.cats[2].hp, 110);
   assert.equal(s.cats[1].hp, 72);
 });
@@ -46,24 +46,24 @@ const duel = () => {
 };
 const cast = (s, k) => step(s, [[0, 0, 1, 0, k], idle]);
 test("opposites cancel before slot limit and shield toggles", () => {
-  assert.equal(combine(3, "125", "6"), "25");
+  assert.equal(combine(3, "124", "3"), "12");
   assert.equal(combine(0, "41", "4"), "1");
-  assert.equal(combine(0, "123", "5"), "123");
+  assert.equal(combine(0, "123", "2"), "123");
 });
 test("same ingredients, different delivery", () => {
-  assert.deepEqual(spell(0, 51), spell(0, 15));
-  assert.equal(spell(0, 51).type, "shards");
-  assert.equal(spell(0, -51).type, "veil");
-  assert.equal(spell(1, 56).type, "steam");
+  assert.deepEqual(spell(0, 31), spell(0, 13));
+  assert.equal(spell(0, 31).type, "shards");
+  assert.equal(spell(0, -31).type, "veil");
+  assert.equal(spell(1, 31).type, "steam");
   let s = duel();
-  cast(s, 51);
+  cast(s, 31);
   assert.equal(s.shots.length, 3);
 });
 test("wet then frost freezes, wet then lightning amplifies damage", () => {
   for (let k of [1, 2]) {
     let s = duel(),
       t = s.cats[1];
-    cast(s, 5);
+    cast(s, 3);
     assert.ok(t.wet);
     for (let i = 0; i < 28; i++) cast(s, 0);
     cast(s, k);
@@ -91,7 +91,8 @@ test("personal shield resists matching element", () => {
 test("healing nova affects only friends", () => {
   let s = duel();
   s.cats.forEach((c) => (c.hp = 50));
-  cast(s, -333);
+  s.cats[0].skin = 4;
+  cast(s, -222);
   assert.deepEqual(
     s.cats.map((c) => c.hp),
     [67, 50],
@@ -108,7 +109,7 @@ test("late ice command restores freeze and effect history", () => {
   for (let i = 0; i < 47; i++) {
     for (let game of [a, b]) {
       if (game === a || i !== 30)
-        game.put(i, 0, [0, 0, 1, 0, i === 0 ? 5 : i === 30 ? 1 : 0]);
+        game.put(i, 0, [0, 0, 1, 0, i === 0 ? 3 : i === 30 ? 1 : 0]);
       game.put(i, 1, idle);
       game.advance();
     }
@@ -117,23 +118,20 @@ test("late ice command restores freeze and effect history", () => {
   assert.ok(b.s.cats[1].freeze);
   assert.deepEqual(b.s, a.s);
 });
-import { builds, practice, allowed, ultimates } from "./sim.js";
-test("six distinct specials and six allowed elements per class", () => {
+import { classes, builds, practice, allowed, ultimates } from "./sim.js";
+test("six distinct specials and four allowed elements per class", () => {
   assert.equal(new Set(ultimates.map((u) => u[0])).size, 6);
   for (const [id, b] of builds.entries()) {
-    assert.equal(new Set(b.keys).size, 6);
+    assert.equal(new Set(classes[id][3]).size, 4);
     assert.ok(allowed(id, b.rite));
     assert.ok(allowed(id, b.basic));
     for (let k = 1; k <= 9; k++)
-      assert.equal(
-        combine(id, "", String(k)),
-        b.keys.includes(String(k)) ? String(k) : "",
-      );
+      assert.equal(combine(id, "", String(k)), k <= 4 ? String(k) : "");
   }
 });
 test("rain telegraphs before damage, then expires", () => {
   const s = duel();
-  step(s, [[0, 0, 3, 0, 555], idle]);
+  step(s, [[0, 0, 3, 0, 333], idle]);
   assert.equal(s.cats[1].hp, 95);
   for (let i = 0; i < 97; i++) cast(s, 0);
   assert.equal(s.cats[1].hp, 75);
@@ -186,7 +184,7 @@ test("only recognized YouTube links become video identifiers", () => {
 test("dummy stays put, counts damage and never ends the match", () => {
   let s = practice(3);
   s.t = 5399;
-  for (let i = 0; i < 600; i++) cast(s, 7);
+  for (let i = 0; i < 600; i++) cast(s, 1);
   assert.ok(s.cats[1].taken > 100);
   assert.equal(s.cats[1].x, 2);
   assert.ok(!s.end);
@@ -221,15 +219,18 @@ test("heart at full health is preserved, heals up to 30, then disappears", () =>
 });
 test("air shoves or dodges and prayer improves speed", () => {
   const s = duel();
-  cast(s, 9);
+  s.cats[0].skin = 1;
+  cast(s, 4);
   cast(s, 0);
   assert.ok(s.cats[1].x > 3);
   const b = duel();
-  cast(b, -9);
+  b.cats[0].skin = 1;
+  cast(b, -4);
   cast(b, 0);
   assert.ok(b.cats[0].x > 0 && b.cats[0].dodge);
   const c = duel();
-  cast(c, -3);
+  c.cats[0].skin = 2;
+  cast(c, -1);
   assert.ok(c.cats[0].haste);
 });
 test("drop timing is identical after rollback", () => {
@@ -247,4 +248,17 @@ test("drop timing is identical after rollback", () => {
   b.put(715, 0, [1, 0, 0, 0, 0]);
   assert.deepEqual(a.s, b.s);
   assert.ok(a.s.items.length);
+});
+test("number keys resolve to the current mage and never accept legacy slots", () => {
+  const expected = ["blizzard", "meteor", "sun", "void", "garden", "garden"];
+  for (const [i, b] of builds.entries()) {
+    assert.equal(classes[i][3].length, 4);
+    assert.equal(spell(i, b.rite).type, expected[i]);
+    for (const code of [5, 6, 7, 8, 9, 15, -56, 555, 777, 888])
+      assert.equal(spell(i, code), null);
+  }
+  assert.equal(spell(5, 222).type, "meteor");
+  assert.equal(spell(3, 333).type, "meteor");
+  assert.equal(spell(2, 111).type, "sphere");
+  assert.equal(spell(0, 333).type, "rain");
 });

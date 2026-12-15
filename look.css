@@ -530,7 +530,7 @@ body {
 #powers,
 #keys {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
 }
 #powers {
@@ -539,7 +539,7 @@ body {
   border-radius: 12px;
 }
 #keys {
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(4, 1fr);
 }
 #keys b {
   padding: 5px;
@@ -640,7 +640,7 @@ main {
 }
 @media (max-width: 940px) {
   #keys {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
   }
   #quick {
     font-size: 10px;
@@ -674,7 +674,7 @@ main {
 }
 @media (max-width: 940px) and (min-width: 690px) {
   #keys {
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(4, 1fr);
   }
   #keys b {
     font-size: 11px;

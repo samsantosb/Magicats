@@ -2,7 +2,7 @@ import { setupAudio, resetSounds, sounds } from "./audio";
 import { builds, passives, ultimates, practice, charms } from "./sim";
 import { setupMusic } from "./music";
 import { flourish } from "./flourish";
-import { signatures } from "./sim";
+
 import Peer from "peerjs";
 import {
   classes,
@@ -141,7 +141,7 @@ function powers(id) {
         elements[n] +
         "</b>",
     )
-    .filter((_, i) => builds[id].keys.includes(String(i + 1)))
+
     .join("");
 }
 buttons("skins", classes, (i) => {
@@ -168,6 +168,13 @@ buttons("skins", classes, (i) => {
     "% dano</p>";
   $("title").textContent = classes[i][0] + " Mage";
   $("powers").innerHTML = powers(i);
+  $("recipes").textContent = [111, 222, 333, b.rite, 12, 13, 23]
+    .filter((code, k, all) => all.indexOf(code) === k)
+    .map((code) => code + " " + spell(i, code).name)
+    .join(" · ");
+  $("spellKeys").textContent = classes[i][3]
+    .map((n, k) => k + 1 + " " + elements[n])
+    .join(" · ");
 });
 buttons("modes", modes, (i) => (mode = i));
 $("help").onclick = () => document.querySelector("dialog").showModal();
@@ -333,7 +340,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v4-" + code,
+  let id = "magicats-sam-v5-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -375,7 +382,7 @@ onkeydown = (e) => {
   if (finished && e.code === "Escape") return leave();
   if (!running || e.repeat) return;
   keys[e.code] = 1;
-  if (/^[1-9]$/.test(e.key)) {
+  if (/^[1-4]$/.test(e.key)) {
     held = 0;
     queue = combine(skin, queue, e.key);
   }
@@ -471,8 +478,9 @@ function hud() {
     "　✦　" +
     b.rite +
     " " +
-    signatures[Math.min(c.skin, 4)] +
-    "　·　555 Chuva";
+    spell(c.skin, b.rite).name +
+    "　·　333 " +
+    spell(c.skin, 333).name;
   const warning = s.effects.some((e) => e.type === "firefall" && e.life > 240);
   $("notice").textContent = warning
     ? "☄ Chuva de fogo!"
