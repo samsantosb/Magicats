@@ -40,6 +40,7 @@ O áudio é sintetizado localmente após a primeira interação. O botão de mú
 | Dark | Sombra | Raio | Fogo | Gelo | 111 Vórtice |
 | Wild | Folha | Luz | Água | Ar | 111 Jardim |
 | Terra | Folha | Fogo | Água | Pedra | 222 Cometas |
+| Forest | Folha | Luz | Pedra | Água | 111 Jardim |
 
 Com Q, gelo duplo abre um leque, fogo duplo explode no impacto e raio duplo salta entre até três inimigos. Sombra inverte o movimento por 0,7 s com intervalo mínimo de 3 s. Triplicações e receitas 123 usam a geometria compartilhada em patterns.js para mira, animação e acerto. Cada alvo recebe no máximo um acerto por pulso. Duas diferentes formam uma reação. Por exemplo, 13 dá estilhaços no Blue e vapor no Red. Fogo e gelo se anulam. A mira de área usa as coordenadas do chão, limitada a 17,5 unidades do mago antes dos bônus. Os efeitos de combate são simulados em ticks e os detalhes visuais ficam em flourish.js e brush.js.
 
@@ -51,8 +52,16 @@ Os campos duram 1,6 s e liberam outra conjuração após 0,3 s. O jogo aceita o 
 
 ## Afinidades e eventos
 
-O símbolo ✦ indica a afinidade do gato. Blue domina gelo, Red fogo, White luz, Dark sombra, Wild ar e Terra pedra. O STAB multiplica o dano base do acerto por 1,15 antes de defesa e arredondamento, uma vez por acerto, mesmo com repetições. Cura e queimadura residual não ganham esse multiplicador.
+O símbolo ✦ indica a afinidade do gato. Blue domina gelo, Red fogo, White luz, Dark sombra, Wild ar, Terra pedra e Forest folha. O STAB multiplica o dano base do acerto por 1,15 antes de defesa e arredondamento, uma vez por acerto, mesmo com repetições. Cura e queimadura residual não ganham esse multiplicador.
 
 Campos de luz restauram vida e dissipam confusão dos aliados. Chuva apaga queimaduras. Pedra estilhaça alvos congelados ou causa lama em molhados. Ar intensifica fogo. Jade acelera, ametista reduz o dano recebido e pérola regenera vida.
 
 O ciclo visual dura 90 s. Aos 30 s há um aviso de Lua Cheia. A relíquia surge aos 35 s e expira aos 55 s. A primeira coleta restaura a especial, recarga comum e elementos. Aos 60 s o círculo seguro encolhe, com dano fora dele a cada meio segundo. O treino fica livre da disputa e do fechamento.
+
+## Alcance, especiais e estações
+
+Com 12 ou 21, mire sobre o adversário e pressione Q ou clique esquerdo para lançar uma magia que segue o alvo. Com 24 ou 42, o acerto também prende por 0,65 s. Troncos e paredes impedem a marcação. Disparos em linha podem percorrer as 72 unidades da arena se o caminho estiver livre.
+
+Espaço ativa a especial. Blue invoca chuva que regenera sua vida e desacelera os demais. Red queima os outros gatos e reduz a defesa deles em 20%. Wild atrapalha o movimento e as recargas dos gatos de outras classes. Esses efeitos também podem atingir aliados. White e Dark aceleram as conjurações, com roubo de vida para White e dano extra em troca de vida para Dark. Terra ganha 90 de vida máxima até a armadura quebrar. Enquanto isso, o clique esquerdo golpeia de perto e Q ainda lança magias. Forest dispara um feixe solar que segue o cursor por 4 s, atravessa cobertura e rouba vida.
+
+A estação muda a cada 22,5 s. Magias com pelo menos um elemento favorecido recebem 12% de dano extra. A primavera favorece folha e luz, o verão favorece fogo e raio, o outono favorece pedra, sombra e ar e o inverno favorece água e gelo.

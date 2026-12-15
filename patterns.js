@@ -1,6 +1,7 @@
 // Shared by hit tests, ground telegraphs and aim preview. Coordinates are
 // local to the target. Each node is [lateral, forward, radius] in field units.
 export const hybrids = {
+  256: ["grove", "Bosque sagrado"],
   "017": ["prism", "Prisma polar"],
   137: ["fork", "Tridente de plasma"],
   "027": ["halo", "Coroa da aurora"],
@@ -57,6 +58,8 @@ export function footprint(type, age = 0) {
         1.42 * (Math.cos((i - 4) * 0.37) - 1),
         0.36,
       ]);
+    case "grove":
+      return [core, ...ring(3, 0.48, 0.4), ...ring(3, 0.95, 0.46, Math.PI / 3)];
     case "lotus":
       return [
         core,

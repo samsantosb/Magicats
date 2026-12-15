@@ -1,5 +1,6 @@
 // Distances are in ground units. The preview includes the target's footprint.
-export const bodyRadius = 0.5,
+export const arenaRadius = 36,
+  bodyRadius = 0.5,
   halfCone = Math.acos(0.83),
   fanAngles = [-0.19, 0, 0.19];
 export const shotTypes = ["shards", "root", "orb", "fireball"];
@@ -16,11 +17,10 @@ export function delivery(p, scale = 1) {
     cone,
     line,
     sphere,
-    range: shot
-      ? 24 * scale
-      : sphere
-        ? 83 * 0.28 * scale
-        : scale * (line ? 18.5 : cone ? p.range * 1.9 : p.range * 1.15),
+    range:
+      shot || line || sphere
+        ? arenaRadius * 2
+        : scale * (cone ? p.range * 1.9 : p.range * 1.15),
     width: sphere
       ? 1.85 * scale + bodyRadius
       : shot
@@ -39,7 +39,17 @@ export function entry(x, y, dx, dy, r) {
   const h = Math.sqrt(disc);
   return along + h < 0 ? Infinity : Math.max(0, along - h);
 }
+export function edgeDistance(c, angle) {
+  const projection = c.x * Math.sin(angle) + c.y * Math.cos(angle);
+  return (
+    Math.sqrt(
+      Math.max(0, projection ** 2 + arenaRadius ** 2 - c.x ** 2 - c.y ** 2),
+    ) - projection
+  );
+}
 export function clearDistance(s, c, angle, range) {
+  range = Math.min(range, edgeDistance(c, angle));
+
   const dx = Math.sin(angle),
     dy = Math.cos(angle);
   for (const tree of trunks)

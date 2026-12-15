@@ -1,4 +1,5 @@
 import {
+  arenaRadius,
   trunks,
   separate,
   steer,
@@ -35,8 +36,18 @@ export const colors = [
   "#b5ffe5",
 ];
 
-export const affinity = [0, 3, 2, 4, 8, 6];
+export const affinity = [0, 3, 2, 4, 8, 6, 5];
 export const stab = (skin, ids) => (ids.includes(affinity[skin]) ? 1.15 : 1);
+export const seasons = [
+  ["✿ Primavera", [5, 2], "#ffd6df"],
+  ["☀ Verão", [3, 1], "#ffdb7a"],
+  ["❧ Outono", [6, 4, 8], "#ffab70"],
+  ["❄ Inverno", [0, 7], "#b1ecff"],
+];
+export const seasonTicks = 1350;
+export const seasonAt = (t) => Math.floor(t / seasonTicks) % 4;
+export const seasonBoost = (season, ids) =>
+  seasons[season][1].some((id) => ids.includes(id)) ? 1.12 : 1;
 export const builds = [
   {
     hp: 177,
@@ -86,6 +97,7 @@ export const builds = [
     basic: 1,
     rite: 111,
   },
+  { hp: 151, def: 6, speed: 102, power: 99, basic: 1, rite: 111 },
 ];
 export const allowed = (skin, code) =>
   !!builds[skin] && /^-?[1-4]{1,3}$/.test(code);
@@ -96,6 +108,7 @@ export const passives = [
   ["Pacto lunar", "Recupera 3 HP ao acertar, uma vez por segundo."],
   ["Patas leves", "Corre 25% mais rápido por 1 s após lançar magia."],
   ["Basalto", "Recebe 6 pontos extras de proteção ao criar uma égide."],
+  ["Fotossíntese", "Cura 3 HP ao acertar com folha, uma vez por segundo."],
 ];
 export const charms = [
   ["Rubi", "Dano direto +30%", "#ff6959"],
@@ -126,11 +139,20 @@ function hurt(t, damage) {
   if (t.buff === 5) damage = Math.max(1, Math.round(damage * 0.7));
   const dealt = t.dummy ? damage : Math.min(t.hp, damage);
   t.hp = Math.max(0, t.hp - dealt);
+  if (t.armor) {
+    t.armor = Math.max(0, t.armor - dealt);
+    if (!t.armor) {
+      t.max = builds[t.skin].hp;
+      t.hp = Math.min(t.max, t.hp);
+      t.shatter = 28;
+    }
+  }
   if (t.dummy && t.hp === 0) t.hp = 100;
   t.taken += dealt;
   t.lastDamage = dealt;
   t.hits++;
   t.hit = 8;
+  return dealt;
 }
 export function safeRadius(s) {
   return s.practice
@@ -202,11 +224,12 @@ export const classes = [
   ["Dark", "#654793", "#51456b", [4, 1, 3, 0]],
   ["Wild", "#398669", "#edb77c", [5, 2, 7, 8]],
   ["Terra", "#ac693e", "#dab983", [5, 3, 7, 6]],
+  ["Forest", "#277462", "#ffd9b5", [5, 2, 6, 7]],
 ];
 export const modes = ["1v1", "FFA · 3", "FFA · 4", "2v2"];
 export const count = (m) => [2, 3, 4, 4][m];
 export const idle = [0, 0, 0, 0, 0];
-export const radius = 36;
+export const radius = arenaRadius;
 export const captureTicks = 120,
   shrineRadius = 4.7;
 function capture(s) {
@@ -279,8 +302,11 @@ export function start(mode, skins) {
         slots: Array.from({ length: 4 }, () => ({ uses: [], lock: 0 })),
         ultimate: 0,
         pickups: 0,
-        bubble: 0,
-        bless: 0,
+        form: 0,
+        armor: 0,
+        weather: 0,
+        stormDrag: false,
+        scorched: false,
         hp: builds[skin].hp,
         max: builds[skin].hp,
         def: builds[skin].def,
@@ -331,154 +357,154 @@ export function aim(x, y, ax, ay, scale = 1) {
 }
 export const ultimates = [
   [
-    "Bolha da maré",
-    19,
-    "Absorve 38 de dano e recupera até 24 HP em 6 s.",
-    "#50daff",
+    "Monção das carpas",
+    25,
+    "Chuva por 7 s. Cura 6 HP/s, desacelera os demais e fortalece água e raio em 25%.",
+    "#82ebff",
+    420,
   ],
   [
-    "Dilúvio de brasas",
+    "Insolação",
     28,
-    "Incendeia o mapa por 4 s após um aviso de 1 s.",
-    "#ff743d",
+    "Sol por 6 s. Queima os demais e reduz a defesa deles em 20%.",
+    "#ff9948",
+    360,
   ],
   [
-    "Bênção solar",
+    "Serafim",
+    26,
+    "Asas por 6 s. Recargas −70% e roubo de vida de 35%.",
+    "#ffea96",
+    360,
+  ],
+  [
+    "Pacto do eclipse",
     24,
-    "Cura 25 HP do time e aumenta dano e velocidade por 6 s.",
-    "#ffe58b",
+    "Forma demoníaca por 6 s. Recargas −70%, dano +45%. Cada ataque custa 5 HP.",
+    "#eb83ff",
+    360,
   ],
   [
-    "Shadow Ball",
-    15,
-    "Dispara um orbe sombrio que explode ao contato.",
-    "#c084ff",
+    "Vendaval",
+    26,
+    "Rajadas por 7 s. Exceto Wild, todos perdem mobilidade e recarregam 50% mais devagar. Ar e raio +25%.",
+    "#aaffce",
+    420,
   ],
   [
-    "Dança dos ventos",
-    23,
-    "Três tornados atravessam a arena e puxam inimigos.",
-    "#94ffdd",
+    "Colosso de âmbar",
+    25,
+    "+90 HP de pedra até quebrar. Clique esquerdo golpeia em arco. Q mantém as magias.",
+    "#ffbe61",
+    0,
   ],
   [
-    "Maré de pedra",
-    20,
-    "Uma frente de rocha causa dano e empurra inimigos.",
-    "#ffbc6a",
+    "Sol em flor",
+    24,
+    "Um feixe de pétalas segue a mira por 4 s, atravessa o mapa e rouba 40% de vida.",
+    "#ffda81",
+    240,
   ],
 ];
 export const specialTypes = [
-  "bubble",
-  "firefall",
-  "blessing",
-  "shadow",
-  "twister",
-  "quake",
+  "monsoon",
+  "solstice",
+  "angel",
+  "demon",
+  "gale",
+  "colossus",
+  "bloom",
 ];
-function special(s, c, i) {
-  const [name, seconds, , color] = ultimates[c.skin],
-    type = specialTypes[c.skin];
+export const meleeCode = 20,
+  meleeReach = 3.8,
+  meleeHalfAngle = 1.1;
+export const transformed = (c) => !!c.form && (c.skin === 2 || c.skin === 3);
+function special(s, c) {
+  const [, seconds, , color, duration] = ultimates[c.skin];
   c.ultimate = seconds * 60;
+  c.form = duration;
   c.castTick = s.t;
   c.casting = 19;
   c.glow = color;
-  c.action = type;
-  function emit(origin, size, life, angle = c.angle) {
-    effect(s, origin, { color }, type, size, life);
-    Object.assign(s.effects.at(-1), { owner: i, angle, struck: [] });
+  c.action = specialTypes[c.skin];
+  if (c.skin === 5) {
+    c.armor = 90;
+    c.hp += 90;
+    c.max += 90;
+    c.cd = 0;
   }
-  if (type === "bubble") {
-    c.burn = 0;
-    c.ward = 360;
-    c.guard = 38;
-    c.resist = [];
-    c.bubble = 360;
-    emit(c, 1.6, 360);
-  } else if (type === "blessing") {
-    for (const t of s.cats)
-      if (t.team === c.team && t.hp) {
-        t.hp = Math.min(t.max, t.hp + 25);
-        t.haste = t.bless = 360;
-        t.burn = 0;
-        emit(t, 2.4, 60);
-        s.effects.at(-1).target = s.cats.indexOf(t);
-      }
-  } else if (type === "firefall") emit({ x: 0, y: 0 }, radius, 300);
-  else if (type === "twister") {
-    for (let j = -1; j <= 1; j++) emit(c, 2.65, 270, c.angle + j * 0.63);
-  } else if (type === "shadow") emit(c, 1.6, 100);
-  else emit(c, 6, 96);
+  if (transformed(c)) {
+    c.cd = 0;
+    for (const slot of c.slots) {
+      slot.lock = 0;
+      slot.uses = [];
+    }
+  }
+  if (c.skin === 6) c.beamAngle = c.angle;
 }
-function resolveSpecial(s, e) {
-  const c = s.cats[e.owner],
-    age = e.total - e.life,
-    dx = Math.sin(e.angle),
-    dy = Math.cos(e.angle);
-  if (e.type === "bubble" || e.type === "blessing") {
-    const t = s.cats[e.target ?? e.owner];
-    e.x = t.x;
-    e.y = t.y;
-    if (!t.hp || (e.type === "bubble" && !t.bubble)) e.life = 1;
-    return;
+// Snapshot global modifiers once per tick. Multiple copies do not stack.
+function climate(s) {
+  let mask = 0;
+  for (const c of s.cats) {
+    if (c.form) c.form--;
+    if (!c.hp) c.form = 0;
+    if (c.form && [0, 1, 4].includes(c.skin)) mask |= 1 << c.skin;
   }
-  if (e.type === "twister") {
-    e.x += dx * 0.17 + dy * 0.08 * Math.sin(age * 0.075);
-    e.y += dy * 0.17 - dx * 0.08 * Math.sin(age * 0.075);
-    if (Math.hypot(e.x, e.y) > radius) {
-      e.angle += Math.PI * 0.89;
-    }
-  }
-  if (e.type === "shadow" || e.type === "quake") {
-    const speed = e.type === "shadow" ? 0.4 : age < 14 ? 0 : 0.36;
-    e.x += dx * speed;
-    e.y += dy * speed;
-    if (Math.hypot(e.x, e.y) > radius + 2) e.life = 1;
-  }
-  const targets = s.cats.filter((t) => t.hp && t.team !== c.team);
-  const dist = (t) => Math.hypot(t.x - e.x, t.y - e.y);
-  if (e.type === "shadow") {
-    if (blocked(s, c, e.x, e.y)) {
-      e.life = 1;
-      return;
-    }
-    if (!targets.some((t) => dist(t) < 1.75) && e.life > 1) return;
-    e.life = 1;
-    effect(s, e, e, "spark", 3.8, 26);
-    for (const t of targets)
-      if (dist(t) < 3.8) hit(c, t, { ids: [4], damage: 35 });
-    return;
-  }
-  for (const t of targets) {
-    if (e.type === "firefall" && age >= 60 && age % 60 === 0)
-      hit(c, t, { ids: [3], damage: 4 });
-    if (e.type === "twister" && dist(t) < e.size && !t.dodge) {
-      if (!t.dummy) {
-        t.x += (e.x - t.x) * 0.08;
-        t.y += (e.y - t.y) * 0.08;
+  for (const c of s.cats) {
+    c.season = seasonAt(s.t);
+    c.weather = mask;
+    c.stormDrag = !!(mask & 16) && c.skin !== 4;
+    c.scorched = !!(mask & 2) && !(c.skin === 1 && c.form);
+    c.drizzle = !!(mask & 1) && !(c.skin === 0 && c.form);
+    if (!c.hp) continue;
+    if (c.drizzle) c.slow = Math.max(c.slow, 2);
+    if (c.skin === 0 && c.form && c.form % 60 === 59) restore(c, 6);
+    if (c.scorched) {
+      c.burn = Math.max(c.burn, 3);
+      if (s.t % 30 === 0) {
+        hurt(c, 3);
+        c.tint = "#ff8041";
       }
-      if (age % 20 === 0) hit(c, t, { ids: [8], damage: 7 });
     }
+  }
+}
+function natureBeam(s, c, ax, ay) {
+  const desired = ax || ay ? Math.atan2(ax, ay) : c.beamAngle;
+  const delta = desired - c.beamAngle;
+  c.beamAngle += Math.max(
+    -0.09,
+    Math.min(0.09, Math.atan2(Math.sin(delta), Math.cos(delta))),
+  );
+  c.angle = c.beamAngle;
+  if (c.form > 216 || c.form % 12 !== 0) return;
+  const dx = Math.sin(c.angle),
+    dy = Math.cos(c.angle);
+  for (const t of s.cats) {
+    const x = t.x - c.x,
+      y = t.y - c.y;
+    if (x * dx + y * dy >= 0 && Math.abs(x * dy - y * dx) <= 1.35)
+      hit(c, t, { ids: [5, 2], damage: 7, beam: true });
+  }
+}
+function crush(s, c) {
+  c.action = "crush";
+  c.castTick = s.t;
+  c.casting = 19;
+  c.cd = 34;
+  c.glow = "#ffae49";
+  effect(s, c, { color: c.glow }, "crush", meleeReach, 24);
+  const dx = Math.sin(c.angle),
+    dy = Math.cos(c.angle);
+  for (const t of s.cats) {
+    const x = t.x - c.x,
+      y = t.y - c.y,
+      d = Math.hypot(x, y);
     if (
-      e.type === "quake" &&
-      age >= 14 &&
-      !e.struck.includes(s.cats.indexOf(t)) &&
-      !t.dodge
-    ) {
-      const x = t.x - e.x,
-        y = t.y - e.y;
-      if (
-        Math.abs(dx * x + dy * y) < 1.3 &&
-        Math.abs(x * dy - y * dx) < e.size
-      ) {
-        e.struck.push(s.cats.indexOf(t));
-        hit(c, t, { ids: [6], damage: 31 });
-        if (!t.dummy) {
-          t.vx = dx * 0.38;
-          t.vy = dy * 0.38;
-          t.push = 12;
-        }
-      }
-    }
+      d <= meleeReach &&
+      x * dx + y * dy >= Math.cos(meleeHalfAngle) * d &&
+      clearDistance(s, c, Math.atan2(x, y), d) >= d
+    )
+      hit(c, t, { ids: [6], damage: 54 });
   }
 }
 
@@ -531,7 +557,12 @@ function pulse(s, e) {
       t.y += (dy * 0.088) / d;
     }
     if (e.type === "sphere") {
-      if (e.life % 12 === 0) hit(owner, t, { ids: e.ids, damage: 8 });
+      if (!e.lastPulse) e.lastPulse = {};
+      const id = s.cats.indexOf(t);
+      if (e.lastPulse[id] === undefined || s.t - e.lastPulse[id] >= 12) {
+        hit(owner, t, { ids: e.ids, damage: 8 });
+        e.lastPulse[id] = s.t;
+      }
       continue;
     }
     if (age % 24 !== 18) continue;
@@ -612,6 +643,25 @@ const reactions = {
   67: ["wall", "Muralha de lama"],
   78: ["gust", "Rajada de chuva"],
 };
+const marks = [
+  "Agulha boreal",
+  "Fagulha real",
+  "Lança da aurora",
+  "Corvo astral",
+  "Andorinha",
+  "Semente de lava",
+  "Beija-flor",
+];
+export function canMark(s, c, t, range) {
+  if (!t?.hp || t.team === c.team || t.dodge) return false;
+  const x = t.x - c.x,
+    y = t.y - c.y,
+    d = Math.hypot(x, y);
+  return (
+    d <= range * (c.buff === 2 ? 1.25 : 1) &&
+    clearDistance(s, c, Math.atan2(x, y), d) >= d
+  );
+}
 export function spell(skin, code) {
   if (!allowed(skin, code)) return null;
   const ids = [...String(Math.abs(code))]
@@ -666,6 +716,18 @@ export function spell(skin, code) {
                 ? ["gust", "Monção"]
                 : ["beam", "Feixe prismático"]);
   }
+  if ([12, 21, 24, 42].includes(code)) {
+    const root = code === 24 || code === 42;
+    return {
+      ids,
+      type: "mark",
+      root,
+      color: colors[root ? ids[1] : ids[0]],
+      name: root ? "Laço de " + elements[ids[1]] : marks[skin],
+      range: root ? 12 : 16,
+      damage: root ? 11 : 19,
+    };
+  }
   const color =
     type === "steam"
       ? "#ffd6ad"
@@ -710,10 +772,13 @@ function hit(c, t, p) {
     Math.round(
       (((damage *
         stab(c.skin, p.ids) *
-        (c.bless ? 1.2 : 1) *
+        seasonBoost(c.season, p.ids) *
+        (c.form && c.skin === 3 ? 1.45 : 1) *
+        (c.weather & 1 && (has(7) || has(1)) ? 1.25 : 1) *
+        (c.weather & 16 && (has(8) || has(1)) ? 1.25 : 1) *
         builds[c.skin].power) /
         100) *
-        (100 - t.def)) /
+        (100 - t.def * (t.scorched ? 0.8 : 1))) /
         100,
     ),
   );
@@ -774,12 +839,18 @@ function hit(c, t, p) {
     t.confuse = 42;
     t.clarity = 180;
   }
-  if (has(4) && c.hp) restore(c, 4);
-  if (c.hp && c.skin === 3 && !c.proc) {
+  if (has(4) && c.hp && !(c.skin === 3 && c.form)) restore(c, 4);
+  if (
+    c.hp &&
+    ((c.skin === 3 && !c.form) || (c.skin === 6 && has(5))) &&
+    !c.proc
+  ) {
     c.hp = Math.min(c.max, c.hp + 3);
     c.proc = 60;
   }
-  hurt(t, damage);
+  const dealt = hurt(t, damage);
+  if ((c.form && c.skin === 2) || p.beam)
+    restore(c, Math.round(dealt * (p.beam ? 0.4 : 0.35)));
   t.tint = p.color || colors[p.ids[0]];
 }
 function blocked(s, c, x, y) {
@@ -830,7 +901,7 @@ function launch(s, c, i, p, ax, ay) {
       p,
       p.type,
       (moving ? 1.85 : 4.2) * scale,
-      moving ? 84 : 96,
+      moving ? 1 + Math.ceil((2 * radius) / (0.28 * scale)) : 96,
     );
     Object.assign(s.effects.at(-1), {
       owner: i,
@@ -916,7 +987,7 @@ function launch(s, c, i, p, ax, ay) {
   if (shape.shot) {
     const fan = p.type === "shards";
     for (const offset of fan ? fanAngles : [0]) {
-      const speed = fan ? 0.46 : 0.34;
+      const speed = (fan ? 0.53 : 0.42) * scale;
       s.shots.push({
         ...p,
         damage: fan ? Math.ceil(p.damage * 0.48) : p.damage,
@@ -968,7 +1039,8 @@ export function locked(c, code) {
 }
 function cool(c, t) {
   for (const slot of c.slots) {
-    if (slot.lock) slot.lock--;
+    if (slot.lock)
+      slot.lock = Math.max(0, slot.lock - (transformed(c) ? 4 : 1));
     while (slot.uses.length && slot.uses[0] <= t - heatWindow)
       slot.uses.shift();
   }
@@ -988,20 +1060,32 @@ export function step(s, inputs) {
   if (s.end) return;
   s.t++;
   spawn(s);
+  climate(s);
   s.effects = s.effects.filter((e) => --e.life > 0);
   for (const e of [...s.effects]) {
     if (areas.includes(e.type)) pulse(s, e);
-    if (specialTypes.includes(e.type)) resolveSpecial(s, e);
+    if (e.type === "mark" && e.life === 12) {
+      const t = s.cats[e.target],
+        owner = s.cats[e.owner];
+      if (!t.hp || t.dodge) continue;
+      const before = t.hits;
+      hit(owner, t, e);
+      if (e.root && t.hits !== before && !t.snareResist) {
+        t.snare = 39;
+        t.snareResist = 180;
+      }
+    }
   }
   s.cats.forEach((c, i) => {
     if (!c.hp) return;
     for (const k of [
+      "snare",
+      "snareResist",
       "moon",
       "reactionTime",
       "healTime",
       "ultimate",
-      "bubble",
-      "bless",
+      "shatter",
       "haste",
       "proc",
       "cd",
@@ -1015,7 +1099,7 @@ export function step(s, inputs) {
       "ward",
     ])
       if (c[k]) c[k]--;
-    if (c.bubble && c.bubble % 60 === 59) c.hp = Math.min(c.max, c.hp + 4);
+
     if (!c.ward) c.guard = 0;
     if (c.burn && c.burn % 22 === 0) hurt(c, 1);
     c.casting = Math.max(0, (c.casting || 0) - 1);
@@ -1029,6 +1113,8 @@ export function step(s, inputs) {
       originY = c.y;
     const v =
       ((builds[c.skin].speed / 100) *
+        (c.snare ? 0 : 1) *
+        (c.stormDrag ? 0.74 : 1) *
         (c.confuse ? -1 : 1) *
         (c.haste ? 1.18 : 1) *
         (c.buff === 4 ? 1.25 : 1) *
@@ -1042,6 +1128,10 @@ export function step(s, inputs) {
       if (c.dodge) c.dodge--;
       else c.push--;
     } else {
+      if (c.stormDrag) {
+        c.x += 0.047 * Math.sin(s.t / 33);
+        c.y += 0.032 * Math.cos(s.t / 33);
+      }
       c.x += x * v;
       c.y += y * v;
     }
@@ -1053,8 +1143,13 @@ export function step(s, inputs) {
       ay = aimY - (c.y - originY);
     if (c.moving && !cast && !c.casting) c.angle = Math.atan2(x * v, y * v);
     else if (ax || ay) c.angle = Math.atan2(ax, ay);
-    if (cast === 10 && !c.ultimate) {
-      special(s, c, i);
+    if (c.skin === 6 && c.form) natureBeam(s, c, ax, ay);
+    if (cast === meleeCode && c.armor && !c.cd) {
+      crush(s, c);
+      return;
+    }
+    if (cast === 10 && !c.ultimate && !c.armor && !c.form) {
+      special(s, c);
       return;
     }
     if (
@@ -1067,9 +1162,46 @@ export function step(s, inputs) {
         "",
       ) === String(Math.abs(cast))
     ) {
-      launch(s, c, i, spell(c.skin, cast), ax, ay);
+      const magic = spell(c.skin, cast),
+        target = inputs[i][5];
+      if (
+        magic.type === "mark" &&
+        (!Number.isInteger(target) ||
+          !canMark(s, c, s.cats[target], magic.range))
+      )
+        return;
+      if (
+        c.skin === 3 &&
+        c.form &&
+        !["ward", "veil", "dash", "heal", "wall"].includes(magic.type)
+      ) {
+        if (c.hp <= 5) return;
+        c.hp -= 5;
+      }
+      if (magic.type === "mark") {
+        const t = s.cats[target];
+        c.angle = Math.atan2(t.x - c.x, t.y - c.y);
+        c.casting = 19;
+        c.action = magic.root ? "root" : "bolt";
+        c.castTick = s.t;
+        c.glow = magic.color;
+        c.cd = magic.root ? 50 : 27;
+        effect(s, c, magic, "mark", 1, 26);
+        Object.assign(s.effects.at(-1), {
+          owner: i,
+          target,
+          root: magic.root,
+          ids: magic.ids,
+          damage: magic.damage,
+        });
+      } else launch(s, c, i, magic, ax, ay);
       charge(c, cast, s.t);
-      if (c.buff === 1) c.cd = Math.ceil(c.cd * 0.7);
+      c.cd = Math.ceil(
+        c.cd *
+          (c.buff === 1 ? 0.7 : 1) *
+          (transformed(c) ? 0.3 : 1) *
+          (c.stormDrag ? 1.5 : 1),
+      );
     }
   });
   // Living bodies separate; dashes pass through, dummies stay anchored.
@@ -1227,25 +1359,27 @@ export function bot(s, i) {
   let x = b.x - c.x,
     y = b.y - c.y,
     d = dist(b) || 1,
-    k = d > 6 ? 1 : d < 3 ? -1 : 0,
+    k = c.armor ? (d > 2 ? 1 : 0) : d > 6 ? 1 : d < 3 ? -1 : 0,
     r = Math.sin(s.t / 50 + i) * 0.58;
   return [
     ...(d > 8 ? steer(c, x, y) : [(x * k - y * r) / d, (y * k + x * r) / d]),
     x,
     y,
-    s.t > 300 && !c.ultimate && (s.t + 53 * i) % 180 === 0
-      ? 10
-      : (s.t + 13 * i) % 76 === 0
-        ? [
-            3,
-            builds[c.skin].rite,
-            builds[c.skin].basic,
-            builds[c.skin].basic * 11,
-            c.skin === 3 ? -1 : -4,
-            builds[c.skin].rite,
-            333,
-          ][(Math.floor((s.t + 13 * i) / 76) + i) % 7]
-        : 0,
+    c.armor && d < meleeReach
+      ? meleeCode
+      : s.t > 300 && !c.ultimate && (s.t + 53 * i) % 180 === 0
+        ? 10
+        : (s.t + 13 * i) % 76 === 0
+          ? [
+              3,
+              builds[c.skin].rite,
+              builds[c.skin].basic,
+              builds[c.skin].basic * 11,
+              c.skin === 3 ? -1 : -4,
+              builds[c.skin].rite,
+              333,
+            ][(Math.floor((s.t + 13 * i) / 76) + i) % 7]
+          : 0,
   ];
 }
 // Frame n is the state before input n. Never predict a repeated cast.
@@ -1264,7 +1398,7 @@ export class Rollback {
       t > this.s.t + 120 ||
       !this.humans.includes(i) ||
       !Array.isArray(input) ||
-      input.length !== 5 ||
+      (input.length !== 5 && input.length !== 6) ||
       !input.every(Number.isFinite)
     )
       return;
@@ -1289,6 +1423,7 @@ export class Rollback {
     const used = this.s.cats.map((_, i) => {
       if (!this.humans.includes(i)) return bot(this.s, i);
       let predicted = [...(this.history.get(t - 1)?.used[i] || idle)];
+      predicted.length = 5;
       predicted[4] = 0;
       return this.frames.get(t)?.[i] || predicted;
     });

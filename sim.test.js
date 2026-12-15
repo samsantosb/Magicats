@@ -120,8 +120,8 @@ test("late ice command restores freeze and effect history", () => {
   assert.deepEqual(b.s, a.s);
 });
 import { classes, builds, practice, allowed, ultimates } from "./sim.js";
-test("six distinct specials and four allowed elements per class", () => {
-  assert.equal(new Set(ultimates.map((u) => u[0])).size, 6);
+test("seven distinct specials and four allowed elements per class", () => {
+  assert.equal(new Set(ultimates.map((u) => u[0])).size, 7);
   for (const [id, b] of builds.entries()) {
     assert.equal(new Set(classes[id][3]).size, 4);
     assert.ok(allowed(id, b.rite));
@@ -139,7 +139,7 @@ test("rain telegraphs before damage, then expires", () => {
   assert.equal(s.effects.length, 0);
 });
 test("delayed signature casts roll back consistently", () => {
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < builds.length; i++) {
     const a = new Rollback(start(0, [i, 0]), [0, 1]),
       b = new Rollback(start(0, [i, 0]), [0, 1]);
     for (let t = 0; t < 60; t++) {
@@ -191,7 +191,7 @@ test("dummy stays put, counts damage and never ends the match", () => {
   assert.ok(!s.end);
 });
 test("Space consumes independent cooldown, preserves rollback with late command", () => {
-  for (let id = 0; id < 6; id++) {
+  for (let id = 0; id < builds.length; id++) {
     const a = new Rollback(practice(id), [0]),
       b = new Rollback(practice(id), [0]);
     for (let t = 0; t < 82; t++)
@@ -251,7 +251,15 @@ test("drop timing is identical after rollback", () => {
   assert.ok(a.s.items.length);
 });
 test("number keys resolve to the current mage and never accept legacy slots", () => {
-  const expected = ["blizzard", "meteor", "sun", "void", "garden", "garden"];
+  const expected = [
+    "blizzard",
+    "meteor",
+    "sun",
+    "void",
+    "garden",
+    "garden",
+    "garden",
+  ];
   for (const [i, b] of builds.entries()) {
     assert.equal(classes[i][3].length, 4);
     assert.equal(spell(i, b.rite).type, expected[i]);
@@ -264,7 +272,7 @@ test("number keys resolve to the current mage and never accept legacy slots", ()
   assert.equal(spell(0, 333).type, "rain");
 });
 test("all valid queue permutations use the same shape and recipe", () => {
-  for (let id = 0; id < 6; id++) {
+  for (let id = 0; id < builds.length; id++) {
     for (let a = 1; a <= 4; a++) {
       assert.ok(spell(id, a * 11).type);
       assert.ok(areas.includes(spell(id, a * 111).type));
@@ -322,13 +330,13 @@ import { footprint } from "./patterns.js";
 test("nine different triple footprints and six distinct 123 recipes", () => {
   const pure = new Set(),
     mixed = new Set();
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < builds.length; i++) {
     mixed.add(spell(i, 123).type);
     for (let k = 1; k <= 4; k++)
       pure.add(JSON.stringify(footprint(spell(i, k * 111).type, 18)));
   }
   assert.equal(pure.size, 9);
-  assert.equal(mixed.size, 6);
+  assert.equal(mixed.size, 7);
 });
 test("crown has an empty center and overlapping petals hit only once", () => {
   const s = practice(2);
@@ -509,4 +517,111 @@ test("relic restores charges, circle closes and hurts only outside of practice",
   t.cats[0].x = 29;
   cast(t, 0);
   assert.equal(t.cats[0].hp, t.cats[0].max);
+});
+import { meleeCode, seasonAt, seasonBoost } from "./sim.js";
+test("weather affects the whole arena with class exemptions", () => {
+  for (const id of [0, 1, 4]) {
+    const s = start(0, [id, 2]),
+      [c, t] = s.cats;
+    c.hp -= 60;
+    cast(s, 10);
+    for (let i = 0; i < 60; i++) cast(s, 0);
+    if (id === 0) {
+      assert.equal(c.hp, c.max - 54);
+      assert.ok(t.slow && !c.slow);
+    }
+    if (id === 1) {
+      assert.ok(t.scorched && t.hp < t.max && t.burn);
+      assert.ok(!c.scorched);
+    }
+    if (id === 4) {
+      assert.ok(t.stormDrag && !c.stormDrag);
+      step(s, [idle, [0, 0, 1, 0, 1]]);
+      assert.equal(t.cd, 18);
+    }
+    for (let i = 0; i < 420; i++) cast(s, 0);
+    assert.equal(t.weather, 0);
+    assert.ok(!t.stormDrag && !t.scorched);
+  }
+});
+test("angel steals life, demon spends once per attack and never self kills", () => {
+  const a = practice(2),
+    b = practice(3);
+  for (const s of [a, b]) {
+    s.cats[0].hp = 70;
+    cast(s, 10);
+    cast(s, 1);
+    assert.equal(s.cats[0].cd, 4);
+  }
+  assert.ok(a.cats[0].hp > 70);
+  assert.equal(b.cats[0].hp, 65);
+  assert.ok(b.cats[1].taken > a.cats[1].taken);
+  b.cats[0].hp = 5;
+  b.cats[0].cd = 0;
+  cast(b, 1);
+  assert.equal(b.cats[1].hits, 1);
+});
+test("armor lasts until destroyed and melee does not charge elements", () => {
+  const s = start(0, [5, 3]),
+    [c, t] = s.cats;
+  c.x = 0;
+  t.x = 3;
+  cast(s, 10);
+  assert.equal(c.max, 290);
+  cast(s, meleeCode);
+  assert.ok(t.taken > 48);
+  assert.ok(c.slots.every((slot) => !slot.uses.length));
+  for (let i = 0; i < 100; i++) step(s, [idle, [0, 0, -1, 0, 1]]);
+  assert.equal(c.armor, 0);
+  assert.equal(c.max, 200);
+  assert.ok(c.hp <= 200);
+});
+test("map-length spells reach a far target and bloom pierces trees", () => {
+  for (const [id, cmd] of [
+    [0, 1],
+    [0, 2],
+    [3, 11],
+    [6, 10],
+  ]) {
+    const s = practice(id),
+      [c, t] = s.cats;
+    c.x = -32;
+    t.x = 32;
+    c.hp -= 50;
+    if (id === 6) c.y = t.y = 8;
+    cast(s, cmd);
+    for (let i = 0; i < 240; i++) cast(s, 0);
+    assert.ok(t.taken > 0, id + " / " + cmd);
+    if (id === 6) assert.ok(c.hp > c.max - 50);
+  }
+});
+test("targeted casts follow a moving target, reject invalid marks, root, and roll back", () => {
+  const a = new Rollback(duel(), [0, 1]),
+    b = new Rollback(duel(), [0, 1]);
+  for (let t = 0; t < 20; t++)
+    for (const g of [a, b]) {
+      if (g === a || t) g.put(t, 0, t ? idle : [0, 0, 1, 0, 24, 1]);
+      g.put(t, 1, [0, 1, 0, 1, 0]);
+      g.advance();
+    }
+  b.put(0, 0, [0, 0, 1, 0, 24, 1]);
+  assert.deepEqual(a.s, b.s);
+  assert.ok(b.s.cats[1].snare);
+  assert.ok(b.s.cats[1].y > 1);
+  const s = duel();
+  cast(s, 12);
+  assert.equal(s.cats[0].cd, 0);
+  assert.equal(s.effects.length, 0);
+});
+test("four seasonal boosts change on exact simulation ticks and never double", () => {
+  for (const [index, ids] of [
+    [0, [5, 2]],
+    [1, [3, 1]],
+    [2, [6, 4, 8]],
+    [3, [0, 7]],
+  ]) {
+    assert.equal(seasonAt(index * 1350), index);
+    assert.equal(seasonBoost(index, ids), 1.12);
+    assert.equal(seasonBoost((index + 1) % 4, ids), 1);
+  }
 });

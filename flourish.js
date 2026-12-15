@@ -7,8 +7,18 @@ import {
   bodyRadius,
 } from "./geometry.js";
 import { zones } from "./patterns.js";
-import { paintMagic, drawItems, accents } from "./brush";
-import { safeRadius, areas, aim, captureTicks, shrineRadius } from "./sim";
+import { projectile, sky, paintMagic, drawItems, accents } from "./brush";
+import {
+  canMark,
+  meleeReach,
+  meleeHalfAngle,
+  seasonAt,
+  safeRadius,
+  areas,
+  aim,
+  captureTicks,
+  shrineRadius,
+} from "./sim";
 import { screen } from "./art";
 const layer = document.createElement("canvas"),
   ctx = layer.getContext("2d");
@@ -59,6 +69,52 @@ function seal(x, y, r, color, t) {
   }
   ctx.restore();
 }
+// Trace only exposed arcs, so overlapping petals share one silhouette.
+function rim(nodes, u) {
+  ctx.beginPath();
+  for (const a of nodes) {
+    let arcs = [[0, tau]];
+    for (const b of nodes) {
+      if (a === b) continue;
+      const dx = b.x - a.x,
+        dy = b.y - a.y,
+        d = Math.hypot(dx, dy);
+      if (d + a.size <= b.size) {
+        arcs = [];
+        break;
+      }
+      if (d >= a.size + b.size || d + b.size <= a.size) continue;
+      const center = Math.atan2(dy, dx),
+        span = Math.acos(
+          Math.min(
+            1,
+            Math.max(
+              -1,
+              (a.size * a.size + d * d - b.size * b.size) / (2 * a.size * d),
+            ),
+          ),
+        );
+      for (const offset of [0, tau]) {
+        const l = center + offset - span,
+          h = center + offset + span;
+        arcs = arcs.flatMap(([i, j]) =>
+          [
+            [i, Math.min(j, l)],
+            [Math.max(i, h), j],
+          ].filter(([x, y]) => y > x),
+        );
+      }
+    }
+    const [x, y] = screen(a.x, a.y),
+      r = a.size * u;
+    for (const [i, j] of arcs) {
+      ctx.moveTo(x + r * Math.cos(i), y + 0.79 * r * Math.sin(i));
+      ctx.ellipse(x, y, r, r * 0.79, 0, i, j);
+    }
+  }
+  ctx.strokeStyle = "#fff9daaa";
+  ctx.stroke();
+}
 function paintField(e, u, age, preview = false) {
   const nodes = zones(e, age),
     c = e.color;
@@ -76,7 +132,7 @@ function paintField(e, u, age, preview = false) {
     ctx.ellipse(x, y, r, r * 0.79, 0, 0, tau);
   }
   ctx.fill();
-  ctx.stroke();
+  rim(nodes, u);
   if (!preview)
     nodes.forEach((node, i) => {
       const [x, y] = screen(node.x, node.y),
@@ -185,6 +241,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
       }
       ctx.restore();
     }
+    sky(ctx, s, u, sub);
     drawItems(ctx, s, u);
     for (const e of s.effects) {
       if (areas.includes(e.type) && e.type !== "sphere")
@@ -240,41 +297,10 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
 
       paintMagic(ctx, s, e, u, sub);
     }
-    for (const p of s.shots) {
-      const [x, y] = screen(p.x, p.y, 0.72);
-      for (let k = 1; k <= 9; k++) {
-        const [px, py] = screen(
-          p.x - p.dx * k * 0.6,
-          p.y - p.dy * k * 0.6,
-          0.72,
-        );
-        disc(
-          px + Math.sin(t * 12 + k) * 3,
-          py + Math.cos(t * 12 + k) * 3,
-          (10 - k) * 0.76,
-          p.color + "99",
-        );
-      }
-      if (p.type === "fireball") {
-        halo(x, y, u, p.color);
-        disc(x, y, u * 0.36, "#ff6d32");
-        disc(x, y, u * 0.24, "#fff4a1");
-      }
-      halo(x, y, 22, p.color);
-      star(x, y, 8, "#ffffff");
-    }
+    for (const p of s.shots) projectile(ctx, p, u, t);
     accents(ctx, s, u, sub);
     for (const cat of s.cats) {
       if (!cat.hp) continue;
-      const [cx, cy] = screen(cat.x, cat.y);
-      ctx.save();
-      ctx.strokeStyle =
-        cat.team === s.cats[me].team ? "#abffe4cc" : "#ffad8bcc";
-      ctx.lineWidth = 1.65;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, u * bodyRadius, u * bodyRadius * 0.79, 0, 0, tau);
-      ctx.stroke();
-      ctx.restore();
       const [x, y] = screen(cat.x, cat.y, 1);
       if (cat.reactionTime || cat.healTime) {
         ctx.save();
@@ -334,7 +360,38 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
         scale = c.buff === 2 ? 1.25 : 1;
       const ratio = (screen(0, 1)[1] - screen(0, 0)[1]) / u;
       const shape = delivery(magic, scale);
-      if (areas.includes(magic.type) && !shape.sphere) {
+      if (c.armor) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(1, ratio);
+        ctx.rotate(Math.PI / 2 - angle);
+        ctx.beginPath();
+        ctx.arc(0, 0, meleeReach * u, -meleeHalfAngle, meleeHalfAngle);
+        ctx.strokeStyle = "#ffd268af";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (magic.type === "mark") {
+        const target = s.cats[mouse.id];
+        if (target) {
+          const [px, py] = screen(target.x, target.y),
+            tone = canMark(s, c, target, magic.range) ? magic.color : "#ff765d";
+          ctx.save();
+          ctx.strokeStyle = tone;
+          ctx.lineWidth = 2.3;
+          ctx.shadowBlur = 7;
+          ctx.shadowColor = tone;
+          for (let i = 0; i < 3; i++) {
+            const a = t * 2 + (i * tau) / 3;
+            ctx.beginPath();
+            ctx.ellipse(px, py, u, u * 0.58, 0, a, a + 1.42);
+            ctx.stroke();
+          }
+          star(px, py - u * (3.4 + 0.1 * Math.sin(t * 5)), u * 0.28, tone);
+          ctx.restore();
+        }
+      } else if (areas.includes(magic.type) && !shape.sphere) {
         const dest = aim(c.x, c.y, ax, ay, scale);
         paintField(
           {
@@ -363,29 +420,45 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
           ctx.translate(x, y);
           ctx.scale(u, u * ratio);
           ctx.rotate(Math.PI / 2 - a);
-          ctx.fillStyle = magic.color + "1c";
-          ctx.strokeStyle = magic.color + "be";
-          ctx.lineWidth = 1.4 / u;
+          const ink = ctx.createLinearGradient(0, 0, range || 0.01, 0);
+          ink.addColorStop(0, magic.color + "00");
+          ink.addColorStop(0.14, magic.color + "6e");
+          ink.addColorStop(1, magic.color + "22");
+          ctx.fillStyle = ink;
+          ctx.strokeStyle = magic.color + "b9";
+          ctx.lineWidth = 1.45 / u;
           ctx.beginPath();
           if (shape.cone) {
             ctx.moveTo(0, 0);
             for (let j = 0; j <= 48; j++) {
-              const b = (j / 24 - 1) * halfCone;
-              const r = clearDistance(s, c, a - b, range);
+              const b = (j / 24 - 1) * halfCone,
+                r = clearDistance(s, c, a - b, range);
               ctx.lineTo(r * Math.cos(b), r * Math.sin(b));
             }
             ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
           } else {
-            ctx.rect(0, -shape.width, range, shape.width * 2);
+            const w = shape.width;
+            ctx.moveTo(0.62, 0);
+            ctx.bezierCurveTo(2, -w, range * 0.62, -w * 0.35, range, 0);
+            ctx.bezierCurveTo(range * 0.62, w * 0.35, 2, w, 0.62, 0);
+            ctx.fill();
+            for (let i = 1 + ((t * 3) % 3); i < range; i += 3) {
+              ctx.beginPath();
+              ctx.moveTo(i - 0.32, -0.125);
+              ctx.lineTo(i, 0);
+              ctx.lineTo(i - 0.32, 0.125);
+              ctx.stroke();
+            }
           }
-          ctx.fill();
-          ctx.stroke();
           ctx.restore();
         }
         star(...screen(mouse.x, mouse.y), 8, magic.color);
       }
     }
   }
+  const season = seasonAt(s?.t || 0);
   // Drifting petals and paired butterfly wings
   for (let i = 0; i < 48; i++) {
     const x = ((i * 0.618 + t * 0.019) % 1) * innerWidth + Math.sin(i + t) * 30,
@@ -393,9 +466,19 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(i + t * 1.7);
-    ctx.fillStyle = i % 2 ? "#ffcf68bd" : "#fff0aeaa";
+    ctx.fillStyle = [
+      ["#ffd3e4dc", "#fff9eec9"],
+      ["#ffcf68bd", "#fff0aeaa"],
+      ["#e95323dc", "#ffae37ed"],
+      ["#e3fefff5", "#ffffffd9"],
+    ][season][i % 2];
     ctx.beginPath();
-    ctx.ellipse(0, 0, 2, 5, 0, 0, tau);
+    if (season === 3) ctx.arc(0, 0, 1.4 + (i % 3), 0, tau);
+    else if (season === 2) {
+      ctx.moveTo(-7, 0);
+      ctx.quadraticCurveTo(2, -8, 7, 0);
+      ctx.quadraticCurveTo(0, 7, -7, 0);
+    } else ctx.ellipse(0, 0, 2, 5, 0, 0, tau);
     ctx.fill();
     ctx.restore();
   }

@@ -93,17 +93,19 @@ function cast(kind, pan) {
   const v = (a, b, d, g, w = "sine", offset = 0) =>
     voice(a, b, d, g, w, offset, pan);
   v(550, 95, 0.26, 0.18, "noise");
-  if (["heal", "sun", "blessing", "veil", "bubble", "ward"].includes(kind)) {
+  if (
+    ["heal", "sun", "angel", "veil", "monsoon", "ward", "bloom"].includes(kind)
+  ) {
     notes([659, 988, 1318, 1568]);
     return;
   }
-  if (["shadow", "void", "beam", "sphere"].includes(kind)) {
+  if (["demon", "void", "beam", "sphere"].includes(kind)) {
     v(290, 39, 0.84, 0.22, "triangle");
     v(96, 430, 0.48, 0.115);
     v(2200, 240, 0.52, 0.21, "noise");
     return;
   }
-  if (["quake", "wall", "root", "garden"].includes(kind)) {
+  if (["crush", "colossus", "wall", "root", "garden"].includes(kind)) {
     for (let i = 0; i < 5; i++) {
       v(134, 37, 0.25, 0.19, "triangle", i * 0.078);
       v(870, 130, 0.25, 0.4, "noise", i * 0.078);
@@ -115,14 +117,14 @@ function cast(kind, pan) {
     notes(kind === "bolt" ? [1550, 550, 230] : [1120, 1500, 2240], 0.08, 0.036);
     return;
   }
-  if (["twister", "gust", "dash"].includes(kind)) {
+  if (["gale", "gust", "dash"].includes(kind)) {
     v(380, 2200, 0.43, 0.42, "noise");
     v(1720, 270, 0.62, 0.4, "noise", 0.2);
     return;
   }
   v(2000, 140, 0.65, 0.42, "noise");
   v(192, 53, 0.36, 0.16);
-  if (["firefall", "rain", "meteor"].includes(kind))
+  if (["solstice", "rain", "meteor"].includes(kind))
     for (let i = 0; i < 6; i++)
       v(2400, 240, 0.42, 0.31, "noise", 0.14 * i + 0.14);
 }

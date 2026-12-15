@@ -1,6 +1,12 @@
-import { walkable, steer } from "./geometry.js";
+import { delivery, clearDistance, walkable, steer } from "./geometry.js";
 import { setupAudio, resetSounds, sounds } from "./audio";
 import {
+  seasons,
+  seasonAt,
+  seasonTicks,
+  canMark,
+  meleeCode,
+  transformed,
   affinity,
   stab,
   safeRadius,
@@ -368,7 +374,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v8-" + code,
+  let id = "magicats-sam-v9-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -427,7 +433,11 @@ onkeydown = (e) => {
   }
   if (e.code === "Space") {
     held = 0;
-    if (!game.s.cats[me].ultimate) {
+    if (
+      !game.s.cats[me].ultimate &&
+      !game.s.cats[me].armor &&
+      !game.s.cats[me].form
+    ) {
       cast = 10;
       pendingAim = spellTarget();
     }
@@ -459,7 +469,7 @@ function spellTarget() {
       ((mouse[0] - x) / (0.82 * u)) ** 2 + ((mouse[1] - y) / (1.05 * u)) ** 2;
     if (score < best) {
       best = score;
-      point = { x: cat.x, y: cat.y };
+      point = { x: cat.x, y: cat.y, id: s.cats.indexOf(cat) };
     }
   }
   return point;
@@ -477,9 +487,24 @@ function move(onMap = false) {
 function requestSpell(sign, source) {
   const c = game.s.cats[me],
     cmd = Number(queue || builds[skin].basic);
+  if (c.armor && source === "mouse") {
+    if (!cast) {
+      cast = held = meleeCode;
+      pendingAim = spellTarget();
+      channel = source;
+    }
+    return;
+  }
   if (c.cd > 10 || c.freeze > 10 || locked(c, cmd) || cast) return;
+  const magic = spell(skin, sign * cmd);
+  const point = spellTarget();
+  if (
+    magic.type === "mark" &&
+    !canMark(game.s, c, game.s.cats[point.id], magic.range)
+  )
+    return;
   cast = sign * cmd;
-  pendingAim = spellTarget();
+  pendingAim = point;
   channel = source;
   held =
     sign > 0 &&
@@ -539,13 +564,19 @@ function tick() {
       d = Math.hypot(dx, dy);
     if (d < (following ? 0.63 : 0.12)) destination = null;
     const fire = cast && !c.freeze && (cast === 10 || c.cd <= 1);
-    const target = fire ? pendingAim : held ? spellTarget() : world();
+    const target = fire
+      ? pendingAim
+      : held || (c.skin === 6 && c.form)
+        ? spellTarget()
+        : world();
     const v = [
       ...(destination ? steer(c, dx, dy, s.cats) : [0, 0]),
       target.x - c.x,
       target.y - c.y,
       fire ? cast : cast ? 0 : held,
     ];
+    if (fire && target.id !== undefined && [12, 21, 24, 42].includes(cast))
+      v.push(target.id);
     if (fire) {
       cast = 0;
       pendingAim = null;
@@ -578,6 +609,15 @@ function hud(s, now) {
     if (s.end && !finished) $("clock").textContent = "Confirmando resultado…";
     const u = ultimates[c.skin],
       b = builds[c.skin];
+    const index = seasonAt(s.t),
+      [season, ids, tone] = seasons[index],
+      next = Math.ceil((seasonTicks - (s.t % seasonTicks)) / 60);
+    $("season").style.color = tone;
+    $("season").textContent = season + " · " + next + "s";
+    $("seasonEffect").textContent =
+      next <= 4 && (index !== 3 || s.practice)
+        ? "Em breve · " + seasons[(index + 1) % 4][0]
+        : ids.map((id) => elements[id]).join(" · ") + " +12%";
     $("life").max = c.max;
     $("life").value = c.hp;
     $("vital").textContent = classes[c.skin][0] + " · " + c.hp + " / " + c.max;
@@ -594,11 +634,30 @@ function hud(s, now) {
       spell(c.skin, 123).name +
       "　·　111 " +
       spell(c.skin, 111).name;
-    const warning = s.effects.some(
-      (e) => e.type === "firefall" && e.life > 240,
-    );
+    if (c.armor || c.form) {
+      $("ult").textContent =
+        u[0] +
+        "　" +
+        (c.armor
+          ? "◆ " + c.armor + " / 90"
+          : (Math.ceil(c.form / 6) / 10).toFixed(1) + "s");
+      $("ult").style.color = u[3];
+      $("quick").textContent = [
+        "+6 HP/s · Água e raio +25%",
+        "Queimadura · Defesa −20%",
+        "Roubo de vida 35% · Recarga −70%",
+        "Ataque −5 HP · Dano +45%",
+        "Rajadas · Ar e raio +25%",
+        "Clique esquerdo · Esmagar　Q · Magia",
+        "Siga com a mira · Dreno 40%",
+      ][c.skin];
+    }
+    const warning = s.cats
+      .filter((b) => b.form && b.hp && [0, 1, 4].includes(b.skin))
+      .map((b) => ultimates[b.skin][0] + " " + Math.ceil(b.form / 60) + "s")
+      .join(" · ");
     $("notice").textContent = warning
-      ? "☄ Chuva de fogo!"
+      ? warning
       : c.buffTime
         ? charms[c.buff][1] + " · " + Math.ceil(c.buffTime / 60) + " s"
         : c.haste
@@ -695,7 +754,7 @@ function hud(s, now) {
         50 + (47 * destination.y) / radius + "%",
       );
     }
-    if (held && locked(c, held)) held = 0;
+    if (held && (held === meleeCode ? !c.armor : locked(c, held))) held = 0;
     queue = [...queue].filter((k) => !locked(c, k)).join("");
     c.slots.forEach(({ lock, uses }, i) => {
       const node = $("keys").children[i];
@@ -705,7 +764,7 @@ function hud(s, now) {
         100 * (lock ? lock / lockTicks : uses.length / heatLimit) + "%",
       );
       node.dataset.heat = lock
-        ? (Math.ceil(lock / 6) / 10).toFixed(1) + "s"
+        ? (Math.ceil(lock / (transformed(c) ? 24 : 6)) / 10).toFixed(1) + "s"
         : uses.length + "/" + heatLimit;
     });
     const cmd = Number(queue || builds[skin].basic);
@@ -716,11 +775,52 @@ function hud(s, now) {
         )
         .join("  ·  ") +
       (stab(c.skin, spell(c.skin, cmd).ids) > 1 ? "　✦ STAB +15%" : "");
+    const focus = spell(c.skin, cmd);
+    const shape = delivery(focus);
+    const route =
+      radar.querySelector("canvas") ||
+      radar.appendChild(document.createElement("canvas"));
+    if (!route.width || route.width !== 280) route.width = route.height = 280;
+    const pen = route.getContext("2d");
+    pen.clearRect(0, 0, 280, 280);
+    if (
+      mouse &&
+      c.hp &&
+      (shape.line || shape.shot || shape.sphere || (c.skin === 6 && c.form))
+    ) {
+      const target = spellTarget(),
+        angle =
+          c.skin === 6 && c.form
+            ? c.beamAngle
+            : Math.atan2(target.x - c.x, target.y - c.y);
+      const d =
+        c.skin === 6 && c.form ? 72 : clearDistance(s, c, angle, shape.range);
+      const k = 131.6 / radius;
+      pen.beginPath();
+      pen.moveTo(140 + c.x * k, 140 + c.y * k);
+      pen.lineTo(
+        140 + (c.x + Math.sin(angle) * d) * k,
+        140 + (c.y + Math.cos(angle) * d) * k,
+      );
+      pen.lineWidth = 3;
+      pen.strokeStyle = focus.color;
+      pen.stroke();
+    }
+    if (focus.type === "mark") {
+      const target = s.cats[spellTarget().id];
+      $("quick").textContent = canMark(s, c, target, focus.range)
+        ? "✦ Alvo marcado · Q ou clique para lançar"
+        : target
+          ? "Fora de alcance ou sem visão"
+          : "Aponte para um inimigo";
+    } else if (!c.form && !c.armor)
+      $("quick").textContent =
+        "12 Alvo direto　·　24 Laço　·　111 " + spell(c.skin, 111).name;
     $("combo").textContent = !c.hp
       ? "Espectador"
       : locked(c, cmd)
         ? "Escolha outro elemento"
-        : "Q / Esq. " +
+        : (c.armor ? "Q · " : "Q / Esq. ") +
           spell(c.skin, cmd).name +
           "　|　E · " +
           spell(c.skin, -cmd).name +
@@ -740,6 +840,7 @@ function hud(s, now) {
       "translate3d(" + x + "px," + y + "px,0) translate(-50%,-100%)";
     if (!update) return;
     const timers = [
+      ["snare", "Raiz"],
       ["confuse", "Confusão"],
       ["freeze", "Gelo"],
       ["burn", "Queima"],
@@ -748,12 +849,22 @@ function hud(s, now) {
     ]
       .filter(([k]) => b[k])
       .map(([k, name]) => name + " " + Math.ceil(b[k] / 6) / 10 + "s");
+    if (b.armor) timers.push("◆ " + b.armor);
+    if (b.scorched) timers.push("Def −20%");
+    if (b.stormDrag) timers.push("Vento");
     if (!b.dummy && i !== me) {
-      if (b.ultimate) timers.push("★ " + Math.ceil(b.ultimate / 60) + "s");
+      if (b.form)
+        timers.push(ultimates[b.skin][0] + " " + Math.ceil(b.form / 60) + "s");
+
+      if (!b.form && b.ultimate)
+        timers.push("★ " + Math.ceil(b.ultimate / 60) + "s");
       b.slots.forEach(({ lock }, j) => {
         if (lock)
           timers.push(
-            elements[classes[b.skin][3][j]] + " " + Math.ceil(lock / 60) + "s",
+            elements[classes[b.skin][3][j]] +
+              " " +
+              Math.ceil(lock / (transformed(b) ? 240 : 60)) +
+              "s",
           );
       });
     }
@@ -794,6 +905,10 @@ function interpolate({ s, history }, alpha) {
       const old = prev.cats[i];
       return {
         ...c,
+        beamAngle:
+          old.form && c.beamAngle != null
+            ? mix(old.beamAngle, c.beamAngle)
+            : c.beamAngle,
         x: mix(old.x, c.x),
         y: mix(old.y, c.y),
         casting:

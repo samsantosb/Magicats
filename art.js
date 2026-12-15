@@ -1,6 +1,6 @@
 import { trunks, daylight } from "./geometry.js";
 import * as T from "three";
-import { classes, colors, radius, areas } from "./sim";
+import { seasonAt, seasonTicks, classes, colors, radius, areas } from "./sim";
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
 document.body.prepend(renderer.domElement);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
@@ -58,8 +58,16 @@ const ring = (g, c, y, r, w) => {
 };
 function cat(g, id) {
   const [, coat, fur, el] = classes[id],
-    gem = "!" + colors[[0, 3, 2, 4, 8, 6][id]],
-    trim = [gold, "#ffd58b", "#b28148", "#d495ff", "#f7ce81", "#ffb858"][id];
+    gem = "!" + colors[[0, 3, 2, 4, 8, 6, 5][id]],
+    trim = [
+      gold,
+      "#ffd58b",
+      "#b28148",
+      "#d495ff",
+      "#f7ce81",
+      "#ffb858",
+      "#ffdb81",
+    ][id];
   const limb = (...args) => shape(g, ...args);
   for (let k = 0; k < 12; k++)
     limb(
@@ -281,6 +289,22 @@ function cat(g, id) {
           );
       }
       decorate("!#ed95ff", 0, 0.21, 0.35, 0.102, 0.19, 0.1, "rock");
+    } else if (id === 4) {
+      for (const side of [-1, 1])
+        for (let j = 0; j < 5; j++) {
+          const feather = decorate(
+            j % 2 ? "#bafbef" : "#f6f7ce",
+            side * (0.47 + j * 0.06),
+            0.22 + j * 0.095,
+            0,
+            0.095,
+            0.42 - j * 0.023,
+            0.087,
+            "rock",
+          );
+          feather.rotation.z = -side * (1.12 - j * 0.17);
+        }
+      ring(hat, "!#adffe8", 0.14, 0.69, 0.035);
     } else if (id === 5) {
       disc(hat, "#7c4334", 0.12, 0.71, 0.32, 0.85, 9);
       disc(hat, "#e9a052", 0.3, 0.61, 0.08, 1, 9);
@@ -335,7 +359,7 @@ function cat(g, id) {
   const tail = g.children.slice(0, 12),
     feet = g.children.slice(12, 16);
   g.userData.animate = (time, moving, cast, hit) => {
-    const stride = Math.sin(time * 15),
+    const stride = Math.sin(g.userData.stride || 0),
       run = Number(moving),
       phase = cast ? 1 - cast / 20 : 1,
       lift = Math.sin(Math.PI * phase) ** 2,
@@ -351,7 +375,7 @@ function cat(g, id) {
     );
     feet.forEach((o, j) => {
       const gait = stride * (j < 2 ? 1 : -1) * run;
-      o.position.z = (j % 2 ? 0.24 : 0.12) + gait * 0.21;
+      o.position.z = (j % 2 ? 0.24 : 0.12) + gait * 0.29;
       o.position.y = 0.13 + Math.max(0, gait) * 0.16;
     });
     wings.forEach(
@@ -362,7 +386,7 @@ function cat(g, id) {
     hat.rotation.z = -0.06 + 0.052 * Math.sin(time * 2) + run * stride * 0.11;
     rod.rotation.x = 0.13 * Math.sin(time * 3.4) + lift * 1.12;
     rod.position.y = 0.54 + lift * 0.31;
-    g.rotation.x = run * 0.13 - lift * 0.24 + (hit ? 0.13 : 0);
+    g.rotation.x = run * 0.13 - lift * 0.24 + hit * 0.13;
     g.rotation.z = run * stride * 0.079 + 0.024 * Math.sin(time * 2);
     g.scale.y =
       g.scale.x *
@@ -371,13 +395,13 @@ function cat(g, id) {
         0.062 * run * Math.abs(stride) +
         lift * 0.14 -
         prep * 0.16 -
-        (hit ? 0.13 : 0));
+        hit * 0.13);
     g.position.y =
       0.042 +
       0.036 * Math.sin(time * 3) +
       run * 0.15 * Math.abs(stride) +
       lift * 0.17 +
-      (hit ? 0.22 : 0);
+      hit * 0.22;
   };
 }
 let seed = 155;
@@ -395,6 +419,26 @@ const field = new T.Mesh(
   new T.PlaneGeometry(88, 88),
   new T.MeshBasicMaterial({ map: ground }),
 );
+// Repaint foliage using its original luminance, preserving the illustrated shadows.
+const foliage = { value: new T.Vector2() };
+function seasonal(shader) {
+  shader.uniforms.foliage = foliage;
+  shader.fragmentShader =
+    "uniform vec2 foliage;\n" +
+    shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      `
+ #include <map_fragment>
+ float lightness=dot(diffuseColor.rgb,vec3(.27,.61,.12));
+ float leaf=smoothstep(-.06,.2,diffuseColor.g-diffuseColor.b);
+ vec3 ochre=vec3(1.66,.69,.22)*lightness;
+ diffuseColor.rgb=mix(diffuseColor.rgb,ochre,leaf*foliage.x*.78);
+ vec3 snow=vec3(.72,.87,1.)*(lightness*.92+.39);
+ diffuseColor.rgb=mix(diffuseColor.rgb,snow,foliage.y*(.41+.55*smoothstep(.025,.36,lightness)));
+ `,
+    );
+}
+field.material.onBeforeCompile = seasonal;
 field.rotation.x = -Math.PI / 2;
 stage.add(field);
 const boundary = ring(stage, "!#fff3ad", 0.014, radius, 0.036);
@@ -444,6 +488,7 @@ function tree(x, z, h, orange) {
   g.scale.set(h * 1.33, h * 1.33, 1);
   const offset = h * 0.58;
   g.position.set(variety === 1 ? h * 0.23 : 0, offset * 0.614, -offset * 0.79);
+  g.material.onBeforeCompile = seasonal;
   base.add(g);
   grove.push(g);
 }
@@ -687,6 +732,85 @@ export function arena(s, me) {
         g.rotation.y = 0;
       };
     }
+    if ([2, 3, 5].includes(c.skin)) {
+      const mantle = group(a.children[0]);
+      a.userData.mantle = mantle;
+      if (c.skin === 2) {
+        ring(mantle, "!#fff4ae", 2.98, 0.84, 0.06);
+        ring(mantle, "!#ffbf59", 3.08, 0.63, 0.032);
+        for (let j = 0; j < 8; j++)
+          shape(
+            mantle,
+            "!#fffde0",
+            0.83 * Math.cos(j * 0.785),
+            3.06,
+            0.83 * Math.sin(j * 0.785),
+            0.055,
+            j % 2 ? 0.12 : 0.23,
+            0.055,
+            "rock",
+          );
+      }
+      if (c.skin === 3) {
+        for (const side of [-1, 1])
+          for (let j = 0; j < 5; j++) {
+            const horn = shape(
+              mantle,
+              j === 4 ? "!#ff8970" : j % 2 ? "#692644" : "#291733",
+              side * (0.57 + 0.43 * Math.sin(j * 0.63)),
+              1.95 + j * 0.22,
+              0.23,
+              0.24 - j * 0.033,
+              0.38,
+              0.19 - j * 0.027,
+              "cone",
+              0.38,
+              7,
+            );
+            horn.rotation.z = side * (j * 0.54 - 1);
+          }
+      }
+      if (c.skin === 5) {
+        for (let j = 0; j < 10; j++) {
+          const a = j * 0.6283;
+          const plate = shape(
+            mantle,
+            j % 2 ? "#955740" : "#67423d",
+            0.66 * Math.sin(a),
+            0.74,
+            0.66 * Math.cos(a),
+            0.35,
+            0.51,
+            0.26,
+            "rock",
+          );
+          plate.rotation.y = a;
+          shape(
+            mantle,
+            "!#ffbf58",
+            0.87 * Math.sin(a),
+            0.81,
+            0.87 * Math.cos(a),
+            0.09,
+            0.21,
+            0.09,
+            "rock",
+          );
+        }
+        for (const side of [-1, 1])
+          shape(
+            mantle,
+            "#bb7852",
+            side * 0.86,
+            1.05,
+            0,
+            0.53,
+            0.47,
+            0.53,
+            "rock",
+          );
+      }
+    }
     a.children[0].scale.setScalar(0.94);
     shade(a, 0.79);
     const bubble = shape(a, "!#ffffff", 0, 1, 0, 1.22, 1.55, 1.22);
@@ -727,6 +851,23 @@ export function draw(s, time) {
       1 - 0.69 * night - 0.18 * dusk,
       1 - 0.32 * night - 0.31 * dusk,
     );
+    const season = seasonAt(s.t),
+      phase = Math.min(1, (s.t % seasonTicks) / 160);
+    const mix = phase * phase * (3 - 2 * phase);
+    const palette = [
+      [1, 0.94, 1.1],
+      [1.13, 1, 0.84],
+      [1.24, 0.68, 0.49],
+      [0.78, 1.03, 1.68],
+    ];
+    const tint = new T.Color(
+      ...palette[s.t < seasonTicks ? 0 : (season + 3) % 4],
+    ).lerp(new T.Color(...palette[season]), mix);
+    const weight = (i) =>
+      (season === i ? mix : 0) +
+      (s.t >= seasonTicks && (season + 3) % 4 === i ? 1 - mix : 0);
+    foliage.value.set(weight(2), weight(3));
+    field.material.color.multiply(tint);
     blades.material.color.copy(field.material.color);
 
     grove.forEach((g) => {
@@ -748,6 +889,12 @@ export function draw(s, time) {
     });
     s.cats.forEach((c, i) => {
       let a = actors.children[i];
+      const travel = Math.min(
+        0.7,
+        Math.hypot(a.position.x - c.x, a.position.z - c.y),
+      );
+      a.children[0].userData.stride =
+        (a.children[0].userData.stride || 0) + travel * 1.57;
       a.position.set(c.x, 0, c.y);
       a.userData.run =
         (a.userData.run || 0) * (1 - blend) + Number(!!c.moving) * blend;
@@ -757,7 +904,27 @@ export function draw(s, time) {
       const body = a.children[0],
         delta = c.angle - body.rotation.y;
       body.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * blend;
-      body.userData.animate(time + i, a.userData.run, c.casting, c.hit > 0);
+      const mantle = a.userData.mantle;
+      if (mantle) {
+        const f = (a.userData.rise =
+          (a.userData.rise || 0) +
+          (Number(!!(c.form || c.armor)) - (a.userData.rise || 0)) *
+            blend *
+            0.45);
+        mantle.visible = f > 0.01;
+        mantle.scale.setScalar(Math.max(0.001, f));
+        body.scale.setScalar(0.94 + f * (c.skin === 5 ? 0.32 : 0.16));
+      }
+      body.userData.animate(
+        time + i,
+        a.userData.run,
+        c.casting,
+        (a.userData.impact =
+          (a.userData.impact || 0) * (1 - blend) + blend * (c.hit / 8)),
+      );
+      if (c.skin === 2 || c.skin === 3)
+        body.position.y +=
+          (a.userData.rise || 0) * (0.45 + 0.15 * Math.sin(time * 4));
     });
     balls.children.forEach((b) => (b.visible = false));
     s.shots.forEach((p, i) => {
