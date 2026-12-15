@@ -34,8 +34,8 @@ test("allies immune, enemy takes damage", () => {
   s.cats[1].y = 0;
   for (let i = 0; i < 20; i++)
     step(s, [[0, 0, 1, 0, i ? 0 : 123], idle, idle, idle]);
-  assert.equal(s.cats[2].hp, 100);
-  assert.equal(s.cats[1].hp, 78);
+  assert.equal(s.cats[2].hp, 110);
+  assert.equal(s.cats[1].hp, 72);
 });
 import { combine, spell, radius } from "./sim.js";
 const duel = () => {
@@ -46,15 +46,15 @@ const duel = () => {
 };
 const cast = (s, k) => step(s, [[0, 0, 1, 0, k], idle]);
 test("opposites cancel before slot limit and shield toggles", () => {
-  assert.equal(combine(3, "125", "3"), "15");
+  assert.equal(combine(3, "125", "6"), "25");
   assert.equal(combine(0, "41", "4"), "1");
   assert.equal(combine(0, "123", "5"), "123");
 });
 test("same ingredients, different delivery", () => {
   assert.deepEqual(spell(0, 51), spell(0, 15));
   assert.equal(spell(0, 51).type, "shards");
-  assert.equal(spell(0, -51).type, "nova");
-  assert.equal(spell(1, 51).type, "steam");
+  assert.equal(spell(0, -51).type, "veil");
+  assert.equal(spell(1, 56).type, "steam");
   let s = duel();
   cast(s, 51);
   assert.equal(s.shots.length, 3);
@@ -70,23 +70,23 @@ test("wet then frost freezes, wet then lightning amplifies damage", () => {
     for (let i = 0; i < 12; i++) cast(s, 0);
     assert.equal(t.wet, 0);
     if (k === 1) assert.ok(t.freeze);
-    else assert.equal(t.hp, 66);
+    else assert.equal(t.hp, 65);
   }
 });
 test("barrier stops enemy beams and expires", () => {
   let s = duel();
   cast(s, 4);
   step(s, [idle, [0, 0, -1, 0, 2]]);
-  assert.equal(s.cats[0].hp, 100);
+  assert.equal(s.cats[0].hp, 115);
   for (let i = 0; i < 135; i++) cast(s, 0);
   step(s, [idle, [0, 0, -1, 0, 2]]);
-  assert.equal(s.cats[0].hp, 88);
+  assert.equal(s.cats[0].hp, 100);
 });
 test("personal shield resists matching element", () => {
   let s = duel();
   cast(s, -42);
   step(s, [idle, [0, 0, -1, 0, 2]]);
-  assert.equal(s.cats[0].guard, 14);
+  assert.equal(s.cats[0].guard, 12);
 });
 test("healing nova affects only friends", () => {
   let s = duel();
@@ -117,37 +117,41 @@ test("late ice command restores freeze and effect history", () => {
   assert.ok(b.s.cats[1].freeze);
   assert.deepEqual(b.s, a.s);
 });
-import { signatures } from "./sim.js";
-test("each mage has a distinct signature and shared triplets", () => {
-  assert.equal(new Set(signatures).size, 5);
-  for (let i = 0; i < 5; i++) {
-    assert.equal(spell(i, 111).name, signatures[i]);
-    assert.equal(spell(i, 222).type, "cone");
-    assert.equal(spell(i, 333).type, "sphere");
-    assert.equal(spell(i, 555).type, "rain");
+import { builds, practice, allowed, ultimates } from "./sim.js";
+test("six distinct specials and six allowed elements per class", () => {
+  assert.equal(new Set(ultimates.map((u) => u[0])).size, 6);
+  for (const [id, b] of builds.entries()) {
+    assert.equal(new Set(b.keys).size, 6);
+    assert.ok(allowed(id, b.rite));
+    assert.ok(allowed(id, b.basic));
+    for (let k = 1; k <= 9; k++)
+      assert.equal(
+        combine(id, "", String(k)),
+        b.keys.includes(String(k)) ? String(k) : "",
+      );
   }
 });
 test("rain telegraphs before damage, then expires", () => {
   const s = duel();
   step(s, [[0, 0, 3, 0, 555], idle]);
-  assert.equal(s.cats[1].hp, 100);
+  assert.equal(s.cats[1].hp, 95);
   for (let i = 0; i < 97; i++) cast(s, 0);
-  assert.equal(s.cats[1].hp, 80);
+  assert.equal(s.cats[1].hp, 75);
   assert.equal(s.effects.length, 0);
 });
 test("delayed signature casts roll back consistently", () => {
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     const a = new Rollback(start(0, [i, 0]), [0, 1]),
       b = new Rollback(start(0, [i, 0]), [0, 1]);
     for (let t = 0; t < 60; t++) {
       for (const g of [a, b]) {
         if (g === a || t !== 1)
-          g.put(t, 0, t === 1 ? [0, 0, 15, 0, 111] : idle);
+          g.put(t, 0, t === 1 ? [0, 0, 15, 0, builds[i].rite] : idle);
         g.put(t, 1, idle);
         g.advance();
       }
     }
-    b.put(1, 0, [0, 0, 15, 0, 111]);
+    b.put(1, 0, [0, 0, 15, 0, builds[i].rite]);
     assert.deepEqual(b.s, a.s);
   }
 });
@@ -163,4 +167,84 @@ test("end state survives extra ticks and fresh matches reset", () => {
     assert.deepEqual(s, frozen);
     assert.equal(duel().end, undefined);
   }
+});
+import { videoId } from "./music.js";
+test("only recognized YouTube links become video identifiers", () => {
+  for (const url of [
+    "https://youtu.be/abcdefghijk?t=1",
+    "youtube.com/watch?v=abcdefghijk",
+    "https://music.youtube.com/watch?v=abcdefghijk",
+  ])
+    assert.equal(videoId(url), "abcdefghijk");
+  for (const url of [
+    "javascript:alert(1)",
+    "https://youtube.com.example/watch?v=abcdefghijk",
+    "bad",
+  ])
+    assert.equal(videoId(url), undefined);
+});
+test("dummy stays put, counts damage and never ends the match", () => {
+  let s = practice(3);
+  s.t = 5399;
+  for (let i = 0; i < 600; i++) cast(s, 7);
+  assert.ok(s.cats[1].taken > 100);
+  assert.equal(s.cats[1].x, 2);
+  assert.ok(!s.end);
+});
+test("Space consumes independent cooldown, preserves rollback with late command", () => {
+  for (let id = 0; id < 6; id++) {
+    const a = new Rollback(practice(id), [0]),
+      b = new Rollback(practice(id), [0]);
+    for (let t = 0; t < 82; t++)
+      for (const g of [a, b]) {
+        if (g === a || t !== 1)
+          g.put(t, 0, t === 1 || t === 12 ? [0, 0, 1, 0, 10] : idle);
+        g.advance();
+      }
+    b.put(1, 0, [0, 0, 1, 0, 10]);
+    assert.deepEqual(a.s, b.s);
+    assert.equal(a.s.cats[0].ultimate, ultimates[id][1] * 60 - 80);
+  }
+});
+test("heart at full health is preserved, heals up to 30, then disappears", () => {
+  const s = practice(4);
+  s.t = 479;
+  cast(s, 0);
+  const heart = s.items[0];
+  Object.assign(s.cats[0], { x: heart.x, y: heart.y });
+  for (let i = 0; i < 91; i++) cast(s, 0);
+  assert.equal(s.items.length, 1);
+  s.cats[0].hp = 40;
+  cast(s, 0);
+  assert.equal(s.cats[0].hp, 70);
+  assert.equal(s.items.length, 0);
+});
+test("air shoves or dodges and prayer improves speed", () => {
+  const s = duel();
+  cast(s, 9);
+  cast(s, 0);
+  assert.ok(s.cats[1].x > 3);
+  const b = duel();
+  cast(b, -9);
+  cast(b, 0);
+  assert.ok(b.cats[0].x > 0 && b.cats[0].dodge);
+  const c = duel();
+  cast(c, -3);
+  assert.ok(c.cats[0].haste);
+});
+test("drop timing is identical after rollback", () => {
+  const a = new Rollback(practice(0), [0]),
+    b = new Rollback(practice(0), [0]);
+  for (const g of [a, b]) {
+    g.s.t = 710;
+    g.last[0] = 709;
+  }
+  for (let t = 710; t < 745; t++)
+    for (const g of [a, b]) {
+      if (g === a || t !== 715) g.put(t, 0, t === 715 ? [1, 0, 0, 0, 0] : idle);
+      g.advance();
+    }
+  b.put(715, 0, [1, 0, 0, 0, 0]);
+  assert.deepEqual(a.s, b.s);
+  assert.ok(a.s.items.length);
 });

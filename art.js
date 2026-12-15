@@ -57,8 +57,8 @@ const ring = (g, c, y, r, w) => {
 };
 function cat(g, id) {
   const [, coat, fur, el] = classes[id],
-    gem = "!" + colors[el[0]],
-    trim = [gold, "#ffd58b", "#b28148", "#d495ff", "#f7ce81"][id];
+    gem = "!" + colors[[0, 3, 2, 4, 8, 6][id]],
+    trim = [gold, "#ffd58b", "#b28148", "#d495ff", "#f7ce81", "#ffb858"][id];
   const limb = (...args) => shape(g, ...args);
   for (let k = 0; k < 12; k++)
     limb(
@@ -280,6 +280,20 @@ function cat(g, id) {
           );
       }
       decorate("!#ed95ff", 0, 0.21, 0.35, 0.102, 0.19, 0.1, "rock");
+    } else if (id === 5) {
+      disc(hat, "#7c4334", 0.12, 0.71, 0.32, 0.85, 9);
+      disc(hat, "#e9a052", 0.3, 0.61, 0.08, 1, 9);
+      for (let k = -2; k <= 2; k++)
+        decorate(
+          k % 2 ? "#9b6858" : "#ffb945",
+          k * 0.24,
+          0.44,
+          0,
+          0.16,
+          0.5 - Math.abs(k) * 0.1,
+          0.15,
+          "rock",
+        );
     } else {
       for (let j = 0; j < 11; j++) {
         const a = j * 0.571;
@@ -322,7 +336,11 @@ function cat(g, id) {
   g.userData.animate = (time, moving, cast, hit) => {
     const stride = Math.sin(time * 15),
       run = moving ? 1 : 0,
-      lift = Math.sin((Math.PI * (cast || 0)) / 20);
+      phase = cast ? 1 - cast / 20 : 1,
+      lift = Math.sin(Math.PI * phase) ** 2,
+      prep = Math.sin(Math.min(phase * 4, 1) * Math.PI);
+    rod.rotation.z = 0.16 + 0.71 * prep - 0.48 * lift;
+    hat.rotation.x = -0.11 + 0.24 * lift - 0.17 * prep;
     const blink = Math.pow(Math.max(0, Math.cos(time * 1.73 + id)), 160);
     eyes.forEach((o) => (o.scale.y = o.userData.height * (1 - 0.95 * blink)));
     tail.forEach(
@@ -350,7 +368,8 @@ function cat(g, id) {
       (1 +
         0.022 * Math.sin(time * 3) +
         0.062 * run * Math.abs(stride) +
-        lift * 0.09 -
+        lift * 0.14 -
+        prep * 0.16 -
         (hit ? 0.13 : 0));
     g.position.y =
       0.042 +
@@ -502,11 +521,9 @@ function paint(s) {
       visuals.delete(e);
     }
   for (const e of s.effects) {
-    if (areas.includes(e.type)) continue;
+    if (e.type !== "wall") continue;
     let g = visuals.get(e);
-    const line = ["bolt", "beam"].includes(e.type),
-      cone = ["cone", "steam"].includes(e.type),
-      wall = e.type === "wall";
+    const wall = true;
     if (!g) {
       g = group(fx, e.x, 0.12, e.y);
       visuals.set(e, g);
@@ -519,46 +536,7 @@ function paint(s) {
           side: T.DoubleSide,
         });
       };
-      if (line || cone) {
-        const count = cone ? 13 : 3;
-        for (let k = 0; k < count; k++) {
-          const ray = group(g);
-          ray.rotation.y = cone ? (k - 6) * 0.096 : 0;
-          let w = cone ? 0.14 : k === 1 ? 0.052 : 0.16;
-          add(
-            shape(
-              ray,
-              "!#ffffff",
-              0,
-              0.59,
-              e.size / 2,
-              w,
-              e.size,
-              w,
-              "cone",
-              cone ? 2 : 1,
-              7,
-            ),
-            k === 1 ? "#fffce0" : e.color,
-          );
-          ray.children[0].rotation.x = Math.PI / 2;
-          for (let j = 1; j <= 3; j++) {
-            const o = shape(
-              ray,
-              "!#ffffff",
-              Math.sin(k * 16 + j) * 0.27,
-              0.61 + j * 0.01,
-              (e.size * j) / 4,
-              0.094,
-              0.124,
-              0.28,
-              "rock",
-            );
-            o.rotation.y = Math.sin(j) * 0.56;
-            add(o, j % 2 ? e.color : "#fff7da");
-          }
-        }
-      } else {
+      {
         for (let k = 0; k < 2; k++)
           add(
             ring(g, "!#ffffff", 0.05, e.size * (1 - 0.1 * k), 0.045),
@@ -583,9 +561,7 @@ function paint(s) {
       }
     }
     const f = e.life / e.total;
-    g.scale.setScalar(
-      wall ? 1 : cone || line ? Math.min(1, (1.2 - f) * 3) : 1 - 0.8 * f * f,
-    );
+    g.scale.set(1, Math.min(1, (e.total - e.life + 1) / 9), 1);
     g.traverse((o) => {
       if (o.material)
         o.material.opacity = wall ? 0.56 : Math.min(0.93, f * 1.8);
@@ -661,7 +637,46 @@ export function arena(s, me) {
   resize();
   s.cats.forEach((c, i) => {
     let a = group(actors);
-    cat(group(a), c.skin);
+    if (!c.dummy) cat(group(a), c.skin);
+    else {
+      const g = group(a);
+      shape(g, "#894737", 0, 1, 0, 0.11, 2.3, 0.11, "cone", 1);
+      shape(g, "#ad6132", 0, 1.2, 0, 1.12, 0.1, 0.11);
+      shape(g, "#99643a", 0, 0.96, 0, 0.57, 0.7, 0.4);
+      shape(g, "#ffc568", 0, 1.8, 0, 0.54, 0.5, 0.5);
+      for (const i of [-1, 1]) {
+        shape(g, "#2b273e", i * 0.21, 1.8, 0.46, 0.065, 0.105, 0.043);
+        for (let k = -2; k <= 2; k++)
+          shape(
+            g,
+            "#edb34a",
+            i * 0.99,
+            1.2 + k * 0.07,
+            0,
+            0.32,
+            0.05,
+            0.06,
+          ).rotation.z = i * k * 0.19;
+      }
+      disc(g, "#a55a28", 2.17, 0.77, 0.11);
+      disc(g, "#d28b3a", 2.34, 0.51, 0.33, 0.6);
+      shape(g, "#c53e2b", 0, 1.4, 0, 0.59, 0.15, 0.54);
+      for (let k = 0; k < 3; k++)
+        shape(
+          g,
+          k % 2 ? "#fff3bc" : "#d03c28",
+          0,
+          0.93,
+          0.4 + k * 0.024,
+          0.43 - k * 0.14,
+          0.43 - k * 0.14,
+          0.04,
+        );
+      g.userData.animate = (time, moving, cast, hit) => {
+        g.rotation.z = hit ? 0.21 : 0;
+        g.rotation.y = 0;
+      };
+    }
     a.children[0].scale.setScalar(0.94);
     shade(a, 0.79);
     const bubble = shape(a, "!#ffffff", 0, 1, 0, 1.22, 1.55, 1.22);

@@ -1,3 +1,4 @@
+import { paintMagic, drawItems, accents } from "./brush";
 import { areas, aim } from "./sim";
 import { screen } from "./art";
 const layer = document.createElement("canvas"),
@@ -56,31 +57,15 @@ function spellFX(e, u) {
     t = (e.total - e.life) / 60;
   ctx.save();
   ctx.globalAlpha = Math.min(1, e.life / 11);
-  const ball = e.type === "sphere",
-    voidFX = e.type === "void";
   seal(x, y, r, c, t);
-  if (ball || voidFX) {
-    const h = y - (ball ? u : 5),
-      size = r * (ball ? 0.74 : 0.4) * (1 + 0.08 * Math.sin(t * 16));
-    halo(x, h, size * 1.6, c);
-    disc(x, h, size, voidFX ? "#271141" : c + "aa");
-    halo(x - size * 0.35, h - size * 0.36, size * 0.64, "#ffffff");
-    for (let j = 0; j < 3; j++) {
-      ctx.beginPath();
-      ctx.strokeStyle = j ? "#fffbea" : c;
-      ctx.lineWidth = 2;
-      ctx.ellipse(x, h, size * 1.35, size * 0.36, t * 3 + j * 2, 0, tau);
-      ctx.stroke();
-    }
-  }
   for (let i = 0; i < 35; i++) {
     const f = (t * 1.95 + i * 0.371) % 1,
       a = i * 2.4 + t * 0.6,
-      d = r * (voidFX ? 1 - f : Math.sqrt((i * 0.731) % 1) * 0.95);
+      d = r * (Math.sqrt((i * 0.731) % 1) * 0.95);
     let px = x + d * Math.cos(a),
       py = y + d * 0.79 * Math.sin(a);
-    if (["meteor", "blizzard", "rain"].includes(e.type)) {
-      const tail = e.type === "meteor" ? 46 : 21;
+    if (["blizzard", "rain"].includes(e.type)) {
+      const tail = 21;
       px += u * 1.5 * (1 - f);
       py -= u * 5 * (1 - f);
       const grad = ctx.createLinearGradient(
@@ -92,13 +77,13 @@ function spellFX(e, u) {
       grad.addColorStop(0, c);
       grad.addColorStop(1, c + "00");
       ctx.strokeStyle = grad;
-      ctx.lineWidth = e.type === "meteor" ? 7 : 3;
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(px, py);
       ctx.lineTo(px + tail * 0.32, py - tail);
       ctx.stroke();
       halo(px, py, 16, c);
-      star(px, py, e.type === "meteor" ? 7 : 4, "#fffafa");
+      star(px, py, 4, "#fffafa");
     } else if (e.type === "garden") {
       ctx.strokeStyle = "#236657";
       ctx.lineWidth = 3;
@@ -123,7 +108,7 @@ function spellFX(e, u) {
   }
   ctx.restore();
 }
-export function flourish(s, t, me, mouse, magic) {
+export function flourish(s, t, me, mouse, magic, sub = 0) {
   if (layer.width !== innerWidth || layer.height !== innerHeight) {
     layer.width = innerWidth;
     layer.height = innerHeight;
@@ -131,35 +116,45 @@ export function flourish(s, t, me, mouse, magic) {
   ctx.clearRect(0, 0, innerWidth, innerHeight);
   const u = screen(1, 0)[0] - screen(0, 0)[0];
   if (s) {
+    drawItems(ctx, s, u);
     for (const e of s.effects) {
-      if (areas.includes(e.type)) spellFX(e, u);
-      if (["cone", "steam", "beam", "bolt"].includes(e.type)) {
-        const f = 1 - e.life / e.total;
-        for (let j = 0; j < 40; j++) {
-          const a =
-              e.angle +
-              (e.type === "cone" || e.type === "steam"
-                ? Math.sin(j * 4) * 0.57
-                : 0),
-            d = e.size * ((j * 0.163 + f) % 1);
-          const [x, y] = screen(
-            e.x + Math.sin(a) * d,
-            e.y + Math.cos(a) * d,
-            0.8,
-          );
-          halo(x, y, 16, e.color);
-          star(x, y, 4, "#fffbee");
-        }
-      }
+      if (["blizzard", "garden", "sun", "rain"].includes(e.type)) spellFX(e, u);
+      paintMagic(ctx, s, e, u, sub);
     }
     for (const p of s.shots) {
       const [x, y] = screen(p.x, p.y, 0.72);
+      for (let k = 1; k <= 9; k++) {
+        const [px, py] = screen(
+          p.x - p.dx * k * 0.6,
+          p.y - p.dy * k * 0.6,
+          0.72,
+        );
+        disc(
+          px + Math.sin(t * 12 + k) * 3,
+          py + Math.cos(t * 12 + k) * 3,
+          (10 - k) * 0.76,
+          p.color + "99",
+        );
+      }
       halo(x, y, 22, p.color);
       star(x, y, 8, "#ffffff");
     }
+    accents(ctx, s, u, sub);
     for (const cat of s.cats) {
       if (!cat.hp) continue;
       const [x, y] = screen(cat.x, cat.y, 1);
+      if (cat.casting) halo(x, y - u, cat.casting * 1.8, cat.glow);
+      if (cat.hit > 0) {
+        ctx.save();
+        ctx.font = "bold 18px system-ui";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#402333";
+        ctx.fillStyle = "#fff3c2";
+        const py = y - u * (2.8 - cat.hit * 0.11);
+        ctx.strokeText("-" + cat.lastDamage, x + 15, py);
+        ctx.fillText("-" + cat.lastDamage, x + 15, py);
+        ctx.restore();
+      }
       if (cat.hit > 0)
         for (let i = 0; i < 12; i++) {
           const d = (10 - cat.hit) * u * 0.24;
@@ -191,7 +186,12 @@ export function flourish(s, t, me, mouse, magic) {
           (mouse[0] - x) / u,
           ((mouse[1] - y) * 1.274) / u,
         );
-        seal(...screen(dest.x, dest.y), u * 4.2, magic.color, -t);
+        seal(
+          ...screen(dest.x, dest.y),
+          u * 4.2 * (c.buff === 2 ? 1.25 : 1),
+          magic.color,
+          -t,
+        );
       } else star(...mouse, 9, magic.color);
     }
   }

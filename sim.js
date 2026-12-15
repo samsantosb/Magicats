@@ -5,8 +5,9 @@ export const elements = [
   "Fogo",
   "Sombra",
   "Folha",
-  "Escudo",
+  "Pedra",
   "Água",
+  "Ar",
 ];
 export const colors = [
   "#70eaff",
@@ -17,13 +18,157 @@ export const colors = [
   "#87e686",
   "#c6b5ff",
   "#63baff",
+  "#b5ffe5",
 ];
+export const deck = [0, 1, 2, 6, 7, 3, 4, 5, 8];
+export const builds = [
+  {
+    hp: 115,
+    def: 14,
+    speed: 94,
+    power: 94,
+    keys: "123459",
+    basic: 1,
+    rite: 111,
+  },
+  {
+    hp: 95,
+    def: 4,
+    speed: 103,
+    power: 114,
+    keys: "245679",
+    basic: 6,
+    rite: 666,
+  },
+  {
+    hp: 110,
+    def: 10,
+    speed: 98,
+    power: 88,
+    keys: "134589",
+    basic: 1,
+    rite: 335,
+  },
+  {
+    hp: 100,
+    def: 6,
+    speed: 100,
+    power: 108,
+    keys: "124567",
+    basic: 7,
+    rite: 777,
+  },
+  {
+    hp: 90,
+    def: 2,
+    speed: 113,
+    power: 100,
+    keys: "235689",
+    basic: 8,
+    rite: 888,
+  },
+  {
+    hp: 130,
+    def: 18,
+    speed: 82,
+    power: 92,
+    keys: "124568",
+    basic: 8,
+    rite: 888,
+  },
+];
+export const allowed = (skin, code) =>
+  /^-?[1-9]{1,3}$/.test(code) &&
+  [...String(Math.abs(code))].every((k) => builds[skin].keys.includes(k));
+
+export const passives = [
+  ["Maré fria", "Frio e congelamento duram metade do tempo em você."],
+  ["Brasa viva", "Acertos em alvos em chamas causam +3 de dano."],
+  ["Aurora", "Toda cura de luz restaura mais 4 HP."],
+  ["Pacto lunar", "Recupera 3 HP ao acertar, uma vez por segundo."],
+  ["Patas leves", "Corre 25% mais rápido por 1 s após lançar magia."],
+  ["Basalto", "Recebe 6 pontos extras de proteção ao criar uma égide."],
+];
+export const charms = [
+  ["Rubi", "Dano direto +30%", "#ff6959"],
+  ["Safira", "Recarga −30%", "#56dbff"],
+  ["Âmbar", "Alcance e área +25%", "#ffe46c"],
+  ["Coração", "Cura 30 HP", "#ff6283"],
+];
+export function practice(skin) {
+  const s = start(0, [skin, 0]);
+  s.practice = true;
+  Object.assign(s.cats[0], { x: -5, y: 0 });
+  Object.assign(s.cats[1], {
+    x: 2,
+    y: 0,
+    dummy: true,
+    hp: 100,
+    max: 100,
+    def: 0,
+  });
+  return s;
+}
+function hurt(t, damage) {
+  const dealt = t.dummy ? damage : Math.min(t.hp, damage);
+  t.hp = Math.max(0, t.hp - dealt);
+  if (t.dummy && t.hp === 0) t.hp = 100;
+  t.taken += dealt;
+  t.lastDamage = dealt;
+  t.hits++;
+  t.hit = 8;
+}
+function spawn(s) {
+  s.items = s.items.filter((d) => d.expires > s.t);
+  if (s.t === s.nextHeart) {
+    const a = ((s.seed % 360) * Math.PI) / 180;
+    s.items.push({
+      x: 8 * Math.cos(a),
+      y: 8 * Math.sin(a),
+      kind: 3,
+      ready: s.t + 90,
+      expires: s.t + 690,
+    });
+    s.nextHeart += 1020 + (s.seed % 670);
+  }
+  if (s.t !== s.nextDrop) return;
+  // The roll is part of the rollback snapshot, shared by every peer.
+  const roll = () => (s.seed = (s.seed * 16807) % 2147483647) / 2147483647;
+  const a = roll() * Math.PI * 2,
+    d = 6 + roll() * 7;
+  s.items.push({
+    x: Math.cos(a) * d,
+    y: Math.sin(a) * d,
+    kind: Math.floor(roll() * 3),
+    ready: s.t + 120,
+    expires: s.t + 660,
+  });
+  s.nextDrop += 1140 + Math.floor(roll() * 600);
+}
+function collect(s, c) {
+  if (c.buffTime && !--c.buffTime) c.buff = -1;
+  for (const drop of [...s.items]) {
+    if (s.t < drop.ready || Math.hypot(c.x - drop.x, c.y - drop.y) > 1.15)
+      continue;
+    if (drop.kind === 3) {
+      if (c.hp === c.max) continue;
+      c.hp = Math.min(c.max, c.hp + 30);
+    } else {
+      c.buff = drop.kind;
+      c.buffTime = 600;
+    }
+    c.pickups++;
+    s.items.splice(s.items.indexOf(drop), 1);
+    effect(s, c, { color: charms[drop.kind][2] }, "heal", 1.8, 24);
+  }
+}
 export const classes = [
-  ["Blue", "#398ac6", "#99cbea", [0, 1, 2, 6, 7]],
-  ["Red", "#bf4939", "#fc9953", [3, 1, 4, 6, 7]],
-  ["White", "#f6e7c8", "#fffbef", [2, 0, 5, 6, 7]],
-  ["Dark", "#654793", "#51456b", [4, 0, 3, 6, 7]],
-  ["Wild", "#398669", "#edb77c", [5, 3, 2, 6, 7]],
+  ["Blue", "#398ac6", "#99cbea", deck],
+  ["Red", "#bf4939", "#fc9953", deck],
+  ["White", "#f6e7c8", "#fffbef", deck],
+  ["Dark", "#654793", "#51456b", deck],
+  ["Wild", "#398669", "#edb77c", deck],
+  ["Terra", "#ac693e", "#dab983", deck],
 ];
 export const modes = ["1v1", "FFA · 3", "FFA · 4", "2v2"];
 export const count = (m) => [2, 3, 4, 4][m];
@@ -31,7 +176,8 @@ export const idle = [0, 0, 0, 0, 0];
 export const radius = 22;
 const opposite = { 0: 3, 3: 0, 2: 4, 4: 2, 6: 6 };
 export function combine(skin, queue, key) {
-  const ids = classes[skin][3];
+  if (!allowed(skin, key)) return queue;
+  const ids = deck;
   const cancel = [...queue].findLastIndex(
     (k) => ids[k - 1] === opposite[ids[key - 1]],
   );
@@ -41,6 +187,10 @@ export function combine(skin, queue, key) {
 export function start(mode, skins) {
   return {
     t: 0,
+    items: [],
+    nextHeart: 480,
+    nextDrop: 720,
+    seed: skins.reduce((a, b) => a * 7 + b + 1, mode + 17),
     shots: [],
     effects: [],
     cats: skins.map((skin, i) => {
@@ -50,7 +200,20 @@ export function start(mode, skins) {
         x: 9 * Math.cos(a),
         y: 9 * Math.sin(a),
         team: mode === 3 ? i % 2 : i,
-        hp: 100,
+        ultimate: 0,
+        pickups: 0,
+        bubble: 0,
+        bless: 0,
+        hp: builds[skin].hp,
+        max: builds[skin].hp,
+        def: builds[skin].def,
+        haste: 0,
+        dodge: 0,
+        taken: 0,
+        hits: 0,
+        buff: -1,
+        buffTime: 0,
+        proc: 0,
         cd: 0,
         slow: 0,
         hit: 0,
@@ -82,6 +245,159 @@ export function aim(x, y, ax, ay) {
   const k = Math.max(1, Math.hypot(x, y) / radius);
   return { x: x / k, y: y / k };
 }
+export const ultimates = [
+  [
+    "Bolha da maré",
+    19,
+    "Absorve 38 de dano e recupera até 24 HP em 6 s.",
+    "#50daff",
+  ],
+  [
+    "Dilúvio de brasas",
+    28,
+    "Incendeia o mapa por 4 s após um aviso de 1 s.",
+    "#ff743d",
+  ],
+  [
+    "Bênção solar",
+    24,
+    "Cura 25 HP do time e aumenta dano e velocidade por 6 s.",
+    "#ffe58b",
+  ],
+  [
+    "Shadow Ball",
+    15,
+    "Dispara um orbe sombrio que explode ao contato.",
+    "#c084ff",
+  ],
+  [
+    "Dança dos ventos",
+    23,
+    "Três tornados atravessam a arena e puxam inimigos.",
+    "#94ffdd",
+  ],
+  [
+    "Maré de pedra",
+    20,
+    "Uma frente de rocha causa dano e empurra inimigos.",
+    "#ffbc6a",
+  ],
+];
+export const specialTypes = [
+  "bubble",
+  "firefall",
+  "blessing",
+  "shadow",
+  "twister",
+  "quake",
+];
+function special(s, c, i) {
+  const [name, seconds, , color] = ultimates[c.skin],
+    type = specialTypes[c.skin];
+  c.ultimate = seconds * 60;
+  c.castTick = s.t;
+  c.casting = 19;
+  c.glow = color;
+  c.action = type;
+  function emit(origin, size, life, angle = c.angle) {
+    effect(s, origin, { color }, type, size, life);
+    Object.assign(s.effects.at(-1), { owner: i, angle, struck: [] });
+  }
+  if (type === "bubble") {
+    c.burn = 0;
+    c.ward = 360;
+    c.guard = 38;
+    c.resist = [];
+    c.bubble = 360;
+    emit(c, 1.6, 360);
+  } else if (type === "blessing") {
+    for (const t of s.cats)
+      if (t.team === c.team && t.hp) {
+        t.hp = Math.min(t.max, t.hp + 25);
+        t.haste = t.bless = 360;
+        t.burn = 0;
+        emit(t, 2.4, 60);
+        s.effects.at(-1).target = s.cats.indexOf(t);
+      }
+  } else if (type === "firefall") emit({ x: 0, y: 0 }, 22, 300);
+  else if (type === "twister") {
+    for (let j = -1; j <= 1; j++) emit(c, 2.65, 270, c.angle + j * 0.63);
+  } else if (type === "shadow") emit(c, 1.6, 100);
+  else emit(c, 6, 96);
+}
+function resolveSpecial(s, e) {
+  const c = s.cats[e.owner],
+    age = e.total - e.life,
+    dx = Math.sin(e.angle),
+    dy = Math.cos(e.angle);
+  if (e.type === "bubble" || e.type === "blessing") {
+    const t = s.cats[e.target ?? e.owner];
+    e.x = t.x;
+    e.y = t.y;
+    if (!t.hp || (e.type === "bubble" && !t.bubble)) e.life = 1;
+    return;
+  }
+  if (e.type === "twister") {
+    e.x += dx * 0.17 + dy * 0.08 * Math.sin(age * 0.075);
+    e.y += dy * 0.17 - dx * 0.08 * Math.sin(age * 0.075);
+    if (Math.hypot(e.x, e.y) > 22) {
+      e.angle += Math.PI * 0.89;
+    }
+  }
+  if (e.type === "shadow" || e.type === "quake") {
+    const speed = e.type === "shadow" ? 0.4 : age < 14 ? 0 : 0.36;
+    e.x += dx * speed;
+    e.y += dy * speed;
+    if (Math.hypot(e.x, e.y) > 24) e.life = 1;
+  }
+  const targets = s.cats.filter((t) => t.hp && t.team !== c.team);
+  const dist = (t) => Math.hypot(t.x - e.x, t.y - e.y);
+  if (e.type === "shadow") {
+    if (blocked(s, c, e.x, e.y)) {
+      e.life = 1;
+      return;
+    }
+    if (!targets.some((t) => dist(t) < 1.75) && e.life > 1) return;
+    e.life = 1;
+    effect(s, e, e, "spark", 3.8, 26);
+    for (const t of targets)
+      if (dist(t) < 3.8) hit(c, t, { ids: [4], damage: 35 });
+    return;
+  }
+  for (const t of targets) {
+    if (e.type === "firefall" && age >= 60 && age % 60 === 0)
+      hit(c, t, { ids: [3], damage: 4 });
+    if (e.type === "twister" && dist(t) < e.size && !t.dodge) {
+      if (!t.dummy) {
+        t.x += (e.x - t.x) * 0.08;
+        t.y += (e.y - t.y) * 0.08;
+      }
+      if (age % 20 === 0) hit(c, t, { ids: [8], damage: 7 });
+    }
+    if (
+      e.type === "quake" &&
+      age >= 14 &&
+      !e.struck.includes(s.cats.indexOf(t)) &&
+      !t.dodge
+    ) {
+      const x = t.x - e.x,
+        y = t.y - e.y;
+      if (
+        Math.abs(dx * x + dy * y) < 1.3 &&
+        Math.abs(x * dy - y * dx) < e.size
+      ) {
+        e.struck.push(s.cats.indexOf(t));
+        hit(c, t, { ids: [6], damage: 31 });
+        if (!t.dummy) {
+          t.vx = dx * 0.38;
+          t.vy = dy * 0.38;
+          t.push = 12;
+        }
+      }
+    }
+  }
+}
+
 function pulse(s, e) {
   const age = e.total - e.life,
     owner = s.cats[e.owner];
@@ -100,10 +416,11 @@ function pulse(s, e) {
       d = Math.hypot(dx, dy);
     if (d > e.size) continue;
     if (t.team === owner.team) {
-      if (e.type === "sun" && age % 24 === 18) t.hp = Math.min(100, t.hp + 5);
+      if (e.type === "sun" && age % 24 === 18)
+        t.hp = Math.min(t.max, t.hp + 5 + (owner.skin === 2 ? 4 : 0));
       continue;
     }
-    if (e.type === "void" && d > 0.25) {
+    if (!t.dummy && !t.dodge && e.type === "void" && d > 0.25) {
       t.x += (dx * 0.088) / d;
       t.y += (dy * 0.088) / d;
     }
@@ -132,15 +449,15 @@ export function spell(skin, code) {
   const steam = has(7) && has(3),
     ice = has(7) && has(0);
   const special = {
-    111: [
-      rites[skin],
-      signatures[skin],
-      ["#64edff", "#ff7037", "#fff290", "#b775ff", "#73ff99"][skin],
-    ],
+    111: [rites[0], signatures[0], "#64edff"],
+    666: [rites[1], signatures[1], "#ff7037"],
+    335: [rites[2], signatures[2], "#fff290"],
+    777: [rites[3], signatures[3], "#b775ff"],
+    888: [rites[4], signatures[4], "#73ff99"],
     222: ["cone", "Leque astral", colors[ids[0]]],
     333: ["sphere", "Esfera pulsante", colors[ids[0]]],
     555: ["rain", "Chuva de marés", "#4dbaff"],
-  }[code];
+  }[code > 0 ? [...String(code)].sort().join("") : code];
   if (special)
     return {
       ids,
@@ -150,29 +467,38 @@ export function spell(skin, code) {
       damage: 25,
       range: 6,
     };
-  const type = has(6)
+  const type = has(8)
     ? self
-      ? "ward"
-      : "wall"
-    : self
-      ? has(2)
-        ? "heal"
-        : "nova"
-      : ice
-        ? "shards"
-        : steam
-          ? "steam"
-          : has(1)
-            ? "bolt"
-            : has(4) || has(2)
-              ? "beam"
-              : has(5)
-                ? "root"
-                : has(3) || has(7)
-                  ? "cone"
-                  : "orb";
+      ? "dash"
+      : "gust"
+    : self && has(7) && !has(2) && !has(6)
+      ? "veil"
+      : has(6)
+        ? self
+          ? "ward"
+          : "wall"
+        : self
+          ? has(2)
+            ? "heal"
+            : "nova"
+          : ice
+            ? "shards"
+            : steam
+              ? "steam"
+              : has(1)
+                ? "bolt"
+                : has(4) || has(2)
+                  ? "beam"
+                  : has(5)
+                    ? "root"
+                    : has(3) || has(7)
+                      ? "cone"
+                      : "orb";
   const name = {
     ward: "Égide",
+    gust: "Rajada",
+    dash: "Esquiva",
+    veil: "Véu de água",
     wall: "Muralha",
     heal: "Cura em área",
     nova: "Onda",
@@ -189,11 +515,24 @@ export function spell(skin, code) {
     : ice
       ? "#a2faff"
       : colors[
-          { bolt: 1, root: 5, heal: 2 }[type] ?? ids.find((i) => i !== 6) ?? 6
+          { bolt: 1, root: 5, heal: 2, dash: 8, gust: 8, veil: 7 }[type] ??
+            ids.find((i) => i !== 6) ??
+            6
         ];
-  return { ids, name, color, type, damage: 7 + n * 5, range: 3 + n * 0.66 };
+  return {
+    ids,
+    name,
+    color,
+    type,
+    damage:
+      7 +
+      n * 5 +
+      (has(3) || has(4) || has(1) ? 3 : 0) -
+      (type === "gust" || (type === "cone" && has(7)) ? 5 : 0),
+    range: 3 + n * 0.66,
+  };
 }
-function effect(s, c, p, type, size, life = 17) {
+function effect(s, c, p, type, size, life = 27) {
   s.effects.push({
     x: c.x,
     y: c.y,
@@ -206,9 +545,19 @@ function effect(s, c, p, type, size, life = 17) {
   });
 }
 function hit(c, t, p) {
-  if (!t.hp || c.team === t.team) return;
+  if (!t.hp || t.dodge || c.team === t.team) return;
   const has = (n) => p.ids.includes(n);
-  let damage = p.damage;
+  let damage =
+    Math.round(p.damage * (c.buff === 0 ? 1.3 : 1)) +
+    (c.skin === 1 && t.burn ? 3 : 0);
+  damage = Math.max(
+    1,
+    Math.round(
+      (((damage * (c.bless ? 1.2 : 1) * builds[c.skin].power) / 100) *
+        (100 - t.def)) /
+        100,
+    ),
+  );
   if (t.guard && t.resist.some(has)) damage = Math.ceil(damage / 2);
   if (t.wet && has(1)) {
     damage += 10;
@@ -224,10 +573,10 @@ function hit(c, t, p) {
   if (has(7) && !has(3) && !has(0)) t.wet = 180;
   if (has(0)) {
     if (t.wet) {
-      t.freeze = 44;
+      t.freeze = t.skin === 0 ? 22 : 44;
       t.wet = 0;
     }
-    t.slow = 65;
+    t.slow = t.skin === 0 ? 33 : 65;
   }
   if (has(5)) t.slow = 98;
   if (has(3)) {
@@ -235,9 +584,13 @@ function hit(c, t, p) {
     if (!t.wet && !has(7)) t.burn = 90;
     t.wet = 0;
   }
-  if (has(4) && c.hp) c.hp = Math.min(100, c.hp + 4);
-  t.hp = Math.max(0, t.hp - damage);
-  t.hit = 8;
+  if (has(4) && c.hp) c.hp = Math.min(c.max, c.hp + 4);
+  if (c.hp && c.skin === 3 && !c.proc) {
+    c.hp = Math.min(c.max, c.hp + 3);
+    c.proc = 60;
+  }
+  hurt(t, damage);
+  t.tint = p.color || colors[p.ids[0]];
 }
 function blocked(s, c, x, y) {
   return s.effects.some(
@@ -251,11 +604,41 @@ function launch(s, c, i, p, ax, ay) {
   const dx = Math.sin(c.angle),
     dy = Math.cos(c.angle),
     n = p.ids.length;
+  c.castTick = s.t;
   c.casting = 19;
+  c.action = p.type;
+  c.glow = p.color;
+  if (c.skin === 4) c.proc = 60;
+  const scale = c.buff === 2 ? 1.25 : 1;
+  if (p.type === "dash") {
+    c.dodge = 11;
+    c.vx = dx * 0.45;
+    c.vy = dy * 0.45;
+    c.cd = 68;
+    effect(s, c, p, "dash", 2, 15);
+    return;
+  }
+  if (p.type === "veil") {
+    c.burn = 0;
+    c.slow = 0;
+    c.guard = 6 + 4 * n;
+    c.resist = [3];
+    c.ward = 120;
+    c.cd = 66;
+    effect(s, c, p, "veil", 1.6, 23);
+    return;
+  }
   if (areas.includes(p.type)) {
     const moving = p.type === "sphere";
     const target = moving ? c : aim(c.x, c.y, ax, ay);
-    effect(s, target, p, p.type, moving ? 1.85 : 4.2, moving ? 84 : 96);
+    effect(
+      s,
+      target,
+      p,
+      p.type,
+      (moving ? 1.85 : 4.2) * scale,
+      moving ? 84 : 96,
+    );
     Object.assign(s.effects.at(-1), {
       owner: i,
       dx: dx * 0.24,
@@ -268,7 +651,7 @@ function launch(s, c, i, p, ax, ay) {
   c.cd = 16 + 8 * n;
   if (p.type === "ward") {
     c.resist = p.ids.filter((n) => n !== 6);
-    c.guard = 8 + 6 * n;
+    c.guard = 8 + 6 * n + (c.skin === 5 ? 6 : 0);
     c.ward = 150;
     c.cd = 90;
     return;
@@ -279,7 +662,7 @@ function launch(s, c, i, p, ax, ay) {
       { x: c.x + dx * 2.6, y: c.y + dy * 2.6, angle: c.angle },
       p,
       "wall",
-      1.25 + n * 0.38,
+      (1.25 + n * 0.38) * scale,
       134,
     );
     s.effects.at(-1).team = c.team;
@@ -298,14 +681,14 @@ function launch(s, c, i, p, ax, ay) {
         dx: Math.sin(c.angle + offset) * speed,
         dy: Math.cos(c.angle + offset) * speed,
         i,
-        life: Math.floor(21 / speed),
+        life: Math.floor((21 * scale) / speed),
       });
     }
     return;
   }
   const line = ["bolt", "beam"].includes(p.type),
-    cone = ["cone", "steam"].includes(p.type);
-  let range = line ? 16 : cone ? p.range * 1.65 : p.range;
+    cone = ["cone", "steam", "gust"].includes(p.type);
+  let range = (line ? 16 : cone ? p.range * 1.65 : p.range) * scale;
   if (line || cone)
     for (let r = 0.2; r < range; r += 0.2)
       if (blocked(s, c, c.x + dx * r, c.y + dy * r)) {
@@ -322,42 +705,94 @@ function launch(s, c, i, p, ax, ay) {
     if (line && (front < 0 || Math.abs(x * dy - y * dx) > 0.7 + 0.1 * n))
       continue;
     if (cone && front < 0.83 * d) continue;
+    if (p.type === "gust" && !t.dummy && t.team !== c.team && !t.dodge) {
+      t.vx = dx * 0.36;
+      t.vy = dy * 0.36;
+      t.push = 10;
+    }
     if (p.type === "heal") {
       if (t.team === c.team) {
-        t.hp = Math.min(100, t.hp + 5 + n * 4);
+        t.hp = Math.min(t.max, t.hp + 5 + n * 4 + (c.skin === 2 ? 4 : 0));
         t.burn = 0;
+        t.haste = 150;
       }
       c.cd = 85;
     } else if (t.team === c.team && t !== c && p.ids.includes(2))
-      t.hp = Math.min(100, t.hp + 10);
+      t.hp = Math.min(t.max, t.hp + 10 + (c.skin === 2 ? 4 : 0));
     else hit(c, t, p);
   }
 }
 export function step(s, inputs) {
   if (s.end) return;
   s.t++;
+  spawn(s);
   s.effects = s.effects.filter((e) => --e.life > 0);
-  for (const e of s.effects) if (areas.includes(e.type)) pulse(s, e);
+  for (const e of [...s.effects]) {
+    if (areas.includes(e.type)) pulse(s, e);
+    if (specialTypes.includes(e.type)) resolveSpecial(s, e);
+  }
   s.cats.forEach((c, i) => {
     if (!c.hp) return;
-    for (const k of ["cd", "hit", "slow", "wet", "freeze", "burn", "ward"])
+    for (const k of [
+      "ultimate",
+      "bubble",
+      "bless",
+      "haste",
+      "proc",
+      "cd",
+      "hit",
+      "slow",
+      "wet",
+      "freeze",
+      "burn",
+      "ward",
+    ])
       if (c[k]) c[k]--;
+    if (c.bubble && c.bubble % 60 === 59) c.hp = Math.min(c.max, c.hp + 4);
     if (!c.ward) c.guard = 0;
-    if (c.burn && c.burn % 22 === 0) c.hp--;
+    if (c.burn && c.burn % 22 === 0) hurt(c, 1);
     c.casting = Math.max(0, (c.casting || 0) - 1);
     c.moving = false;
+    if (c.dummy) return;
+    collect(s, c);
     if (!c.hp || c.freeze) return;
     const [x, y, ax, ay, cast] = inputs[i];
-    const v = (c.slow ? 0.075 : 0.145) / Math.max(1, Math.hypot(x, y));
+    const v =
+      ((builds[c.skin].speed / 100) *
+        (c.haste ? 1.18 : 1) *
+        (c.skin === 4 && c.proc ? 1.25 : 1) *
+        (c.slow ? 0.075 : 0.145)) /
+      Math.max(1, Math.hypot(x, y));
     c.moving = !!(x || y);
-    c.x += x * v;
-    c.y += y * v;
+    if (c.dodge || c.push) {
+      c.x += c.vx;
+      c.y += c.vy;
+      if (c.dodge) c.dodge--;
+      else c.push--;
+    } else {
+      c.x += x * v;
+      c.y += y * v;
+    }
     const d = Math.max(1, Math.hypot(c.x, c.y) / radius);
     c.x /= d;
     c.y /= d;
     if (ax || ay) c.angle = Math.atan2(ax, ay);
-    if (cast && !c.cd && /^-?[12345]{1,3}$/.test(cast))
+    if (cast === 10 && !c.ultimate) {
+      special(s, c, i);
+      return;
+    }
+    if (
+      cast &&
+      !c.cd &&
+      allowed(c.skin, cast) &&
+      [...String(Math.abs(cast))].reduce(
+        (q, k) => combine(c.skin, q, k),
+        "",
+      ) === String(Math.abs(cast))
+    ) {
       launch(s, c, i, spell(c.skin, cast), ax, ay);
+      if (c.buff === 1) c.cd = Math.ceil(c.cd * 0.7);
+    }
   });
   s.shots = s.shots.filter((p) => {
     p.x += p.dx;
@@ -382,11 +817,18 @@ export function step(s, inputs) {
     }
     return false;
   });
+  if (s.practice) {
+    const t = s.cats[1];
+    if (t.taken && !s.first) s.first = s.t;
+    if (t.hit === 8) s.last = s.t;
+    return;
+  }
   const alive = new Set(s.cats.filter((c) => c.hp).map((c) => c.team));
   if (alive.size <= 1 || s.t >= 5400)
     s.end = alive.size === 1 ? [...alive][0] + 1 : -1;
 }
 export function bot(s, i) {
+  if (s.cats[i].dummy) return idle;
   let c = s.cats[i],
     dist = (b) => Math.hypot(b.x - c.x, b.y - c.y);
   let b = s.cats
@@ -403,11 +845,19 @@ export function bot(s, i) {
     (y * k + x * r) / d,
     x,
     y,
-    (s.t + 13 * i) % 76 === 0
-      ? [5, 111, 333, 51, -4, 222, 555][
-          (Math.floor((s.t + 13 * i) / 76) + i) % 7
-        ]
-      : 0,
+    s.t > 300 && !c.ultimate && (s.t + 53 * i) % 180 === 0
+      ? 10
+      : (s.t + 13 * i) % 76 === 0
+        ? [
+            5,
+            builds[c.skin].rite,
+            builds[c.skin].basic,
+            builds[c.skin].basic * 11,
+            c.skin === 4 ? -9 : -4,
+            builds[c.skin].rite,
+            555,
+          ][(Math.floor((s.t + 13 * i) / 76) + i) % 7]
+        : 0,
   ];
 }
 // Frame n is the state before input n. Never predict a repeated cast.

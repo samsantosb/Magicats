@@ -498,3 +498,197 @@ body {
   outline: 3px solid white;
   outline-offset: 2px;
 }
+#traits {
+  font-size: 13px;
+  line-height: 1.52;
+  margin: 0 0 10px;
+  color: #f7eddb;
+}
+#traits p,
+#traits b {
+  color: #ffcf82;
+  font-weight: 600;
+}
+#traits p {
+  margin: 5px 0;
+}
+#training {
+  display: flex;
+  gap: 8px;
+  margin: 15px 0 9px;
+}
+#training button {
+  flex: 1;
+  margin: 0;
+  font: bold 17px Georgia;
+  padding: 14px 3px;
+}
+#dummy {
+  background: #25615b;
+  border-color: #d3ba81;
+}
+#powers,
+#keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+#powers {
+  background: #102a3399;
+  padding: 7px;
+  border-radius: 12px;
+}
+#keys {
+  grid-template-columns: repeat(6, 1fr);
+}
+#keys b {
+  padding: 5px;
+  font-size: 13px;
+}
+#ult {
+  font: bold 17px Georgia;
+  padding-bottom: 6px;
+}
+#notice,
+#reset {
+  position: absolute;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-weight: bold;
+  padding: 6px 14px;
+  border-radius: 14px;
+  background: #251c34da;
+}
+#notice:empty {
+  display: none;
+}
+#reset {
+  top: 103px;
+  font-size: 12px;
+}
+#radar em {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  text-shadow: 1px 2px 2px #000;
+  font-style: normal;
+}
+#tune {
+  position: fixed;
+  right: 109px;
+  top: 20px;
+}
+#help {
+  right: 134px;
+}
+#lobby:not([hidden]) ~ #tune {
+  right: 18px;
+}
+#musicBox {
+  position: fixed;
+  right: 14px;
+  top: 74px;
+  background: #0e2930;
+  border: 1px solid #b58d4c;
+  border-radius: 12px;
+  overflow: hidden;
+}
+#player iframe {
+  width: clamp(240px, 22vw, 390px);
+  height: 210px;
+  display: block;
+  border: 0;
+}
+#stop {
+  width: 100%;
+  padding: 6px;
+}
+#url {
+  display: block;
+  padding: 12px;
+  width: 100%;
+  border-radius: 10px;
+}
+#signature {
+  margin: 5px 0;
+}
+#skins button {
+  width: min(5.5vw, 58px);
+}
+#title {
+  margin-top: 10px;
+}
+h3 {
+  margin: 16px 0 8px;
+}
+main {
+  align-items: safe center;
+}
+@media (max-height: 815px) {
+  h1 {
+    font-size: 60px;
+  }
+  section {
+    padding: 10px 0;
+  }
+  h3 {
+    margin: 10px 0 7px;
+  }
+  #skins button {
+    width: 46px;
+  }
+}
+@media (max-width: 940px) {
+  #keys {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #quick {
+    font-size: 10px;
+  }
+  #tune {
+    right: 92px;
+  }
+  #help {
+    right: 125px;
+  }
+  #skins button {
+    width: 42px;
+  }
+}
+#audio {
+  position: fixed;
+  right: 220px;
+  top: 20px;
+}
+#lobby:not([hidden]) ~ #audio {
+  right: 276px;
+}
+@media (max-width: 1050px) {
+  #audio,
+  #lobby:not([hidden]) ~ #audio {
+    top: auto;
+    bottom: 12px;
+    right: 10px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 940px) and (min-width: 690px) {
+  #keys {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  #keys b {
+    font-size: 11px;
+  }
+  footer {
+    padding: 7px 12px !important;
+  }
+  #slots {
+    font-size: 14px;
+  }
+  #ult {
+    font-size: 14px;
+  }
+  #hud #clock {
+    font-size: 12px;
+  }
+}

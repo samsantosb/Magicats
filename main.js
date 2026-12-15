@@ -1,3 +1,6 @@
+import { setupAudio, resetSounds, sounds } from "./audio";
+import { builds, passives, ultimates, practice, charms } from "./sim";
+import { setupMusic } from "./music";
 import { flourish } from "./flourish";
 import { signatures } from "./sim";
 import Peer from "peerjs";
@@ -123,6 +126,9 @@ function buttons(id, data, select) {
     if (!i) b.click();
   });
 }
+setupAudio($("audio"));
+setupMusic($);
+let held = 0;
 function powers(id) {
   return classes[id][3]
     .map(
@@ -135,12 +141,31 @@ function powers(id) {
         elements[n] +
         "</b>",
     )
+    .filter((_, i) => builds[id].keys.includes(String(i + 1)))
     .join("");
 }
 buttons("skins", classes, (i) => {
   skin = i;
   preview(i);
-  $("signature").textContent = "1 1 1　✦　" + signatures[i];
+  const b = builds[i],
+    p = passives[i],
+    u = ultimates[i];
+  $("signature").textContent = u[0] + " · " + u[1] + " s";
+  $("traits").innerHTML =
+    u[2] +
+    "<br><b>" +
+    p[0] +
+    "</b> · " +
+    p[1] +
+    "<p>" +
+    b.hp +
+    " HP　" +
+    b.def +
+    "% defesa　" +
+    b.speed +
+    "% ritmo　" +
+    b.power +
+    "% dano</p>";
   $("title").textContent = classes[i][0] + " Mage";
   $("powers").innerHTML = powers(i);
 });
@@ -163,21 +188,25 @@ function leave(reason = "") {
   host = false;
   me = 0;
   $("hud").hidden = $("room").hidden = true;
-  $("lobby").hidden = $("play").hidden = $("online").hidden = false;
+  $("lobby").hidden = $("training").hidden = $("online").hidden = false;
   preview(skin);
   status(reason);
 }
-function launch(skins, humans, index) {
+function launch(skins, humans, index, training = false) {
+  resetSounds();
   round++;
   votes.clear();
   pendingSince = 0;
   $("result").hidden = true;
   me = index;
-  game = new Rollback(start(mode, skins), humans);
+  game = new Rollback(training ? practice(skin) : start(mode, skins), humans);
   arena(game.s, me);
   track(game.s);
+  $("radar").dataset.pickups = "";
   $("radar").innerHTML = skins.map(() => "<i></i>").join("");
 
+  held = 0;
+  $("reset").hidden = !training;
   queue = "";
   cast = 0;
   mouse = null;
@@ -193,6 +222,7 @@ function launch(skins, humans, index) {
     .map(() => '<div class="bar"><span></span><div><i></i></div></div>')
     .join("");
 }
+$("dummy").onclick = $("reset").onclick = () => launch([skin, 0], [0], 0, true);
 $("play").onclick = () =>
   launch(
     Array.from({ length: count(mode) }, (_, i) => (skin + i) % classes.length),
@@ -205,7 +235,7 @@ function send(m, skip) {
   });
 }
 function room() {
-  $("play").hidden = $("online").hidden = true;
+  $("training").hidden = $("online").hidden = true;
   $("room").hidden = false;
   $("begin").hidden = !host;
   $("code").textContent = "SALA " + code + " · " + modes[mode];
@@ -302,8 +332,8 @@ function connect(create) {
     return status("Use o código de seis caracteres.");
   host = create;
   status("Conectando…");
-  $("play").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v3-" + code,
+  $("training").hidden = $("online").hidden = true;
+  let id = "magicats-sam-v4-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -341,18 +371,31 @@ $("begin").onclick = () => {
   nextRound();
 };
 onkeydown = (e) => {
+  if (document.querySelector("dialog[open]")) return;
   if (finished && e.code === "Escape") return leave();
   if (!running || e.repeat) return;
   keys[e.code] = 1;
-  if (/^[12345]$/.test(e.key)) queue = combine(skin, queue, e.key);
-  if (e.code === "Space") {
+  if (/^[1-9]$/.test(e.key)) {
+    held = 0;
+    queue = combine(skin, queue, e.key);
+  }
+  if (e.code === "KeyC") {
     queue = "";
+    held = 0;
+  }
+  if (e.code === "Space") {
+    held = 0;
+    if (!game.s.cats[me].ultimate) cast = 10;
     e.preventDefault();
   }
   if (e.code === "Escape") leave();
 };
 onkeyup = (e) => (keys[e.code] = 0);
-onblur = () => (keys = {});
+onblur = () => {
+  keys = {};
+  held = 0;
+};
+onpointerup = () => (held = 0);
 onpointermove = (e) => (mouse = [e.clientX, e.clientY]);
 $("hud").oncontextmenu = (e) => e.preventDefault();
 $("hud").onpointerdown = (e) => {
@@ -360,7 +403,13 @@ $("hud").onpointerdown = (e) => {
     return;
   mouse = [e.clientX, e.clientY];
   if (!game.s.cats[me].cd) {
-    cast = Number(queue || 1) * (e.button === 2 ? -1 : 1);
+    cast = Number(queue || builds[skin].basic) * (e.button === 2 ? -1 : 1);
+    held = 0;
+    if (
+      cast > 0 &&
+      ["cone", "beam", "steam", "gust"].includes(spell(skin, cast).type)
+    )
+      held = cast;
     queue = "";
   }
 };
@@ -388,7 +437,7 @@ function tick() {
       (keys.KeyS || 0) - (keys.KeyW || 0),
       (mx - x) / (screen(1, 0)[0] - screen(0, 0)[0]),
       ((my - y) * 1.274) / (screen(1, 0)[0] - screen(0, 0)[0]),
-      cast,
+      cast || held,
     ];
     cast = 0;
     game.put(t, me, v);
@@ -406,13 +455,70 @@ function hud() {
       ? "Aguardando rede…"
       : modes[mode] + "　" + Math.ceil((5400 - s.t) / 60) + "s";
   if (s.end && !finished) $("clock").textContent = "Confirmando resultado…";
-  $("vital").textContent = classes[c.skin][0] + "  ·  " + c.hp + " / 100";
+  const u = ultimates[c.skin],
+    b = builds[c.skin];
+  $("life").max = c.max;
   $("life").value = c.hp;
+  $("vital").textContent = classes[c.skin][0] + " · " + c.hp + " / " + c.max;
+  $("ult").textContent =
+    "ESPAÇO　" +
+    u[0] +
+    "　" +
+    (c.ultimate ? Math.ceil(c.ultimate / 60) + " s" : "PRONTA");
+  $("ult").style.color = c.ultimate ? "#bdc4c7" : u[3];
   $("quick").textContent =
-    "111  " +
-    signatures[c.skin] +
-    "　·　222  Leque　·　333  Esfera　·　555  Chuva";
-  const cmd = Number(queue || 1);
+    passives[c.skin][0] +
+    "　✦　" +
+    b.rite +
+    " " +
+    signatures[Math.min(c.skin, 4)] +
+    "　·　555 Chuva";
+  const warning = s.effects.some((e) => e.type === "firefall" && e.life > 240);
+  $("notice").textContent = warning
+    ? "☄ Chuva de fogo!"
+    : c.buffTime
+      ? charms[c.buff][1] + " · " + Math.ceil(c.buffTime / 60) + " s"
+      : c.haste
+        ? "Velocidade ↑"
+        : s.items
+            .map(
+              (d) =>
+                charms[d.kind][0] + (d.ready > s.t ? " surgindo" : " no mapa"),
+            )
+            .join(" · ");
+  if (s.practice) {
+    const t = s.cats[1];
+    $("clock").textContent =
+      t.taken +
+      " dano　·　" +
+      t.hits +
+      (t.hits === 1 ? " acerto" : " acertos") +
+      "　·　" +
+      ((t.taken * 60) / Math.max(60, (s.last || 0) - (s.first || 0))).toFixed(
+        1,
+      ) +
+      " DPS";
+  }
+  const pickupKey = s.items.map((d) => d.ready).join("-");
+  if ($("radar").dataset.pickups !== pickupKey) {
+    $("radar").dataset.pickups = pickupKey;
+    $("radar")
+      .querySelectorAll("em")
+      .forEach((el) => el.remove());
+    for (const d of s.items) {
+      const el = document.createElement("em");
+      el.style.cssText =
+        "left:" +
+        (50 + (47 * d.x) / 22) +
+        "%;top:" +
+        (50 + (47 * d.y) / 22) +
+        "%;color:" +
+        charms[d.kind][2];
+      el.textContent = d.kind === 3 ? "♥" : "◆";
+      $("radar").append(el);
+    }
+  }
+  const cmd = Number(queue || builds[skin].basic);
   $("slots").textContent = [0, 1, 2]
     .map((k) => (queue[k] ? elements[classes[c.skin][3][queue[k] - 1]] : "◇"))
     .join("  ·  ");
@@ -436,7 +542,7 @@ function hud() {
     bar.style.left = x + "px";
     bar.style.top = y + "px";
     bar.querySelector("span").textContent =
-      (i === me ? "Você" : classes[b.skin][0]) +
+      (b.dummy ? "Espantalho" : i === me ? "Você" : classes[b.skin][0]) +
       " · " +
       b.hp +
       (b.guard
@@ -452,7 +558,7 @@ function hud() {
                 : "");
     bar.querySelector("i").style.cssText =
       "width:" +
-      b.hp +
+      (b.hp * 100) / b.max +
       "%;background:" +
       (b.team === c.team ? "#82efba" : "#ff886b");
   });
@@ -470,13 +576,15 @@ function loop(now) {
     track(game.s);
     hud();
   }
+  if (game) sounds(game.s, me, finished);
   draw(game?.s, now / 1000);
   flourish(
     game?.s,
     now / 1000,
     me,
     finished ? null : mouse,
-    spell(skin, Number(queue || 1)),
+    spell(skin, Number(queue || builds[skin].basic)),
+    (acc * 60) / 1000,
   );
   requestAnimationFrame(loop);
 }

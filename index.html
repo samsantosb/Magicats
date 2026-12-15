@@ -16,10 +16,14 @@
         <div id="skins"></div>
         <h2 id="title"></h2>
         <p id="signature"></p>
+        <div id="traits"></div>
         <div id="powers"></div>
         <h3>MODO DE BATALHA</h3>
         <div id="modes"></div>
-        <button id="play">✦　Treinar com bots　✦</button>
+        <div id="training">
+          <button id="play">Batalha com bots</button
+          ><button id="dummy">Treino livre</button>
+        </div>
         <div id="online">
           <button id="create">Criar sala</button
           ><button id="join">Entrar com código</button>
@@ -38,39 +42,41 @@
       <div id="radar"></div>
       <div id="bars"></div>
       <div id="clock"></div>
+      <div id="notice"></div>
+      <button id="reset">Reiniciar treino</button>
       <button class="exit">Sair</button>
       <footer>
+        <div id="ult"></div>
         <div id="quick"></div>
         <div id="slots"></div>
         <strong id="combo"></strong>
         <div id="keys"></div>
-        <span>WASD　Mover　 •　 Mouse　Mirar　 •　 Espaço　Limpar</span>
+        <span>WASD　Mover　 •　 Mouse　Mirar　 •　 C　Limpar</span>
       </footer>
     </div>
     <dialog>
       <h2>Como jogar</h2>
       <p>
-        <b>Trincas com clique esquerdo</b><br />111 lança a magia exclusiva da
-        classe. 222 abre um leque, 333 solta uma esfera pulsante e 555 invoca
-        uma chuva. Mire no chão para posicionar as áreas.
+        <b>WASD</b> move, mouse mira. Combine até três teclas dos seis elementos
+        da classe. Clique esquerdo direciona, direito conjura em você. C limpa a
+        fila. Espaço usa a especial sem gastar a fila. Fogo e gelo se anulam.
       </p>
       <p>
-        Mova com <b>WASD</b> e mire com o mouse. Combine até três teclas de
-        <b>1 a 5</b>. Repita para ganhar potência. Espaço limpa a sequência.
-        Fogo e gelo se anulam, assim como dois escudos.
+        1 Gelo desacelera e congela alvos molhados. 2 Raio dá choque extra em
+        alvos molhados. 3 Luz cura e dá velocidade com o botão direito. 4 Pedra
+        cria muralha ou armadura. 5 Água molha ou protege e apaga fogo. 6 Fogo
+        incendeia. 7 Sombra drena vida. 8 Folha prende com raízes. 9 Ar empurra
+        ou esquiva.
       </p>
       <p>
-        O <b>clique esquerdo</b> mira o feitiço. O <b>direito</b> lança ao redor
-        do gato. Sem fila, vale a primeira tecla. Use <b>4</b> para criar uma
-        muralha contra disparos ou proteger a si mesmo. Misture outro elemento
-        ao escudo pessoal para resistir a ele. Luz no clique direito cura
-        aliados próximos e você.
+        111 Nevasca · 222 Leque · 333 Esfera · 335 Santuário · 555 Chuva · 666
+        Cometas · 777 Vórtice · 888 Jardim. Experimente 51 para estilhaços e 56
+        para vapor. Segure o clique esquerdo para repetir jatos e feixes.
       </p>
       <p>
-        Molhe com <b>5</b>, depois lance gelo para congelar ou raio para dar
-        choque. Na mesma sequência, água e gelo lançam três estilhaços, água e
-        fogo criam um jato de vapor. Folha cria uma explosão de raízes e sombra
-        rouba vida.
+        Recolha cristais para ganhar 10 s de bônus. Rubi aumenta dano, safira
+        reduz recarga e âmbar amplia alcance ou área. Um substitui o outro.
+        Corações curam até 30 HP.
       </p>
       <p>
         Seu círculo é dourado. Aliados têm círculo azul e inimigos, vermelho.
@@ -107,6 +113,31 @@
         <button id="again"></button><button class="exit">Voltar ao menu</button>
       </article>
     </div>
+    <button id="audio" aria-pressed="true">Som ligado</button
+    ><button id="tune">♫ Música</button>
+    <div id="musicBox" hidden>
+      <div id="player"></div>
+      <button id="stop">Desligar música</button>
+    </div>
+    <dialog id="music">
+      <form id="song">
+        <h2>Trilha do mapa</h2>
+        <p>
+          Escolha um vídeo do YouTube para tocar em repetição só no seu
+          navegador. Se necessário, pressione ▶ no player. Alguns vídeos
+          bloqueiam a reprodução incorporada.
+        </p>
+        <input
+          id="url"
+          aria-label="URL do YouTube"
+          required
+          placeholder="Cole o link do YouTube"
+        />
+        <p id="warning" role="alert"></p>
+        <button>Tocar</button>
+        <button type="button" id="dismiss">Cancelar</button>
+      </form>
+    </dialog>
     <script type="module" src="/main.js"></script>
   </body>
 </html>
