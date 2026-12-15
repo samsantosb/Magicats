@@ -259,3 +259,66 @@ footer {
     right: 8px;
   }
 }
+#radar {
+  position: absolute;
+  left: 20px;
+  top: 20px;
+  width: clamp(84px, 10vw, 142px);
+  aspect-ratio: 1;
+  border: 2px solid #efd28d;
+  border-radius: 50%;
+  background:
+    linear-gradient(#12353477, #13383399),
+    url(/bosque.webp) center/118%;
+  box-shadow:
+    0 0 0 4px #183c3d,
+    0 3px 14px #112a38;
+}
+#radar i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid #172a2f;
+  box-shadow: 0 0 3px #fff;
+}
+#slots {
+  color: #ffe483;
+  font: bold 18px Georgia;
+  margin: 0 0 5px;
+}
+footer {
+  padding: 10px 24px;
+  border-radius: 24px 24px 8px 8px;
+  box-shadow: 0 5px 14px #13293477;
+}
+#combo {
+  font-size: 14px;
+}
+#keys,
+#powers {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.bar span {
+  background: #152b34de;
+  padding: 2px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  display: inline-block;
+}
+#hud {
+  overflow: hidden;
+}
+@media (max-width: 600px) {
+  footer {
+    max-width: 98vw;
+    padding: 8px;
+    font-size: 10px;
+  }
+  #keys {
+    font-size: 11px;
+    gap: 6px;
+  }
+}

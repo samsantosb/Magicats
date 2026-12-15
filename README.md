@@ -10,11 +10,18 @@ Use Node 22, rode `npm ci` e `npm run dev`. Para validar, rode `npm test` e `npm
 
 Escolha o mago e o modo. Treine com bots ou crie uma sala e compartilhe o código com os outros participantes. O anfitrião inicia com o número exato de jogadores. No 2v2, as posições 1 e 3 enfrentam 2 e 4. A partida acaba com uma equipe sobrevivente ou empate aos 90 segundos.
 
-WASD move, mouse mira, 1/2/3 preparam até três elementos, clique lança, espaço limpa, Esc sai. Sem ingredientes o clique usa o primeiro elemento. As repetições de luz e fogo acumulam cura e dano. Os demais efeitos são aplicados uma vez. A ordem define a cor final. As combinações ainda usam o mesmo tipo de projétil.
+## Grimório
+
+WASD move, mouse mira, teclas 1 a 5 preparam até três elementos, espaço limpa, Esc sai. Sem ingredientes o clique usa o primeiro elemento. As três primeiras teclas variam conforme a classe. Escudo (4) e água (5) são comuns. Fogo e gelo se anulam. Um segundo escudo remove o primeiro.
+
+- Clique esquerdo direciona. Água com gelo cria um leque de estilhaços, água com fogo produz vapor. Raio e feixes atingem em linha. Folha explode ao acertar. A ordem dos ingredientes da mistura não altera a receita.
+- Clique direito emite uma onda ao redor do gato. Com luz, cura você e aliados. Com escudo, absorve dano e reduz a potência dos elementos incluídos. Escudo no esquerdo cria uma barreira para disparos e feixes.
+- Em lançamentos separados, molhar antes de usar raio amplifica o dano. Gelo congela alvos molhados. Água apaga fogo, fogo remove frio. Sombra drena vida.
+- O bosque tem raio jogável de 22 unidades. A vegetação é decorativa e fica translúcida perto dos gatos. O minimapa mostra todos os jogadores.
 
 ## Arquitetura e limites
 
-- art.js constrói modelos e arena proceduralmente.
+- art.js combina modelos 3D com terreno e vegetação ilustrados em public/.
 - sim.js simula a 60 Hz. O histórico guarda 120 ticks. A previsão repete movimento e mira, sem repetir disparos. Um comando divergente restaura o snapshot anterior e reexecuta os ticks. Após 90 ticks sem confirmação o avanço pausa.
 - main.js conecta a interface e a rede. O anfitrião retransmite os comandos em canais WebRTC confiáveis, em ordem. O serviço público do PeerJS sinaliza as salas. Sem servidor autoritativo, proteção contra trapaças, reconexão ou garantia de travessia de NAT. Use com amigos. Manter a aba em primeiro plano.
 - sim.test.js compara estados com entradas imediatas e atrasadas nos quatro modos e verifica fogo amigo. Ainda falta testar latência real, perda de pacotes e navegadores diferentes.

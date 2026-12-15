@@ -7,9 +7,11 @@ import {
   count,
   start,
   spell,
+  combine,
+  radius,
   Rollback,
 } from "./sim";
-import { preview, arena, draw, screen } from "./art";
+import { preview, arena, draw, screen, track } from "./art";
 const $ = (id) => document.getElementById(id);
 let skin = 0,
   mode = 0,
@@ -95,6 +97,9 @@ function launch(skins, humans, index) {
   me = index;
   game = new Rollback(start(mode, skins), humans);
   arena(game.s, me);
+  track(game.s);
+  $("radar").innerHTML = skins.map(() => "<i></i>").join("");
+
   queue = "";
   cast = 0;
   mouse = null;
@@ -208,7 +213,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("play").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v1-" + code,
+  let id = "magicats-sam-v2-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -244,7 +249,7 @@ $("begin").onclick = () => {
 onkeydown = (e) => {
   if (!running || e.repeat) return;
   keys[e.code] = 1;
-  if (/^[123]$/.test(e.key) && queue.length < 3) queue += e.key;
+  if (/^[12345]$/.test(e.key)) queue = combine(skin, queue, e.key);
   if (e.code === "Space") {
     queue = "";
     e.preventDefault();
@@ -254,11 +259,13 @@ onkeydown = (e) => {
 onkeyup = (e) => (keys[e.code] = 0);
 onblur = () => (keys = {});
 onpointermove = (e) => (mouse = [e.clientX, e.clientY]);
+$("hud").oncontextmenu = (e) => e.preventDefault();
 $("hud").onpointerdown = (e) => {
-  if (!running || e.target.tagName === "BUTTON" || e.button) return;
+  if (!running || e.target.tagName === "BUTTON" || ![0, 2].includes(e.button))
+    return;
   mouse = [e.clientX, e.clientY];
   if (!game.s.cats[me].cd) {
-    cast = Number(queue || 1);
+    cast = Number(queue || 1) * (e.button === 2 ? -1 : 1);
     queue = "";
   }
 };
@@ -298,18 +305,44 @@ function hud() {
     : s.t - Math.min(...game.last) > 89
       ? "Aguardando rede…"
       : modes[mode] + "　" + Math.ceil((5400 - s.t) / 60) + "s";
+  const cmd = Number(queue || 1);
+  $("slots").textContent = [0, 1, 2]
+    .map((k) => (queue[k] ? elements[classes[c.skin][3][queue[k] - 1]] : "◇"))
+    .join("  ·  ");
   $("combo").textContent = !c.hp
     ? "Espectador"
-    : (queue ? spell(c.skin, Number(queue)).name : "Clique para lançar") +
+    : "Esq. " +
+      spell(c.skin, cmd).name +
+      "　|　Dir. " +
+      spell(c.skin, -cmd).name +
       (c.cd ? " • " + (c.cd / 60).toFixed(1) + "s" : "");
   s.cats.forEach((b, i) => {
     let bar = $("bars").children[i],
-      [x, y] = screen(b.x, b.y, 2.43);
+      [x, y] = screen(b.x, b.y, 2.88);
+    const dot = $("radar").children[i];
+    dot.hidden = !b.hp;
+    dot.style.left = 50 + (47 * b.x) / radius + "%";
+    dot.style.top = 50 + (47 * b.y) / radius + "%";
+    dot.style.background =
+      i === me ? "#fff79a" : b.team === c.team ? "#6dffff" : "#ff5858";
     bar.hidden = !b.hp;
     bar.style.left = x + "px";
     bar.style.top = y + "px";
     bar.querySelector("span").textContent =
-      (i === me ? "Você" : classes[b.skin][0]) + " · " + b.hp;
+      (i === me ? "Você" : classes[b.skin][0]) +
+      " · " +
+      b.hp +
+      (b.guard
+        ? " +" + b.guard
+        : b.freeze
+          ? " ❄"
+          : b.wet
+            ? " 💧"
+            : b.burn
+              ? " 🔥"
+              : b.slow
+                ? " ↓"
+                : "");
     bar.querySelector("i").style.cssText =
       "width:" +
       b.hp +
@@ -326,7 +359,10 @@ function loop(now) {
     if (running) tick();
     acc -= 1000 / 60;
   }
-  if (game) hud();
+  if (game) {
+    track(game.s);
+    hud();
+  }
   draw(game?.s, now / 1000);
   requestAnimationFrame(loop);
 }

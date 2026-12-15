@@ -1,5 +1,5 @@
 import * as T from "three";
-import { classes, colors } from "./sim";
+import { classes, colors, radius } from "./sim";
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
 document.body.prepend(renderer.domElement);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
@@ -279,29 +279,239 @@ for (let i = 0; i < 60; i++) {
     "rock",
   );
 }
-disc(stage, "#203d45", -0.53, 8.65, 1);
-disc(stage, "#cc9658", -0.159, 8.58, 0.08);
-disc(stage, "#517779", -0.07, 8.45, 0.13);
-for (let r of [2, 2.2, 5.8, 7.9, 8.2]) ring(stage, "#eac885", 0.012, r, 0.025);
-for (let i = 0; i < 24; i++) {
-  let a = (i * Math.PI) / 12,
-    g = group(stage);
-  g.rotation.y = a;
-  shape(g, "#9cae8f", 0, 0.005, 5.1, 0.017, 0.009, 2.9);
-  shape(g, "#eac885", 0, 0.019, 7.27, 0.14, 0.016, 0.46, "rock");
-  if (i % 3 === 0) {
-    let p = group(g, 0, 0, 8.57);
-    disc(p, "#314d54", 0.32, 0.36, 0.8, 0.78, 6);
-    disc(p, gold, 0.75, 0.39, 0.11, 1, 6);
-    shape(p, "!#ffdb72", 0, 1, 0, 0.16, 0.34, 0.16, "rock");
-  }
-  for (let k = 0; k < 3; k++) {
-    let p = group(g, k - 1, -1, 9.6 + rand() * 2);
-    shape(p, i % 3 ? "#39665f" : "#ba924a", 0, 0, 0, 1.65, 1.41, 1.44, "rock");
-    if (k === 1) pine(p, 0, 0, 1, 1 + rand() * 3, "#244e50");
+const ground = new T.TextureLoader().load("/bosque.webp");
+ground.colorSpace = T.SRGBColorSpace;
+ground.anisotropy = 4;
+const field = new T.Mesh(
+  new T.PlaneGeometry(56, 56),
+  new T.MeshBasicMaterial({ map: ground }),
+);
+field.rotation.x = -Math.PI / 2;
+stage.add(field);
+const boundary = ring(stage, "!#fff3ad", 0.014, radius, 0.036);
+const grove = [];
+function shade(parent, r) {
+  const o = new T.Mesh(
+    new T.CircleGeometry(r, 18),
+    new T.MeshBasicMaterial({
+      color: 0x183738,
+      transparent: true,
+      opacity: 0.26,
+      depthWrite: false,
+    }),
+  );
+  o.rotation.x = -Math.PI / 2;
+  o.position.y = 0.021;
+  parent.add(o);
+}
+const atlas = new T.TextureLoader().load("/arvores.webp");
+atlas.colorSpace = T.SRGBColorSpace;
+// UVs isolate each painted crown and its roots, with gutters between the rows.
+const crowns = [
+  [0.001, 0.502, 0.558, 0.999],
+  [0.503, 0.999, 0.558, 0.999],
+  [0.001, 0.466, 0.001, 0.55],
+  [0.475, 0.998, 0.001, 0.548],
+].map(([u, v, y, z]) => {
+  const g = new T.PlaneGeometry(1, 1);
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(i, u + (v - u) * uv.getX(i), y + (z - y) * uv.getY(i));
+  return g;
+});
+function tree(x, z, h, orange) {
+  const base = group(stage, x, 0, z);
+  shade(base, h * 0.35);
+  const variety = orange ? 1 : [0, 2, 3][grove.length % 3];
+  const g = new T.Mesh(
+    crowns[variety],
+    new T.MeshBasicMaterial({
+      map: atlas,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  g.rotation.x = -Math.atan2(19.35, 15);
+  g.scale.set(h * 1.33, h * 1.33, 1);
+  const offset = h * 0.58;
+  g.position.set(variety === 1 ? h * 0.23 : 0, offset * 0.614, -offset * 0.79);
+  base.add(g);
+  grove.push(g);
+}
+for (let i = 0; i < 40; i++) {
+  const a = (i * Math.PI) / 20,
+    d = 24.7 + rand() * 2;
+  tree(Math.sin(a) * d, Math.cos(a) * d, 3 + rand() * 4, i % 4 === 1);
+}
+for (const [x, z] of [
+  [-12, -8],
+  [12, 8],
+  [-12, 8],
+  [12, -8],
+  [0, -16],
+  [0, 16],
+  [-18, 0],
+  [18, 0],
+]) {
+  tree(x, z, 3.9, z * x >= 0);
+  tree(x + 1.55, z + 0.85, 2.4, z * x < 0);
+}
+const blades = new T.InstancedMesh(
+  new T.OctahedronGeometry(),
+  new T.MeshBasicMaterial(),
+  3600,
+);
+const dummy = new T.Object3D();
+for (let i = 0; i < 600; i++) {
+  const a = rand() * 6.28,
+    r = 4 + rand() * 19,
+    x = r * Math.cos(a),
+    z = r * Math.sin(a);
+  for (let j = 0; j < 6; j++) {
+    dummy.position.set(x + rand() * 0.58, 0.1, z + rand() * 0.42);
+    dummy.rotation.z = rand() * 1.4 - 0.7;
+    dummy.scale.set(0.048, 0.09 + rand() * 0.19, 0.044);
+    dummy.updateMatrix();
+    blades.setMatrixAt(i * 6 + j, dummy.matrix);
+    blades.setColorAt(
+      i * 6 + j,
+      new T.Color(
+        j === 0
+          ? i % 2
+            ? "#fffac2"
+            : "#ffab33"
+          : j % 2
+            ? "#91b746"
+            : "#779c43",
+      ),
+    );
   }
 }
-disc(stage, "#193c43", -2, 40, 0.2);
+stage.add(blades);
+const fireflies = group(stage);
+for (let j = 0; j < 100; j++)
+  shape(
+    fireflies,
+    "!#fff5a4",
+    rand() * 46 - 23,
+    rand() * 3,
+    rand() * 46 - 23,
+    0.036,
+    0.069,
+    0.036,
+    "rock",
+  );
+let follow = 0;
+const fx = group(stage);
+const visuals = new Map();
+function paint(s) {
+  const current = new Set(s.effects);
+  for (const [e, g] of visuals)
+    if (!current.has(e)) {
+      fx.remove(g);
+      g.traverse((o) => o.material?.dispose());
+      visuals.delete(e);
+    }
+  for (const e of s.effects) {
+    let g = visuals.get(e);
+    const line = ["bolt", "beam"].includes(e.type),
+      cone = ["cone", "steam"].includes(e.type),
+      wall = e.type === "wall";
+    if (!g) {
+      g = group(fx, e.x, 0.12, e.y);
+      visuals.set(e, g);
+      g.rotation.y = e.angle || 0;
+      const add = (o, c = e.color) => {
+        o.material = new T.MeshBasicMaterial({
+          color: c,
+          transparent: true,
+          depthWrite: false,
+          side: T.DoubleSide,
+        });
+      };
+      if (line || cone) {
+        const count = cone ? 13 : 3;
+        for (let k = 0; k < count; k++) {
+          const ray = group(g);
+          ray.rotation.y = cone ? (k - 6) * 0.096 : 0;
+          let w = cone ? 0.14 : k === 1 ? 0.052 : 0.16;
+          add(
+            shape(
+              ray,
+              "!#ffffff",
+              0,
+              0.59,
+              e.size / 2,
+              w,
+              e.size,
+              w,
+              "cone",
+              cone ? 2 : 1,
+              7,
+            ),
+            k === 1 ? "#fffce0" : e.color,
+          );
+          ray.children[0].rotation.x = Math.PI / 2;
+          for (let j = 1; j <= 9; j++) {
+            const o = shape(
+              ray,
+              "!#ffffff",
+              Math.sin(k * 16 + j) * 0.27,
+              0.61 + j * 0.01,
+              (e.size * j) / 10,
+              0.094,
+              0.124,
+              0.28,
+              "rock",
+            );
+            o.rotation.y = Math.sin(j) * 0.56;
+            add(o, j % 2 ? e.color : "#fff7da");
+          }
+        }
+      } else {
+        for (let k = 0; k < 2; k++)
+          add(
+            ring(g, "!#ffffff", 0.05, e.size * (1 - 0.1 * k), 0.045),
+            k ? "#fffbee" : e.color,
+          );
+        for (let k = 0; k < 20; k++) {
+          const a = (k * Math.PI) / 10;
+          add(
+            shape(
+              g,
+              "!#ffffff",
+              e.size * Math.sin(a),
+              wall ? 0.77 : 0.25,
+              e.size * Math.cos(a),
+              wall ? 0.32 : 0.082,
+              wall ? 1.08 : 0.31,
+              wall ? 0.32 : 0.082,
+              "rock",
+            ),
+          );
+        }
+      }
+    }
+    const f = e.life / e.total;
+    g.scale.setScalar(
+      wall ? 1 : cone || line ? Math.min(1, (1.2 - f) * 3) : 1 - 0.8 * f * f,
+    );
+    g.traverse((o) => {
+      if (o.material)
+        o.material.opacity = wall ? 0.56 : Math.min(0.93, f * 1.8);
+    });
+  }
+}
+export function track(s) {
+  const c = s.cats[follow].hp
+    ? s.cats[follow]
+    : s.cats.find((t) => t.hp) || s.cats[follow];
+  const clamp = (x, k) => Math.max(-k, Math.min(x, k));
+  camera.position.x = clamp(c.x * 0.81, Math.max(0, 27.95 - camera.right));
+  camera.position.z =
+    15 + clamp(c.y * 0.86, Math.max(0, 27.45 - scale * 1.274));
+  camera.updateMatrixWorld();
+}
 const actors = group(stage),
   balls = group(stage),
   dust = group(menu);
@@ -324,7 +534,7 @@ function resize() {
   aspect = innerWidth / innerHeight;
   renderer.setSize(innerWidth, innerHeight);
   scale = playing
-    ? Math.max(8.7, 10 / aspect)
+    ? Math.min(27.9 / aspect, Math.min(16, Math.max(9.9, 12 / aspect)))
     : aspect < 1
       ? 5.9
       : Math.max(2.98, 4.6 / aspect);
@@ -352,12 +562,25 @@ export function preview(id) {
 }
 export function arena(s, me) {
   playing = true;
+  follow = me;
+  actors.children.forEach((a) => {
+    a.children[1].material.dispose();
+    a.children[2].material.dispose();
+  });
   actors.clear();
   resize();
   s.cats.forEach((c, i) => {
     let a = group(actors);
     cat(group(a), c.skin);
-    a.children[0].scale.setScalar(0.77);
+    a.children[0].scale.setScalar(0.94);
+    shade(a, 0.79);
+    const bubble = shape(a, "!#ffffff", 0, 1, 0, 1.22, 1.55, 1.22);
+    bubble.material = new T.MeshBasicMaterial({
+      color: 0x73edff,
+      transparent: true,
+      opacity: 0.35,
+      wireframe: true,
+    });
     ring(
       a,
       i === me
@@ -379,10 +602,28 @@ export function draw(s, time) {
   menu.visible = !playing;
   stage.visible = playing;
   if (playing) {
+    paint(s);
+    grove.forEach((g) => {
+      const near = s.cats.some(
+        (c) =>
+          c.hp &&
+          Math.abs(c.x - g.parent.position.x - g.position.x) <
+            g.scale.x * 0.56 &&
+          Math.abs(c.y - g.parent.position.z + g.scale.y * 0.46) <
+            g.scale.y * 0.8,
+      );
+      g.material.opacity += ((near ? 0.21 : 1) - g.material.opacity) * 0.34;
+    });
+    fireflies.children.forEach((o, i) => {
+      o.position.y = 1.5 + 1.2 * Math.sin(time + i);
+      o.rotation.z = i + time;
+    });
     s.cats.forEach((c, i) => {
       let a = actors.children[i];
       a.position.set(c.x, 0, c.y);
       a.visible = !!c.hp;
+      a.children[2].visible = !!(c.guard || c.freeze);
+      a.children[2].material.color.set(c.freeze ? "#ffffff" : "#6a75ff");
       a.children[0].rotation.y = c.angle;
       a.children[0].position.y =
         c.hit > 0 ? 0.22 : 0.028 * Math.sin(time * 5 + i);
