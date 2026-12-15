@@ -567,14 +567,14 @@ test("armor lasts until destroyed and melee does not charge elements", () => {
   c.x = 0;
   t.x = 3;
   cast(s, 10);
-  assert.equal(c.max, 290);
+  assert.equal(c.max, builds[5].hp + 90);
   cast(s, meleeCode);
   assert.ok(t.taken > 48);
   assert.ok(c.slots.every((slot) => !slot.uses.length));
   for (let i = 0; i < 100; i++) step(s, [idle, [0, 0, -1, 0, 1]]);
   assert.equal(c.armor, 0);
-  assert.equal(c.max, 200);
-  assert.ok(c.hp <= 200);
+  assert.equal(c.max, builds[5].hp);
+  assert.ok(c.hp <= builds[5].hp);
 });
 test("map-length spells reach a far target and bloom pierces trees", () => {
   for (const [id, cmd] of [
@@ -623,5 +623,37 @@ test("four seasonal boosts change on exact simulation ticks and never double", (
     assert.equal(seasonAt(index * 1350), index);
     assert.equal(seasonBoost(index, ids), 1.12);
     assert.equal(seasonBoost((index + 1) % 4, ids), 1);
+  }
+});
+
+import { specialScore } from "./sim.js";
+test("selection ratings match movement, health, special recovery and damage in a duel", () => {
+  for (const [skin, b] of builds.entries()) {
+    const s = start(0, [skin, skin]),
+      [c, t] = s.cats;
+    Object.assign(c, { x: -5, y: 0 });
+    Object.assign(t, { x: 2, y: 0 });
+    assert.equal(c.hp, b.hp);
+    assert.equal(c.max, b.hp);
+    step(s, [[1, 0, 1, 0, 0], idle]);
+    assert.ok(Math.abs(c.x + 5 - (0.17 * b.speed) / 100) < 1e-8);
+    // Neutral test shot with neither seasonal bonus nor affinity.
+    s.shots.push({
+      i: 0,
+      x: 1.08,
+      y: 0,
+      dx: 0.42,
+      dy: 0,
+      remaining: 10,
+      life: 20,
+      type: "orb",
+      ids: [1],
+      damage: 100,
+      color: "#f7d458",
+    });
+    step(s, [idle, idle]);
+    assert.equal(t.hp, b.hp - Math.round((b.power * (100 - b.def)) / 100));
+    cast(s, 10);
+    assert.equal(c.ultimate, (30 - specialScore(skin)) * 60);
   }
 });

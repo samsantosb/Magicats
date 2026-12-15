@@ -122,7 +122,7 @@ function paintField(e, u, age, preview = false) {
   const pulse = 1 - Math.abs((age % 24) - 18) / 18;
   ctx.lineWidth = preview ? 1.6 : 1.25;
   ctx.strokeStyle = c + (preview ? "ca" : "80");
-  ctx.fillStyle = c + (preview ? "35" : "44");
+  ctx.fillStyle = c + (preview ? "28" : "21");
   ctx.globalAlpha = preview ? 0.85 : Math.min(1, e.life / 10);
   ctx.beginPath();
   for (const node of nodes) {
@@ -132,20 +132,13 @@ function paintField(e, u, age, preview = false) {
     ctx.ellipse(x, y, r, r * 0.79, 0, 0, tau);
   }
   ctx.fill();
-  rim(nodes, u);
-  if (!preview)
-    nodes.forEach((node, i) => {
-      const [x, y] = screen(node.x, node.y),
-        r = u * node.size;
-      const a = age * 0.1 + i * 2.4;
-      halo(x, y, r * (0.48 + pulse * 0.6), c);
-      star(
-        x + Math.cos(a) * r * 0.58,
-        y + Math.sin(a) * r * 0.46,
-        3 + pulse * 5,
-        "#fff9df",
-      );
-    });
+  if (preview) rim(nodes, u);
+  else {
+    ctx.globalAlpha *= 0.38 + 0.25 * pulse;
+    ctx.setLineDash([2, 6]);
+    ctx.lineDashOffset = -age * 0.27;
+    rim(nodes, u);
+  }
   ctx.restore();
 }
 export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
@@ -246,55 +239,6 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
     for (const e of s.effects) {
       if (areas.includes(e.type) && e.type !== "sphere")
         paintField(e, u, e.total - e.life + sub);
-      if (e.type === "clash") {
-        const [x, y] = screen(e.x, e.y, 0.75),
-          f = (e.total - e.life + sub) / e.total,
-          r = u * e.size * (1 - (1 - f) ** 3);
-        ctx.save();
-        ctx.globalAlpha = 1 - f;
-        halo(x, y, u * (2.2 - f), "#fffce8");
-        for (let j = 0; j < 2; j++) {
-          const color = j ? e.color : e.second;
-          ctx.strokeStyle = color;
-          ctx.lineWidth = u * 0.13 * (1 - f);
-          ctx.beginPath();
-          ctx.ellipse(x, y, r, r * 0.51, j ? -0.47 : 0.47, 0, tau);
-          ctx.stroke();
-          for (let k = 0; k < 10; k++) {
-            const a = ((k + j * 0.5) * tau) / 10 + f * 0.4,
-              dx = Math.cos(a) * r,
-              dy = Math.sin(a) * r * 0.76;
-            star(x + dx, y + dy, u * 0.23 * (1 - f), color);
-            if (e.vapor)
-              halo(
-                x + dx * 0.65,
-                y + dy * 0.42 - u * f * 2,
-                u * 0.69,
-                "#e5f5ff",
-              );
-          }
-        }
-        star(x, y, u * 1.65 * (1 - f) ** 4, "#ffffff");
-        ctx.restore();
-      }
-      if (e.type === "detonate") {
-        const [x, y] = screen(e.x, e.y),
-          f = 1 - e.life / e.total;
-        ctx.save();
-        ctx.globalAlpha = 1 - f;
-        halo(x, y, u * 3, "#ff7234");
-        for (let j = 0; j < 14; j++) {
-          const a = (tau * j) / 14;
-          star(
-            x + Math.cos(a) * u * 2.7 * f,
-            y + Math.sin(a) * u * 2.1 * f,
-            u * 0.5 * (1 - f),
-            j % 2 ? "#ffdf72" : "#ff763d",
-          );
-        }
-        ctx.restore();
-      }
-
       paintMagic(ctx, s, e, u, sub);
     }
     for (const p of s.shots) projectile(ctx, p, u, t);
@@ -330,16 +274,6 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
         ctx.fillText("-" + cat.lastDamage, x + 15, py);
         ctx.restore();
       }
-      if (cat.hit > 0)
-        for (let i = 0; i < 12; i++) {
-          const d = (10 - cat.hit) * u * 0.24;
-          star(
-            x + d * Math.cos(i * 2.4),
-            y + d * Math.sin(i * 2.4),
-            cat.hit,
-            "#fff0a0",
-          );
-        }
       if (cat.moving)
         for (let i = 0; i < 4; i++) {
           const f = (i / 4 + t * 2) % 1;

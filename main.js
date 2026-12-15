@@ -13,6 +13,7 @@ import {
   builds,
   passives,
   ultimates,
+  specialScore,
   practice,
   charms,
 } from "./sim";
@@ -134,14 +135,9 @@ function buttons(id, data, select) {
     if (id === "skins") {
       let [name, c, f] = item;
       b.title = name + " Mage";
-      b.innerHTML =
-        '<svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="29" fill="' +
-        c +
-        '"/><path d="M10 15L23 23Q30 20 37 23L50 15L49 39Q30 60 11 39Z" fill="' +
-        f +
-        '"/><path d="M21 31v5M39 31v5M29 38h2" stroke="#30253b" stroke-width="4" stroke-linecap="round"/><path d="M12 24L29 5L46 24Z" fill="' +
-        c +
-        '" stroke="#ffdd90" stroke-width="2"/><path d="M30 11l4 6-4 5-4-5" fill="#ffe391"/></svg>';
+      b.innerHTML = '<svg viewBox="0 0 60 60"></svg>';
+      const portrait = b.querySelector("svg");
+      portrait.innerHTML = `<circle cx="30" cy="30" r="28" fill="${c}"/><path d="M9 16L23 23Q30 20 37 23L51 16L49 38Q30 60 11 38Z" fill="${f}" stroke="#482735" stroke-width="1.6"/><path d="M13 21L20 25L14 28ZM47 21L40 25L46 28Z" fill="#ec8a79"/><path d="M9 23Q30 -5 51 23Q30 31 9 23" fill="${c}" stroke="#ffd993" stroke-width="1.6"/><g color="#fff3c6" transform="translate(21 9) scale(.45)">${glyph(affinity[i]).replace("viewBox=", 'width="40" height="40" viewBox=')}</g><g fill="#211933"><ellipse cx="21" cy="33" rx="3" ry="4.5"/><ellipse cx="39" cy="33" rx="3" ry="4.5"/><path d="M27 37H33L30 40Z"/></g><g fill="white"><circle cx="20" cy="31" r="1.3"/><circle cx="38" cy="31" r="1.3"/></g><path d="M4 35L16 37M4 41L16 39M56 35L44 37M56 41L44 39" stroke="#372134" stroke-width="1.3"/>`;
     } else b.textContent = item;
     $(id).append(b);
     if (!i) b.click();
@@ -150,6 +146,20 @@ function buttons(id, data, select) {
 setupAudio($("audio"));
 setupMusic($);
 let held = 0;
+function glyph(id) {
+  const d = [
+    "M20 3V37M5 12L35 28M5 28L35 12M14 7L20 12L26 7M14 33L20 28L26 33M6 18L12 16L11 10M29 30L28 24L34 22M6 22L12 24L11 30M29 10L28 16L34 18",
+    "M24 3L8 23H19L15 37L33 15H22Z",
+    "M20 2Q22 18 37 20Q22 22 20 38Q18 22 3 20Q18 18 20 2ZM7 7L12 12M33 7L28 12M7 33L12 28M33 33L28 28",
+    "M18 3C23 18 7 15 9 27C11 37 29 38 32 26Q34 20 29 13L26 21Q27 10 18 3ZM19 34Q11 29 22 21Q29 32 19 34Z",
+    "M25 4A16 16 0 1 0 36 26Q14 31 25 4ZM31 9L33 14L38 16L33 18L31 23L29 18L24 16L29 14Z",
+    "M34 4Q4 7 8 25Q18 40 31 24Q36 16 34 4ZM4 36L28 12M15 25V17M19 21H27",
+    "M4 25L12 10L24 5L32 12L37 27L23 34L11 32ZM12 10L18 17L32 12M18 17L11 32M18 17L23 34",
+    "M20 3C15 12 7 19 9 26C12 39 30 38 32 24Q32 18 20 3ZM14 24Q14 29 20 30",
+    "M5 15H20C32 14 23 1 18 10M3 21H30C40 21 35 8 30 14M8 27H23C33 28 25 39 20 33",
+  ][id];
+  return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${d}" fill="${[0, 8].includes(id) ? "none" : "#ffffff44"}" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
 function powers(id) {
   return classes[id][3]
     .map(
@@ -179,17 +189,23 @@ buttons("skins", classes, (i) => {
     p[0] +
     "</b> · " +
     p[1] +
-    "<p>" +
-    b.hp +
-    " HP　" +
-    b.def +
-    "% defesa　" +
-    b.speed +
-    "% ritmo　" +
-    b.power +
-    "% dano · ✦ " +
+    " · ✦ " +
     elements[affinity[i]] +
-    " +15%</p>";
+    " +15%";
+  $("stats").innerHTML = [
+    ["Dano", b.power, 120, "%", "#ff9572"],
+    ["Vida", b.hp, 230, "", "#f36b82"],
+    ["Defesa", b.def, 20, "%", "#8dcfff"],
+    ["Movimento", b.speed, 120, "%", "#91edbc"],
+    ["Especial", specialScore(i), 10, "/10", "#ffe090"],
+  ]
+    .map(
+      ([name, v, max, unit, col]) =>
+        `<div><small>${name}</small><b>${v}${unit}</b><i style="--score:${(100 * v) / max}%;--ink:${col}"></i></div>`,
+    )
+    .join("");
+  $("stats").lastElementChild.title =
+    "Cada ponto reduz em 1 s a recarga base de 30 s.";
   $("title").textContent = classes[i][0] + " Mage";
   $("powers").innerHTML = powers(i);
   $("recipes").textContent = [
@@ -255,7 +271,13 @@ function launch(skins, humans, index, training = false) {
   acc = 0;
   $("hud").hidden = false;
   $("lobby").hidden = true;
-  $("keys").innerHTML = powers(skins[me]);
+  $("keys").innerHTML = classes[skins[me]][3]
+    .map(
+      (n, i) =>
+        `<div class="rune" style="--ink:${colors[n]}"><div class="jewel">${glyph(n)}<strong></strong><kbd>${i + 1}</kbd></div><label>${elements[n]}${affinity[skins[me]] === n ? " ✦" : ""}</label></div>`,
+    )
+    .join("");
+  $("special").style.setProperty("--ink", ultimates[skins[me]][3]);
   $("bars").innerHTML = skins
     .map(
       () =>
@@ -374,7 +396,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v9-" + code,
+  let id = "magicats-sam-v10-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -618,14 +640,22 @@ function hud(s, now) {
       next <= 4 && (index !== 3 || s.practice)
         ? "Em breve · " + seasons[(index + 1) % 4][0]
         : ids.map((id) => elements[id]).join(" · ") + " +12%";
-    $("life").max = c.max;
-    $("life").value = c.hp;
-    $("vital").textContent = classes[c.skin][0] + " · " + c.hp + " / " + c.max;
-    $("ult").textContent =
-      "ESPAÇO　" +
-      u[0] +
-      "　" +
-      (c.ultimate ? Math.ceil(c.ultimate / 60) + " s" : "PRONTA");
+    $("health").style.setProperty("--level", (100 * c.hp) / c.max + "%");
+    $("health").classList.toggle("critical", c.hp / c.max < 0.25);
+    $("vital").textContent = c.hp + " / " + c.max;
+    $("timer").textContent = c.ultimate
+      ? (Math.ceil(c.ultimate / 6) / 10).toFixed(1) + "s"
+      : c.armor
+        ? "◆ " + c.armor
+        : c.form
+          ? "Ativa"
+          : "✦";
+    $("special").classList.toggle("ready", !c.ultimate && !c.armor && !c.form);
+    $("special").style.setProperty(
+      "--level",
+      100 * (1 - c.ultimate / (60 * u[1])) + "%",
+    );
+    $("ult").textContent = u[0] + (c.ultimate ? "" : " · PRONTA");
     $("ult").style.color = c.ultimate ? "#bdc4c7" : u[3];
     $("quick").textContent =
       "11 " +
@@ -741,7 +771,7 @@ function hud(s, now) {
             : "#ff796a";
       el.textContent = a.contested ? "⚔" : a.progress ? "◔" : "◎";
     });
-    if (c.shrines) $("vital").textContent += " · +" + c.shrines * 5 + "% dano";
+    if (c.shrines) $("quick").textContent += " · +" + c.shrines * 5 + "% dano";
     const radar = $("radar");
     radar.classList.toggle("route", !!destination);
     if (destination) {
@@ -763,9 +793,11 @@ function hud(s, now) {
         "--fill",
         100 * (lock ? lock / lockTicks : uses.length / heatLimit) + "%",
       );
-      node.dataset.heat = lock
+      node.classList.toggle("queued", queue.includes(String(i + 1)));
+      node.classList.toggle("hot", !lock && uses.length >= heatLimit - 1);
+      node.querySelector("strong").textContent = lock
         ? (Math.ceil(lock / (transformed(c) ? 24 : 6)) / 10).toFixed(1) + "s"
-        : uses.length + "/" + heatLimit;
+        : "";
     });
     const cmd = Number(queue || builds[skin].basic);
     $("slots").textContent =

@@ -56,6 +56,33 @@ const ring = (g, c, y, r, w) => {
   o.rotation.x = Math.PI / 2;
   return o;
 };
+// Warm lit planes, violet half-tones and a narrow ink edge on the silhouette.
+const painted = new Map();
+function paintCoat(obj) {
+  if (!obj.isMesh || !obj.material.isMeshStandardMaterial) return;
+  const key = obj.material;
+  if (!painted.has(key)) {
+    const m = key.clone();
+    m.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
+ float rimLight=clamp(dot(normal,vec3(0.,0.,1.)),0.,1.);
+ float brushLight=dot(normal,normalize(vec3(-.48,.82,.42)));
+ vec3 shade=mix(vec3(.44,.39,.58),vec3(.82,.70,.76),smoothstep(-.31,-.22,brushLight));
+ shade=mix(shade,vec3(1.16,1.02,.83),smoothstep(.17,.24,brushLight));
+ vec3 flatPaint=diffuseColor.rgb*shade;
+ flatPaint+=vec3(.14,.089,.038)*smoothstep(.81,.89,brushLight);
+ outgoingLight=mix(flatPaint,outgoingLight,.23);
+ outgoingLight=mix(vec3(.048,.022,.042),outgoingLight,smoothstep(.07,.24,rimLight));
+ #include <opaque_fragment>
+ `,
+      );
+    };
+    painted.set(key, m);
+  }
+  obj.material = painted.get(key);
+}
 function cat(g, id) {
   const [, coat, fur, el] = classes[id],
     gem = "!" + colors[[0, 3, 2, 4, 8, 6, 5][id]],
@@ -71,13 +98,13 @@ function cat(g, id) {
   const limb = (...args) => shape(g, ...args);
   for (let k = 0; k < 12; k++)
     limb(
-      k > 8 ? cream : fur,
+      k > 8 ? cream : k === 6 || k === 7 ? coat : fur,
       0.3 + 0.58 * Math.sin(k * 0.22),
       0.25 + k * 0.066,
       -0.26,
-      0.115,
-      0.13,
-      0.12,
+      0.145,
+      0.16,
+      0.143,
     );
   for (let i of [-1, 1]) {
     limb(ink, i * 0.22, 0.125, 0.12, 0.158, 0.13, 0.21);
@@ -98,9 +125,9 @@ function cat(g, id) {
   for (let i of [-1, 1]) {
     limb(
       fur,
-      i * 0.485,
-      1.79,
-      0.39,
+      i * 0.502,
+      1.808,
+      0.265,
       0.27,
       0.665,
       0.245,
@@ -110,9 +137,9 @@ function cat(g, id) {
     ).rotation.z = -i * 0.34;
     limb(
       "#ed9087",
-      i * 0.519,
-      1.81,
-      0.56,
+      i * 0.536,
+      1.832,
+      0.407,
       0.155,
       0.43,
       0.122,
@@ -133,8 +160,54 @@ function cat(g, id) {
       4,
     ).rotation.z = i * 2.13;
     limb(cream, i * 0.108, 1.231, 0.469, 0.165, 0.122, 0.083);
-    limb(ink, i * 0.296, 1.423, 0.478, 0.091, 0.135, 0.054);
-    limb("!#ffffff", i * 0.278, 1.478, 0.527, 0.03, 0.039, 0.015);
+    limb(ink, i * 0.286, 1.423, 0.496, 0.096, 0.126, 0.061);
+    limb(
+      "!" +
+        [
+          "#51b2c6",
+          "#ca602e",
+          "#57b6aa",
+          "#c994f8",
+          "#a3c454",
+          "#e29942",
+          "#72b878",
+        ][id],
+      i * 0.286,
+      1.423,
+      0.526,
+      0.078,
+      0.111,
+      0.043,
+    );
+    limb("!#241c32", i * 0.28, 1.423, 0.558, 0.062, 0.091, 0.023);
+    limb("!#fff2b2", i * 0.316, 1.374, 0.579, 0.015, 0.014, 0.009);
+    limb(ink, i * 0.306, 1.609, 0.444, 0.066, 0.014, 0.019).rotation.z =
+      i * 0.16;
+    limb(ink, i * 0.045, 1.208, 0.558, 0.049, 0.011, 0.013).rotation.z =
+      i * 0.34;
+    limb(ink, i * 0.016, 1.242, 0.574, 0.023, 0.008, 0.01).rotation.z =
+      -i * 0.97;
+    for (let j = 0; j < 3; j++)
+      limb(
+        "!#fff0c0",
+        i * (0.381 + j * 0.035),
+        1.266 + 0.035 * (j % 2),
+        0.477 - j * 0.023,
+        0.012,
+        0.013,
+        0.009,
+      );
+    for (let j = 0; j < 2; j++)
+      limb(
+        coat,
+        i * (0.59 - j * 0.025),
+        1.35 + j * 0.085,
+        0.267,
+        0.074,
+        0.023,
+        0.061,
+      ).rotation.z = i * 0.38;
+    limb("!#ffffff", i * 0.278, 1.478, 0.584, 0.03, 0.039, 0.015);
     limb("#f38c81", i * 0.417, 1.28, 0.411, 0.09, 0.037, 0.029);
     for (let j = 0; j < 2; j++)
       limb(
@@ -349,8 +422,44 @@ function cat(g, id) {
     decorate(trim, 0, 0.045, 0.55, 0.48, 0.065, 0.066);
     decorate(gem, 0, 0.05, 0.612, 0.097, 0.134, 0.074, "rock");
   }
+  // Embroidered hem and individual scallops around the collar.
+  for (let k = 0; k < 16; k++) {
+    const a = (k * Math.PI) / 8;
+    limb(
+      trim,
+      0.551 * Math.sin(a),
+      0.29,
+      0.551 * Math.cos(a),
+      0.028,
+      k % 2 ? 0.039 : 0.064,
+      0.029,
+      "rock",
+    );
+    if (k % 16 !== 0)
+      limb(
+        k % 3 ? coat : trim,
+        0.502 * Math.sin(a),
+        0.933,
+        0.431 * Math.cos(a),
+        0.105,
+        0.092,
+        0.093,
+      );
+  }
+  for (const side of [-1, 1]) {
+    limb(trim, side * 0.137, 1.673, 0.472, 0.018, 0.084, 0.018).rotation.z =
+      side * 0.49;
+    limb(cream, side * 0.48, 1.155, 0.302, 0.108, 0.04, 0.073).rotation.z =
+      side * 0.36;
+  }
+  limb(gem, 0, 1.658, 0.493, 0.042, 0.067, 0.023, "rock");
+  const ears = g.children.filter((o) => [1.808, 1.832].includes(o.position.y));
+  g.traverse(paintCoat);
   const eyes = g.children.filter(
-    (o) => o.position.y === 1.423 || o.position.y === 1.478,
+    (o) =>
+      o.position.y === 1.423 ||
+      o.position.y === 1.478 ||
+      o.position.y === 1.374,
   );
   for (const eye of eyes) {
     eye.scale.multiplyScalar(1.24);
@@ -364,6 +473,11 @@ function cat(g, id) {
       phase = cast ? 1 - cast / 20 : 1,
       lift = Math.sin(Math.PI * phase) ** 2,
       prep = Math.sin(Math.min(phase * 4, 1) * Math.PI);
+    ears.forEach((o) => {
+      const side = Math.sign(o.position.x),
+        twitch = Math.max(0, Math.sin(time * 1.55 + side * 2 + id)) ** 26;
+      o.rotation.z = -side * (0.34 + 0.21 * twitch + 0.16 * prep - 0.09 * lift);
+    });
     rod.rotation.z = 0.16 + 0.71 * prep - 0.48 * lift;
     hat.rotation.x = -0.11 + 0.24 * lift - 0.17 * prep;
     const blink = Math.pow(Math.max(0, Math.cos(time * 1.73 + id)), 160);
@@ -421,6 +535,27 @@ const field = new T.Mesh(
 );
 // Repaint foliage using its original luminance, preserving the illustrated shadows.
 const foliage = { value: new T.Vector2() };
+const breeze = { value: 0 };
+function landscape(shader) {
+  seasonal(shader);
+  shader.uniforms.breeze = breeze;
+  shader.fragmentShader =
+    "uniform float breeze;\n" +
+    shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `
+ #include <color_fragment>
+ vec2 garden=vMapUv*88.;
+ float drift=breeze*.26;
+ float canopy=sin(garden.x*.43+drift+sin(garden.y*.54))+sin(garden.y*.73+drift*.7+sin(garden.x*.81));
+ float fleck=sin(garden.x*3.8+sin(garden.y*6.+drift))+sin(garden.y*4.2+sin(garden.x*5.-drift));
+ float cloud=smoothstep(.3,1.41,canopy+fleck*.15);
+ float rays=smoothstep(1.45,1.95,canopy+fleck*.54);
+ diffuseColor.rgb*=mix(vec3(.68,.79,.88),vec3(1.14,1.06,.89),cloud);
+ diffuseColor.rgb+=vec3(.12,.082,.025)*rays*diffuseColor.g;
+ `,
+    );
+}
 function seasonal(shader) {
   shader.uniforms.foliage = foliage;
   shader.fragmentShader =
@@ -438,14 +573,14 @@ function seasonal(shader) {
  `,
     );
 }
-field.material.onBeforeCompile = seasonal;
+field.material.onBeforeCompile = landscape;
 field.rotation.x = -Math.PI / 2;
 stage.add(field);
 const boundary = ring(stage, "!#fff3ad", 0.014, radius, 0.036);
 const grove = [];
 function shade(parent, r) {
   const o = new T.Mesh(
-    new T.CircleGeometry(r, 18),
+    new T.CircleGeometry(r, 24),
     new T.MeshBasicMaterial({
       color: 0x183738,
       transparent: true,
@@ -453,6 +588,20 @@ function shade(parent, r) {
       depthWrite: false,
     }),
   );
+  o.material.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      "varying vec2 spot;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n spot=uv-.5;",
+      );
+    shader.fragmentShader =
+      "varying vec2 spot;\n" +
+      shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        "diffuseColor.a*=1.-smoothstep(.2,.5,length(spot));\n#include <opaque_fragment>",
+      );
+  };
   o.rotation.x = -Math.PI / 2;
   o.position.y = 0.021;
   parent.add(o);
@@ -486,8 +635,8 @@ function tree(x, z, h, orange) {
   );
   g.rotation.x = -Math.atan2(19.35, 15);
   g.scale.set(h * 1.33, h * 1.33, 1);
-  const offset = h * 0.58;
-  g.position.set(variety === 1 ? h * 0.23 : 0, offset * 0.614, -offset * 0.79);
+  const offset = h * 0.53;
+  g.position.set(variety === 1 ? h * 0.12 : 0, offset * 0.614, -offset * 0.79);
   g.material.onBeforeCompile = seasonal;
   base.add(g);
   grove.push(g);
@@ -499,7 +648,7 @@ for (let i = 0; i < 40; i++) {
 }
 for (const { x, y: z, size } of trunks) {
   const roots = group(stage, x, 0.04, z);
-  disc(roots, "#594335", 0.57, 0.49, 1.18, 0.68, 8);
+  disc(roots, "#594335", 0.33, 0.39, 0.74, 0.68, 8);
   for (let j = 0; j < 5; j++) {
     const a = j * 1.257 + x;
     const root = shape(
@@ -516,8 +665,21 @@ for (const { x, y: z, size } of trunks) {
     root.rotation.y = a;
     root.rotation.x = 0.29;
   }
-  ring(roots, "!#f3d28f", 0.05, size, 0.027);
-  tree(x, z + 0.37, 4.35, z * x >= 0);
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4 + x,
+      r = size * (0.58 + 0.29 * Math.sin(i * 7));
+    shape(
+      roots,
+      i % 3 ? "#548555" : "#95a846",
+      r * Math.cos(a),
+      0.145,
+      r * Math.sin(a),
+      0.25,
+      0.18,
+      0.27,
+    );
+  }
+  tree(x, z + 0.51, 4.98, z * x >= 0);
 }
 const blades = new T.InstancedMesh(
   new T.OctahedronGeometry(),
@@ -551,6 +713,58 @@ for (let i = 0; i < 600; i++) {
   }
 }
 stage.add(blades);
+// Hand-shaped clusters rendered in one draw, with stems anchored in world space.
+const bloomMaterial = new T.MeshBasicMaterial();
+bloomMaterial.onBeforeCompile = (shader) => {
+  shader.uniforms.breeze = breeze;
+  shader.vertexShader =
+    "uniform float breeze;\n" +
+    shader.vertexShader.replace(
+      "#include <project_vertex>",
+      `
+ vec4 p=instanceMatrix*vec4(transformed,1.);
+ p.x+=p.y*.24*sin(breeze*1.9+p.x*1.1+p.z*.41);
+ vec4 mvPosition=modelViewMatrix*p;
+ gl_Position=projectionMatrix*mvPosition;
+ `,
+    );
+};
+const meadow = new T.InstancedMesh(
+  new T.OctahedronGeometry(1),
+  bloomMaterial,
+  128 * 5 * 7,
+);
+let flowerIndex = 0;
+for (let j = 0; j < 128; j++) {
+  const a = rand() * Math.PI * 2,
+    d = 2 + 32 * rand(),
+    x = d * Math.cos(a),
+    z = d * Math.sin(a);
+  const hue = ["#fff3cb", "#fff9ed", "#ffd3c0", "#ffb9a6", "#c8bafb"][j % 5];
+  for (let i = 0; i < 5; i++) {
+    const h = 0.18 + 0.31 * rand(),
+      px = x + rand() * 1.45,
+      pz = z + rand() * 0.96;
+    for (let m = 0; m < 7; m++) {
+      const k = m * Math.PI * 0.4;
+      dummy.position.set(
+        px + (m < 5 ? 0.088 * Math.sin(k) : 0),
+        m === 6 ? h * 0.5 : h + (m === 5 ? 0.024 : 0),
+        pz + (m < 5 ? 0.088 * Math.cos(k) : 0),
+      );
+      dummy.rotation.set(0, k, 0);
+      if (m === 6) dummy.scale.set(0.018, h * 0.52, 0.016);
+      else dummy.scale.set(0.065, 0.038, m === 5 ? 0.066 : 0.106);
+      dummy.updateMatrix();
+      meadow.setMatrixAt(flowerIndex, dummy.matrix);
+      meadow.setColorAt(
+        flowerIndex++,
+        new T.Color(m === 6 ? "#50763a" : m === 5 ? "#ffb83c" : hue),
+      );
+    }
+  }
+}
+stage.add(meadow);
 const fireflies = group(stage);
 for (let j = 0; j < 100; j++)
   shape(
@@ -565,64 +779,6 @@ for (let j = 0; j < 100; j++)
     "rock",
   );
 let follow = 0;
-const fx = group(stage);
-const visuals = new Map();
-function paint(s) {
-  const current = new Set(s.effects);
-  for (const [e, g] of visuals)
-    if (!current.has(e)) {
-      fx.remove(g);
-      g.traverse((o) => o.material?.dispose());
-      visuals.delete(e);
-    }
-  for (const e of s.effects) {
-    if (e.type !== "wall") continue;
-    let g = visuals.get(e);
-    const wall = true;
-    if (!g) {
-      g = group(fx, e.x, 0.12, e.y);
-      visuals.set(e, g);
-      g.rotation.y = e.angle || 0;
-      const add = (o, c = e.color) => {
-        o.material = new T.MeshBasicMaterial({
-          color: c,
-          transparent: true,
-          depthWrite: false,
-          side: T.DoubleSide,
-        });
-      };
-      {
-        for (let k = 0; k < 2; k++)
-          add(
-            ring(g, "!#ffffff", 0.05, e.size * (1 - 0.1 * k), 0.045),
-            k ? "#fffbee" : e.color,
-          );
-        for (let k = 0; k < 20; k++) {
-          const a = (k * Math.PI) / 10;
-          add(
-            shape(
-              g,
-              "!#ffffff",
-              e.size * Math.sin(a),
-              wall ? 0.77 : 0.25,
-              e.size * Math.cos(a),
-              wall ? 0.32 : 0.082,
-              wall ? 1.08 : 0.31,
-              wall ? 0.32 : 0.082,
-              "rock",
-            ),
-          );
-        }
-      }
-    }
-    const f = e.life / e.total;
-    g.scale.set(1, Math.min(1, (e.total - e.life + 1) / 9), 1);
-    g.traverse((o) => {
-      if (o.material)
-        o.material.opacity = wall ? 0.56 : Math.min(0.93, f * 1.8);
-    });
-  }
-}
 export function track(s) {
   const c = s.cats[follow].hp
     ? s.cats[follow]
@@ -844,7 +1000,7 @@ export function draw(s, time) {
   menu.visible = !playing;
   stage.visible = playing;
   if (playing) {
-    paint(s);
+    breeze.value = time;
     const { night, dusk } = daylight(s.t);
     field.material.color.setRGB(
       1 - 0.82 * night,
@@ -869,6 +1025,7 @@ export function draw(s, time) {
     foliage.value.set(weight(2), weight(3));
     field.material.color.multiply(tint);
     blades.material.color.copy(field.material.color);
+    meadow.material.color.copy(field.material.color);
 
     grove.forEach((g) => {
       const near = s.cats.some(
@@ -881,7 +1038,8 @@ export function draw(s, time) {
       );
       g.material.color.copy(field.material.color);
       g.rotation.z = 0.019 * Math.sin(time * 1.5 + g.parent.position.x);
-      g.material.opacity += ((near ? 0.21 : 1) - g.material.opacity) * 0.34;
+      g.material.opacity +=
+        ((near ? 0.23 : 1) - g.material.opacity) * blend * 0.48;
     });
     fireflies.children.forEach((o, i) => {
       o.position.y = 1.5 + 1.2 * Math.sin(time + i);

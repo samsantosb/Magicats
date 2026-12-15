@@ -50,7 +50,7 @@ export const seasonBoost = (season, ids) =>
   seasons[season][1].some((id) => ids.includes(id)) ? 1.12 : 1;
 export const builds = [
   {
-    hp: 177,
+    hp: 198,
     def: 14,
     speed: 94,
     power: 94,
@@ -58,7 +58,7 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 146,
+    hp: 164,
     def: 4,
     speed: 103,
     power: 114,
@@ -66,7 +66,7 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 169,
+    hp: 189,
     def: 10,
     speed: 98,
     power: 88,
@@ -74,7 +74,7 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 154,
+    hp: 172,
     def: 6,
     speed: 100,
     power: 108,
@@ -82,7 +82,7 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 139,
+    hp: 156,
     def: 2,
     speed: 113,
     power: 100,
@@ -90,14 +90,14 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 200,
+    hp: 224,
     def: 18,
     speed: 82,
     power: 92,
     basic: 1,
     rite: 111,
   },
-  { hp: 151, def: 6, speed: 102, power: 99, basic: 1, rite: 111 },
+  { hp: 169, def: 6, speed: 102, power: 99, basic: 1, rite: 111 },
 ];
 export const allowed = (skin, code) =>
   !!builds[skin] && /^-?[1-4]{1,3}$/.test(code);
@@ -358,54 +358,56 @@ export function aim(x, y, ax, ay, scale = 1) {
 export const ultimates = [
   [
     "Monção das carpas",
-    25,
+    22,
     "Chuva por 7 s. Cura 6 HP/s, desacelera os demais e fortalece água e raio em 25%.",
     "#82ebff",
     420,
   ],
   [
     "Insolação",
-    28,
+    25,
     "Sol por 6 s. Queima os demais e reduz a defesa deles em 20%.",
     "#ff9948",
     360,
   ],
   [
     "Serafim",
-    26,
+    23,
     "Asas por 6 s. Recargas −70% e roubo de vida de 35%.",
     "#ffea96",
     360,
   ],
   [
     "Pacto do eclipse",
-    24,
+    21,
     "Forma demoníaca por 6 s. Recargas −70%, dano +45%. Cada ataque custa 5 HP.",
     "#eb83ff",
     360,
   ],
   [
     "Vendaval",
-    26,
+    23,
     "Rajadas por 7 s. Exceto Wild, todos perdem mobilidade e recarregam 50% mais devagar. Ar e raio +25%.",
     "#aaffce",
     420,
   ],
   [
     "Colosso de âmbar",
-    25,
+    22,
     "+90 HP de pedra até quebrar. Clique esquerdo golpeia em arco. Q mantém as magias.",
     "#ffbe61",
     0,
   ],
   [
     "Sol em flor",
-    24,
+    21,
     "Um feixe de pétalas segue a mira por 4 s, atravessa o mapa e rouba 40% de vida.",
     "#ffda81",
     240,
   ],
 ];
+// 1 point of special recovery removes one second from a 30 s baseline.
+export const specialScore = (skin) => 30 - ultimates[skin][1];
 export const specialTypes = [
   "monsoon",
   "solstice",
@@ -755,6 +757,7 @@ function effect(s, c, p, type, size, life = 27) {
     y: c.y,
     angle: c.angle,
     color: p.color,
+    ids: p.ids,
     type,
     size,
     life,
@@ -888,6 +891,8 @@ function launch(s, c, i, p, ax, ay) {
     c.guard = 6 + 4 * n;
     c.resist = [3];
     c.ward = 120;
+    c.wardColor = colors[7];
+    c.waterVeil = true;
     c.cd = 30;
     effect(s, c, p, "veil", 1.6, 23);
     return;
@@ -918,6 +923,8 @@ function launch(s, c, i, p, ax, ay) {
     c.resist = p.ids.filter((n) => n !== 6);
     c.guard = 8 + 6 * n + (c.skin === 5 ? 6 : 0);
     c.ward = 150;
+    c.wardColor = colors[p.ids.find((id) => id !== 6) ?? 6];
+    c.waterVeil = false;
     c.cd = 36;
     return;
   }
