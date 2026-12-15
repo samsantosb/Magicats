@@ -1,0 +1,261 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(
+      circle at 69% 27%,
+      #fffad1 0 8%,
+      #ffe8af 8.2%,
+      transparent 30%
+    ),
+    linear-gradient(#83bcbd, #ffdfab 47%, #437571 63%, #17363d);
+  color: #fff0cb;
+  font: 15px system-ui;
+  user-select: none;
+}
+canvas,
+main,
+#hud {
+  position: fixed;
+  inset: 0;
+}
+main {
+  background:
+    linear-gradient(90deg, #102d35fa, #112e37db 28%, transparent 62%),
+    linear-gradient(0deg, #112c38aa, transparent 19%);
+  overflow: auto;
+  display: flex;
+  align-items: center;
+}
+[hidden] {
+  display: none !important;
+}
+section {
+  width: min(40vw, 420px);
+  margin-left: 7vw;
+  text-align: center;
+  padding: 22px 0;
+}
+small,
+h3 {
+  font: bold 11px system-ui;
+  letter-spacing: 3px;
+  color: #efce86;
+}
+h1,
+h2 {
+  font-family: Georgia, serif;
+  margin: 0;
+  font-weight: 500;
+  text-shadow: 0 3px 4px #1c3136;
+}
+h1 {
+  font-size: min(7.6vw, 98px);
+  letter-spacing: -5px;
+  line-height: 1.14;
+}
+h2 {
+  font-size: 30px;
+  margin: 16px 0 6px;
+}
+h3 {
+  margin: 25px 0 14px;
+  color: #f9e9bd;
+}
+.rule {
+  display: flex;
+  align-items: center;
+  color: #ffcf78;
+  gap: 10px;
+  justify-content: center;
+  font-size: 11px;
+}
+.rule:before,
+.rule:after {
+  content: "";
+  width: 42%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #dab571);
+}
+.rule:after {
+  transform: rotate(180deg);
+}
+button {
+  font: 600 14px system-ui;
+  color: inherit;
+  cursor: pointer;
+  background: #133239db;
+  border: 1px solid #d8bb7d80;
+  border-radius: 8px;
+  padding: 12px;
+  transition: 0.18s;
+}
+button:hover,
+button.on {
+  border-color: #ffda84;
+  background: #6b6045;
+  box-shadow:
+    inset 0 0 0 2px #26363a,
+    0 0 12px #ffd27e40;
+}
+#skins,
+#modes,
+#online,
+#powers,
+#keys {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+#skins button {
+  border-radius: 50%;
+  padding: 4px;
+  width: min(6.6vw, 63px);
+  aspect-ratio: 1;
+  line-height: 0;
+}
+#skins svg {
+  width: 100%;
+}
+#powers,
+#keys {
+  gap: 18px;
+  font-size: 14px;
+}
+#modes button,
+#online button {
+  flex: 1;
+  padding: 11px 3px;
+}
+#play,
+#begin,
+#close {
+  background: linear-gradient(#ffdf91, #e8aa51);
+  border: 2px solid #ffebaf;
+  box-shadow: inset 0 0 0 2px #c69249;
+  color: #392b21;
+  font: bold 21px Georgia;
+  width: 100%;
+  margin: 20px 0 10px;
+  padding: 16px;
+}
+#play:hover {
+  filter: brightness(1.1);
+}
+#msg {
+  margin: 8px 0 0;
+  color: #ffd596;
+}
+#help,
+.exit {
+  position: fixed;
+  top: 20px;
+  right: 22px;
+}
+#room .exit {
+  position: static;
+}
+#room {
+  margin-top: 20px;
+}
+#code {
+  letter-spacing: 3px;
+  user-select: text;
+}
+dialog,
+footer,
+#clock {
+  background: #123039f5;
+  color: #ffefce;
+  border: 1px solid #deb66a;
+  border-radius: 14px;
+  text-align: center;
+  padding: 14px 22px;
+}
+dialog {
+  max-width: min(92vw, 490px);
+  line-height: 1.6;
+}
+dialog::backdrop {
+  background: #101b29aa;
+}
+#hud {
+  background: radial-gradient(ellipse, transparent 54%, #102d39aa);
+  cursor: crosshair;
+}
+footer,
+#clock {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+footer {
+  bottom: 12px;
+  font-size: 12px;
+}
+#clock {
+  top: 10px;
+  font-weight: bold;
+}
+#keys {
+  margin: 8px 0;
+}
+.bar {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  font: bold 12px system-ui;
+  text-shadow: 0 1px 3px black;
+  text-align: center;
+  width: 100px;
+}
+.bar div {
+  background: #372836;
+  border: 2px solid #302434;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 6px;
+}
+@media (max-height: 640px) and (min-aspect-ratio: 1) {
+  main {
+    align-items: flex-start;
+  }
+  section {
+    padding: 10px 0;
+  }
+  h1 {
+    font-size: 54px;
+  }
+  h3 {
+    margin: 12px 0;
+  }
+  #skins button {
+    width: 46px;
+  }
+}
+@media (max-aspect-ratio: 1) {
+  main {
+    align-items: flex-start;
+    background: linear-gradient(transparent 25%, #102d35ef 48%);
+  }
+  section {
+    margin: 42vh auto 0;
+    width: 90vw;
+  }
+  h1 {
+    font-size: 57px;
+  }
+  #skins button {
+    width: 54px;
+  }
+  #help {
+    top: 8px;
+    right: 8px;
+  }
+}

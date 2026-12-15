@@ -1,0 +1,425 @@
+import * as T from "three";
+import { classes, colors } from "./sim";
+const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+document.body.prepend(renderer.domElement);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+const scene = new T.Scene(),
+  camera = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 150);
+const sun = new T.DirectionalLight(0xffebbf, 2.1);
+sun.position.set(-6, 10, 5);
+scene.add(sun, new T.HemisphereLight(0xfffaff, 0xb199b9, 1.75));
+const group = (parent, x = 0, y = 0, z = 0) => {
+  let g = new T.Group();
+  parent.add(g);
+  g.position.set(x, y, z);
+  return g;
+};
+const gold = "#ffbd50",
+  ink = "#271f39",
+  cream = "#fff1c9";
+const geo = new Map(),
+  mats = new Map();
+function shape(g, c, x, y, z, a, b, d, type = "ball", top = 0.01, n = 10) {
+  const key = type + top + "-" + n;
+  if (!geo.has(key))
+    geo.set(
+      key,
+      type === "ball"
+        ? new T.SphereGeometry(1, 14, 10)
+        : type === "rock"
+          ? new T.DodecahedronGeometry(1)
+          : type === "ring"
+            ? new T.TorusGeometry(1, top, 5, 64)
+            : new T.CylinderGeometry(top, 1, 1, n),
+    );
+  if (!mats.has(c))
+    mats.set(
+      c,
+      c[0] === "!"
+        ? new T.MeshBasicMaterial({ color: c.slice(1) })
+        : new T.MeshStandardMaterial({ color: c, flatShading: true }),
+    );
+  let o = new T.Mesh(geo.get(key), mats.get(c));
+  g.add(o);
+  o.position.set(x, y, z);
+  o.scale.set(a, b, d);
+  return o;
+}
+const disc = (g, c, y, r, h, top = 1, n = 48) =>
+  shape(g, c, 0, y, 0, r, h, r, "cone", top, n);
+const ring = (g, c, y, r, w) => {
+  let o = shape(g, c, 0, y, 0, r, r, r, "ring", w / r);
+  o.rotation.x = Math.PI / 2;
+  return o;
+};
+function cat(g, id) {
+  const [, coat, fur, el] = classes[id],
+    gem = "!" + colors[el[0]],
+    trim = [gold, "#ffd58b", "#b28148", "#d495ff", "#f7ce81"][id];
+  const limb = (...args) => shape(g, ...args);
+  for (let k = 0; k < 12; k++)
+    limb(
+      k > 8 ? cream : fur,
+      0.3 + 0.58 * Math.sin(k * 0.22),
+      0.25 + k * 0.066,
+      -0.26,
+      0.115,
+      0.13,
+      0.12,
+    );
+  for (let i of [-1, 1]) {
+    limb(ink, i * 0.22, 0.125, 0.12, 0.158, 0.13, 0.21);
+    limb(cream, i * 0.22, 0.14, 0.24, 0.14, 0.105, 0.12);
+  }
+  disc(g, coat, 0.58, 0.56, 0.8, 0.54, 12);
+  disc(g, trim, 0.205, 0.57, 0.055, 0.98, 12);
+  limb(ink, 0, 0.59, 0.353, 0.155, 0.38, 0.09);
+  for (let i of [-1, 1]) {
+    limb(coat, i * 0.41, 0.64, 0, 0.19, 0.32, 0.22).rotation.z = i * 0.45;
+    limb(fur, i * 0.51, 0.49, 0.14, 0.135, 0.146, 0.145);
+    limb(trim, i * 0.155, 0.57, 0.424, 0.02, 0.35, 0.02).rotation.z = -i * 0.17;
+  }
+  limb(coat, 0, 0.96, 0, 0.55, 0.19, 0.48);
+  limb(trim, 0, 0.878, 0.463, 0.136, 0.143, 0.07, "rock");
+  limb(gem, 0, 0.88, 0.52, 0.08, 0.095, 0.038, "rock");
+  limb(fur, 0, 1.4, 0, 0.687, 0.555, 0.54);
+  for (let i of [-1, 1]) {
+    limb(
+      fur,
+      i * 0.485,
+      1.79,
+      0.39,
+      0.27,
+      0.665,
+      0.245,
+      "cone",
+      0.02,
+      3,
+    ).rotation.z = -i * 0.34;
+    limb(
+      "#ed9087",
+      i * 0.519,
+      1.81,
+      0.56,
+      0.155,
+      0.43,
+      0.122,
+      "cone",
+      0.01,
+      3,
+    ).rotation.z = -i * 0.34;
+    limb(
+      fur,
+      i * 0.55,
+      1.245,
+      0.09,
+      0.235,
+      0.26,
+      0.19,
+      "cone",
+      0.01,
+      4,
+    ).rotation.z = i * 2.13;
+    limb(cream, i * 0.108, 1.231, 0.469, 0.165, 0.122, 0.083);
+    limb(ink, i * 0.296, 1.423, 0.478, 0.091, 0.135, 0.054);
+    limb("!#ffffff", i * 0.278, 1.478, 0.527, 0.03, 0.039, 0.015);
+    limb("#f38c81", i * 0.417, 1.28, 0.411, 0.09, 0.037, 0.029);
+    for (let j = 0; j < 2; j++)
+      limb(
+        ink,
+        i * 0.562,
+        1.24 - j * 0.077,
+        0.375,
+        0.215,
+        0.011,
+        0.012,
+      ).rotation.z = i * (0.12 - j * 0.32);
+  }
+  limb("#71394a", 0, 1.28, 0.562, 0.067, 0.045, 0.038, "rock");
+  const hat = group(g, 0, 1.825, -0.056);
+  hat.rotation.z = -0.095;
+  hat.rotation.x = -0.11;
+  disc(hat, trim, 0, 0.95, 0.058, 0.985, 20);
+  disc(hat, coat, 0.055, 0.94, 0.097, 0.96, 20);
+  disc(hat, coat, 0.41, 0.675, 0.72, 0.5, 12);
+  disc(hat, ink, 0.196, 0.647, 0.18, 0.88, 12);
+  disc(hat, trim, 0.275, 0.606, 0.043, 0.93, 12);
+  let tip = group(hat, 0.119, 0.867);
+  tip.rotation.z = -0.55;
+  disc(tip, coat, 0.052, 0.36, 0.54, 0.44, 12);
+  shape(
+    hat,
+    coat,
+    0.457,
+    1.091,
+    0,
+    0.174,
+    0.47,
+    0.164,
+    "cone",
+    0.02,
+    10,
+  ).rotation.z = -1.72;
+  shape(hat, trim, 0.692, 1.015, 0, 0.083, 0.102, 0.083, "rock");
+  shape(hat, trim, 0, 0.219, 0.64, 0.159, 0.174, 0.066, "rock");
+  shape(hat, gem, 0, 0.222, 0.69, 0.102, 0.12, 0.055, "rock");
+  for (let j = 0; j <= id; j++)
+    shape(
+      hat,
+      trim,
+      -0.25 + 0.11 * j,
+      0.407 + j * 0.06,
+      0.49,
+      0.036,
+      0.06,
+      0.03,
+      "rock",
+    );
+  const rod = group(g, -0.62, 0.54, 0.23);
+  rod.rotation.z = 0.16;
+  disc(rod, "#79453c", 0.19, 0.045, 1.46, 1, 8);
+  disc(rod, trim, 0.87, 0.08, 0.175, 0.8, 8);
+  shape(rod, trim, 0, 1.13, 0, 0.212, 0.248, 0.212, "ring", 0.102);
+  shape(rod, gem, 0, 1.13, 0, 0.119, 0.185, 0.12, "rock");
+  for (let j = 0; j < id; j++)
+    shape(
+      rod,
+      trim,
+      (j % 2 ? 1 : -1) * 0.206,
+      1.16 + Math.floor(j / 2) * 0.11,
+      0,
+      0.065,
+      0.095,
+      0.05,
+      "rock",
+    );
+}
+let seed = 155;
+const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const menu = group(scene),
+  stage = group(scene),
+  hero = group(menu),
+  land = group(menu);
+for (let i = 0; i < 40; i++) {
+  let x = rand() * 40 - 20,
+    h = rand() * 3 + 1.4;
+  shape(
+    land,
+    i < 20 ? "#98acaa" : "#65979a",
+    x,
+    h / 2 - 2,
+    -12 + i * 0.14,
+    5,
+    h,
+    3,
+    "cone",
+    0.015,
+    6,
+  );
+}
+function pine(g, x, y, z, h, c) {
+  for (let i = 0; i < 3; i++)
+    shape(
+      g,
+      c,
+      x,
+      y + h * (0.33 + i * 0.2),
+      z,
+      h * (0.245 - i * 0.04),
+      h * 0.59,
+      h * (0.245 - i * 0.04),
+      "cone",
+      0.01,
+      7,
+    );
+}
+for (let j = 0; j < 56; j++) {
+  let x = rand() * 32 - 16;
+  pine(
+    land,
+    x,
+    -2,
+    -5 + rand() * 3,
+    1.6 + rand() * 2.5,
+    x > 6 || x < -6 ? "#275566" : "#498084",
+  );
+}
+for (let i = 0; i < 85; i++) {
+  let x = rand() * 22 - 11,
+    z = rand() * 7 - 2;
+  if (Math.abs(x) < 2.2 && z > 0) continue;
+  shape(
+    land,
+    ["#336361", "#508174", "#ab9044", "#ddb34f"][i % 4],
+    x,
+    -0.45,
+    z,
+    1.3,
+    rand() * 0.9,
+    1,
+    "rock",
+  );
+}
+disc(menu, "#315155", -0.36, 2.36, 0.65);
+disc(menu, "#dea259", -0.147, 2.39, 0.082);
+disc(menu, "#9c9278", -0.074, 2.35, 0.123);
+ring(menu, "!#ffe99e", 0.004, 2, 0.017);
+for (let i = 0; i < 60; i++) {
+  let a = rand() * 6.28,
+    r = 2.33 + rand() * 0.38;
+  shape(
+    menu,
+    i % 3 ? "#eea743" : "#ffe888",
+    Math.sin(a) * r,
+    0.05,
+    Math.cos(a) * r,
+    0.057,
+    0.06 + rand() * 0.17,
+    0.047,
+    "rock",
+  );
+}
+disc(stage, "#203d45", -0.53, 8.65, 1);
+disc(stage, "#cc9658", -0.159, 8.58, 0.08);
+disc(stage, "#517779", -0.07, 8.45, 0.13);
+for (let r of [2, 2.2, 5.8, 7.9, 8.2]) ring(stage, "#eac885", 0.012, r, 0.025);
+for (let i = 0; i < 24; i++) {
+  let a = (i * Math.PI) / 12,
+    g = group(stage);
+  g.rotation.y = a;
+  shape(g, "#9cae8f", 0, 0.005, 5.1, 0.017, 0.009, 2.9);
+  shape(g, "#eac885", 0, 0.019, 7.27, 0.14, 0.016, 0.46, "rock");
+  if (i % 3 === 0) {
+    let p = group(g, 0, 0, 8.57);
+    disc(p, "#314d54", 0.32, 0.36, 0.8, 0.78, 6);
+    disc(p, gold, 0.75, 0.39, 0.11, 1, 6);
+    shape(p, "!#ffdb72", 0, 1, 0, 0.16, 0.34, 0.16, "rock");
+  }
+  for (let k = 0; k < 3; k++) {
+    let p = group(g, k - 1, -1, 9.6 + rand() * 2);
+    shape(p, i % 3 ? "#39665f" : "#ba924a", 0, 0, 0, 1.65, 1.41, 1.44, "rock");
+    if (k === 1) pine(p, 0, 0, 1, 1 + rand() * 3, "#244e50");
+  }
+}
+disc(stage, "#193c43", -2, 40, 0.2);
+const actors = group(stage),
+  balls = group(stage),
+  dust = group(menu);
+for (let i = 0; i < 75; i++)
+  shape(
+    dust,
+    "!#ffeda2",
+    rand() * 18 - 9,
+    rand() * 6,
+    rand() * 4 - 2,
+    0.023,
+    0.061,
+    0.021,
+    "rock",
+  ).rotation.z = 0.59;
+let playing = false,
+  aspect,
+  scale;
+function resize() {
+  aspect = innerWidth / innerHeight;
+  renderer.setSize(innerWidth, innerHeight);
+  scale = playing
+    ? Math.max(8.7, 10 / aspect)
+    : aspect < 1
+      ? 5.9
+      : Math.max(2.98, 4.6 / aspect);
+  camera.left = -scale * aspect;
+  camera.right = -camera.left;
+  camera.top = scale;
+  camera.bottom = -scale;
+  camera.position.set(0, playing ? 19 : 6, playing ? 15 : 22);
+  camera.lookAt(0, playing ? -0.35 : 1.37, 0);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  menu.position.set(
+    aspect < 1 ? 0 : scale * aspect * 0.395,
+    aspect < 1 ? 2.46 : 0,
+    0,
+  );
+}
+addEventListener("resize", resize);
+export function preview(id) {
+  playing = false;
+  hero.clear();
+  cat(hero, id);
+  hero.scale.setScalar(1.32);
+  resize();
+}
+export function arena(s, me) {
+  playing = true;
+  actors.clear();
+  resize();
+  s.cats.forEach((c, i) => {
+    let a = group(actors);
+    cat(group(a), c.skin);
+    a.children[0].scale.setScalar(0.77);
+    ring(
+      a,
+      i === me
+        ? "!#fff9a2"
+        : c.team === s.cats[me].team
+          ? "!#8bf7ff"
+          : "!#ff8077",
+      0.03,
+      0.65,
+      0.045,
+    );
+  });
+}
+export function screen(x, y, h = 0) {
+  let a = new T.Vector3(x, h, y).project(camera);
+  return [((a.x + 1) * innerWidth) / 2, ((1 - a.y) * innerHeight) / 2];
+}
+export function draw(s, time) {
+  menu.visible = !playing;
+  stage.visible = playing;
+  if (playing) {
+    s.cats.forEach((c, i) => {
+      let a = actors.children[i];
+      a.position.set(c.x, 0, c.y);
+      a.visible = !!c.hp;
+      a.children[0].rotation.y = c.angle;
+      a.children[0].position.y =
+        c.hit > 0 ? 0.22 : 0.028 * Math.sin(time * 5 + i);
+    });
+    balls.children.forEach((b) => (b.visible = false));
+    s.shots.forEach((p, i) => {
+      if (!balls.children[i]) {
+        let b = group(balls);
+        for (let j = 0; j < 5; j++)
+          shape(
+            b,
+            "!#ffffff",
+            0,
+            0,
+            -j * 0.18,
+            0.21 - j * 0.036,
+            0.21 - j * 0.036,
+            0.21 - j * 0.036,
+            "rock",
+          );
+      }
+      let b = balls.children[i];
+      b.visible = true;
+      b.position.set(p.x, 0.72, p.y);
+      b.rotation.y = Math.atan2(p.dx, p.dy);
+      let key = "!" + p.color;
+      if (!mats.has(key))
+        mats.set(key, new T.MeshBasicMaterial({ color: p.color }));
+      b.children.forEach((o) => (o.material = mats.get(key)));
+    });
+  } else {
+    hero.rotation.y = -0.27 + 0.14 * Math.sin(time * 0.78);
+    hero.position.y = 0.045 + 0.043 * Math.sin(time * 2);
+    dust.children.forEach((d, i) => {
+      d.position.y = (i * 3.72 + time * 0.23) % 6;
+      d.rotation.z = time + i;
+    });
+  }
+  renderer.render(scene, camera);
+}

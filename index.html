@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Magicats • Bosque do Sol</title>
+  <link rel="stylesheet" href="/look.css" />
+  <body>
+    <main id="lobby">
+      <section>
+        <small>✦　 BOSQUE DO SOL　 ✦</small>
+        <h1>Magicats</h1>
+        <div class="rule">◆</div>
+        <h3>ESCOLHA SEU MAGO</h3>
+        <div id="skins"></div>
+        <h2 id="title"></h2>
+        <div id="powers"></div>
+        <h3>MODO DE BATALHA</h3>
+        <div id="modes"></div>
+        <button id="play">✦　Treinar com bots　✦</button>
+        <div id="online">
+          <button id="create">Criar sala</button
+          ><button id="join">Entrar com código</button>
+        </div>
+        <div id="room" hidden>
+          <b id="code"></b>
+          <p id="members"></p>
+          <button id="begin">Iniciar</button> <button class="exit">Sair</button>
+        </div>
+        <p id="msg" role="status"></p>
+      </section>
+      <button id="help">?　Como jogar</button>
+    </main>
+    <div id="hud" hidden>
+      <div id="bars"></div>
+      <div id="clock"></div>
+      <button class="exit">Sair</button>
+      <footer>
+        <strong id="combo"></strong>
+        <div id="keys"></div>
+        <span>WASD　Mover　 •　 Clique　Lançar　 •　 Espaço　Limpar</span>
+      </footer>
+    </div>
+    <dialog>
+      <h2>Como jogar</h2>
+      <p>
+        Mova com <b>WASD</b> e mire com o mouse. Combine até três elementos com
+        <b>1, 2, 3</b>, inclusive repetidos. Clique para lançar. Sem combinação,
+        dispara o primeiro elemento. Espaço limpa a sequência.
+      </p>
+      <p>
+        Gelo desacelera, raio acelera o disparo, luz cura ao lançar, fogo dá
+        dano extra, sombra drena vida e folha amplia o alcance do impacto.
+      </p>
+      <p>
+        Seu círculo é dourado. Aliados têm círculo azul e inimigos, vermelho.
+        Vence o último sobrevivente ou time em até 90 segundos.
+      </p>
+      <p>
+        Para jogar online, escolha o mago antes de entrar. O anfitrião define o
+        modo e divide o código. Mantenha a aba ativa durante o duelo.
+      </p>
+      <button id="close">Entendi</button>
+    </dialog>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
