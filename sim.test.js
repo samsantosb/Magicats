@@ -190,7 +190,7 @@ test("dummy stays put, counts damage and never ends the match", () => {
   assert.equal(s.cats[1].x, 2);
   assert.ok(!s.end);
 });
-test("Z consumes independent cooldown, preserves rollback with late command", () => {
+test("R consumes independent cooldown, preserves rollback with late command", () => {
   for (let id = 0; id < builds.length; id++) {
     const a = new Rollback(practice(id), [0]),
       b = new Rollback(practice(id), [0]);

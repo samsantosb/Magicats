@@ -709,7 +709,7 @@ onkeydown = (e) => {
     queue = "";
     held = 0;
   }
-  if (e.code === "KeyZ") {
+  if (e.code === "KeyR") {
     held = 0;
     if (
       !game.s.cats[me].ultimate &&

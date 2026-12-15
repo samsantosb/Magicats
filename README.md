@@ -14,7 +14,7 @@ Escolha o mago e o modo. Treine com bots ou crie uma sala e compartilhe o códig
 
 ## Grimório
 
-Tab alterna WASD e MOBA. Em MOBA, clique direito marca o destino, segurar segue o cursor. S para, Q lança na mira, C limpa a fila, Esc sai. Cada gato usa as teclas 1, 2, 3 e 4 para combinar até três ingredientes. Espaço rola 6,6 unidades a cada segundo na direção do teclado ou da mira. A esquiva com ar percorre 7,5 unidades. Z ativa a especial com recarga de 28 a 32 segundos. Os valores de atributos ficam em builds e as habilidades em ultimates e passives, em sim.js.
+Tab alterna WASD e MOBA. Em MOBA, clique direito marca o destino, segurar segue o cursor. S para, Q lança na mira, C limpa a fila, Esc sai. Cada gato usa as teclas 1, 2, 3 e 4 para combinar até três ingredientes. Espaço rola 6,6 unidades a cada segundo na direção do teclado ou da mira. A esquiva com ar percorre 7,5 unidades. R ativa a especial com recarga de 28 a 32 segundos. Os valores de atributos ficam em builds e as habilidades em ultimates e passives, em sim.js.
 
 Treino livre mantém um espantalho imóvel com HP renovável e mede o dano entre o primeiro e o último acerto (mínimo de um segundo). Os cristais aparecem a cada 19 a 29 segundos após o primeiro e concedem 10 segundos de bônus. Corações restauram até 30 HP. Ambos têm aviso prévio no radar.
 
@@ -64,7 +64,7 @@ O ciclo visual dura 90 s. Aos 30 s há um aviso de Lua Cheia. A relíquia surge 
 
 Com 12 ou 21, mire sobre o adversário e pressione Q ou clique esquerdo para lançar uma magia que segue o alvo. Com 24 ou 42, o acerto também prende por 0,65 s. Troncos e paredes impedem a marcação. Disparos em linha podem percorrer as 72 unidades da arena se o caminho estiver livre.
 
-Z ativa a especial. Blue invoca chuva que regenera sua vida e desacelera os demais. Red queima os outros gatos e reduz a defesa deles em 20%. Wind atrapalha o movimento e as recargas dos gatos de outras classes. Esses efeitos também podem atingir aliados. White e Dark aceleram as conjurações, com roubo de vida para White e 45% de dano extra, 80% de redução de recarga comum e 12 cargas de Sombra sem custo de vida durante 1,5 s para Dark. Terra ganha 65 de vida máxima até a armadura quebrar. Enquanto isso, o clique esquerdo golpeia de perto e Q ainda lança magias. Forest dispara um feixe solar que segue o cursor por 4 s, atravessa cobertura e rouba vida.
+R ativa a especial. Blue invoca chuva que regenera sua vida e desacelera os demais. Red queima os outros gatos e reduz a defesa deles em 20%. Wind atrapalha o movimento e as recargas dos gatos de outras classes. Esses efeitos também podem atingir aliados. White e Dark aceleram as conjurações, com roubo de vida para White e 45% de dano extra, 80% de redução de recarga comum e 12 cargas de Sombra sem custo de vida durante 1,5 s para Dark. Terra ganha 65 de vida máxima até a armadura quebrar. Enquanto isso, o clique esquerdo golpeia de perto e Q ainda lança magias. Forest dispara um feixe solar que segue o cursor por 4 s, atravessa cobertura e rouba vida.
 
 A estação muda a cada 22,5 s. Magias com pelo menos um elemento favorecido recebem 12% de dano extra. A primavera favorece folha e luz, o verão favorece fogo e raio, o outono favorece pedra, sombra e ar e o inverno favorece água e gelo.
 
