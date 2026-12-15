@@ -1150,3 +1150,111 @@ main {
     bottom: 165px;
   }
 }
+#catPicker {
+  --size: clamp(32px, 3.78vw, 52px);
+  position: absolute;
+  left: 69.75%;
+  top: 79.5%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 54vw;
+  min-width: 0;
+  padding: 6px 14px 8px;
+  margin: 0;
+  text-align: center;
+  background: linear-gradient(#21484aeb, #12323df5);
+  border: 1px solid #fbe3a4;
+  border-radius: 45px 45px 28px 28px;
+  box-shadow:
+    inset 0 0 0 3px #15343eaa,
+    0 4px 15px #25192750;
+}
+#catPicker legend {
+  background: #234648;
+  border: 1px solid #d7ae69;
+  color: #ffe7ae;
+  border-radius: 16px;
+  padding: 4px 17px;
+  font: 700 11px system-ui;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+#breeds {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, 0.5vw, 9px);
+}
+#breeds button {
+  width: var(--size);
+  min-width: 0;
+  border-radius: 50%;
+  padding: 1px;
+  aspect-ratio: 1;
+  border: 1px solid #b89e6e9e;
+  background: #102d37;
+  display: grid;
+  place-items: center;
+  line-height: 0;
+}
+#breeds svg {
+  width: 100%;
+}
+#breeds button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  border-color: #fff2b7;
+  box-shadow:
+    0 0 0 2px #d69e50,
+    0 2px 9px #ffdf834d;
+  transform: translateY(-3px);
+  background: #947140;
+}
+#catPicker:disabled button {
+  cursor: default;
+}
+#breedName {
+  display: block;
+  margin-top: 4px;
+  font: bold 16px Georgia;
+  color: #ffedbf;
+}
+#breedName::before,
+#breedName::after {
+  content: "✦";
+  margin: 0 10px;
+  font-size: 10px;
+  color: #deb465;
+  vertical-align: middle;
+}
+@media (max-height: 700px) and (min-aspect-ratio: 1) {
+  #catPicker {
+    --size: min(3.8vw, 6.2vh);
+    padding: 3px 10px 5px;
+    top: 79%;
+  }
+  #catPicker legend {
+    padding: 2px 12px;
+  }
+  #breedName {
+    font-size: 14px;
+  }
+}
+@media (max-aspect-ratio: 1) {
+  #catPicker {
+    left: 50%;
+    top: 34vh;
+    width: min(96vw, 480px);
+    max-width: none;
+    padding: 2px 12px 4px;
+    --size: clamp(25px, 8vw, 40px);
+  }
+  #lobby section {
+    margin-top: max(46vh, calc(34vh + 105px));
+  }
+}
+@media (min-width: 690px) and (max-width: 1050px) {
+  #lobby:not([hidden]) ~ #audio {
+    bottom: auto;
+    right: 269px;
+    top: 20px;
+  }
+}

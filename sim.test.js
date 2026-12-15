@@ -684,3 +684,17 @@ test("Wind Mage slows movement by 18% and gusts cannot drag stationary or rooted
   step(s, [idle, walk]);
   assert.deepEqual([other.x, other.y], pos);
 });
+
+import { appearance, breeds, botBreeds, portrait } from "./breeds.js";
+test("all cosmetic choices have portraits and distinct bots, invalid choices fall back to classic", () => {
+  assert.equal(new Set(breeds.map((b) => b.name)).size, breeds.length);
+  for (let i = 0; i < breeds.length; i++) {
+    const looks = botBreeds(i, 4);
+    assert.equal(looks[0], i);
+    assert.equal(new Set(looks).size, 4);
+    for (const n of looks) assert.equal(appearance(n), n);
+    assert.doesNotMatch(portrait(i), /undefined|NaN/);
+  }
+  for (const bad of [null, undefined, NaN, 1.5, -1, breeds.length, "2"])
+    assert.equal(appearance(bad), 0);
+});

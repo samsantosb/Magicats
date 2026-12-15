@@ -1,0 +1,89 @@
+// Appearance identifiers go over the lobby connection only. Combat still uses
+// the mage index, including for rollback and rematches.
+export const breeds = [
+  { name: "Clássico", fur: "#97c9e8", mark: "#447597" },
+  {
+    name: "Maine Coon",
+    fur: "#97715b",
+    mark: "#503a37",
+    eye: "#afd06b",
+    bib: "#ffe4bd",
+  },
+  {
+    name: "Sphynx",
+    fur: "#e4b1a5",
+    mark: "#a57076",
+    eye: "#8edfcc",
+    bib: "#f5cabc",
+  },
+  {
+    name: "Gato de rua",
+    fur: "#39374a",
+    mark: "#211e30",
+    eye: "#ffbc49",
+    bib: "#fff4de",
+  },
+  {
+    name: "Laranja rajado",
+    fur: "#ffa23d",
+    mark: "#b94b20",
+    eye: "#9cc75e",
+    bib: "#ffe4aa",
+  },
+  {
+    name: "Cinza",
+    fur: "#94a4b8",
+    mark: "#535d78",
+    eye: "#fbc153",
+    bib: "#d7e3e8",
+  },
+  {
+    name: "Branco",
+    fur: "#fffaf1",
+    mark: "#e4e3ed",
+    eye: "#65cbf5",
+    bib: "#fffaf1",
+  },
+  {
+    name: "Siamês",
+    fur: "#f5d9b4",
+    mark: "#574049",
+    eye: "#68d5fc",
+    bib: "#e2bb99",
+  },
+  {
+    name: "Tricolor",
+    fur: "#fff0d7",
+    mark: "#383748",
+    eye: "#98c979",
+    bib: "#fff7eb",
+  },
+];
+export const validBreed = (i) =>
+  Number.isInteger(i) && i >= 0 && i < breeds.length;
+export const appearance = (i) => (validBreed(i) ? i : 0);
+export const botBreeds = (selected, count) =>
+  Array.from({ length: count }, (_, i) => (selected + 2 * i) % breeds.length);
+export function portrait(i) {
+  const { fur, mark, eye = "#91e6fa", bib = "#fff5d3" } = breeds[i];
+  const ear =
+    i === 2
+      ? "M11 29Q-1 15 4 4L21 18H39L56 4Q61 15 49 29"
+      : "M9 32L8 9L24 19H36L52 9L51 32";
+  const pattern = [
+    '<path d="M30 16L34 23L30 29L26 23Z" fill="#ffe18d"/>',
+    '<path d="M9 17L5 3L16 15M51 17L55 3L44 15M7 32L1 40L12 41L8 48L23 48H37L52 48L48 41L59 40L53 32" fill="#97715b"/>',
+    '<path d="M21 20Q30 24 39 20M23 25Q30 28 37 25" fill="none" stroke="#ad7375" stroke-width="1.6"/>',
+    '<path d="M14 45Q26 40 30 27Q34 41 46 45Q30 56 14 45" fill="#fff4de"/><path d="M11 27L17 38" stroke="#eea894" stroke-width="2"/>',
+    "",
+    "",
+    "",
+    '<ellipse cx="30" cy="34" rx="17" ry="14" fill="#574049"/>',
+    '<path fill="#f79843" d="M10 34Q13 13 31 16Q33 30 10 39"/><path fill="#383748" d="M34 16Q52 20 51 35L39 31Z"/>',
+  ][i];
+  return `<svg viewBox="0 0 60 56" aria-hidden="true"><path d="${ear}" fill="${i === 7 ? mark : fur}" stroke="#452e35" stroke-width="2"/><path fill="#e78780" d="M11 14L14 26L20 21ZM49 14L46 26L40 21Z"/><ellipse cx="30" cy="33" rx="${i === 2 ? 19 : 23}" ry="18" fill="${fur}"/>${pattern}
+ ${[1, 4, 5].includes(i) ? `<path fill="${mark}" d="M19 18L25 16L25 26ZM27 15H33L30 27ZM35 16L41 18L35 26ZM7 31L15 34L7 36ZM53 31L45 34L53 36Z"/>` : ""}
+ <ellipse cx="30" cy="42" rx="10" ry="6" fill="${bib}"/>
+ ${[19, 41].map((x) => `<ellipse cx="${x}" cy="33" rx="4.3" ry="5.6" fill="#251f30" stroke="${i === 6 && x === 41 ? "#e49c3d" : eye}" stroke-width="1.7"/><circle cx="${x - 1}" cy="31" r="1.5" fill="white"/>`).join("")}
+ <path d="M26 38H34L30 42Z" fill="#88434b"/><path d="M25 43Q27 45 30 42Q33 45 35 43" fill="none" stroke="#56333e" stroke-width="1.4"/></svg>`;
+}

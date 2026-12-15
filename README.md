@@ -8,6 +8,8 @@ Use Node 22, rode `npm ci` e `npm run dev`. Para validar, rode `npm test` e `npm
 
 ## Partidas
 
+Escolha o visual em **Seu gato**. O navegador guarda a escolha para a próxima partida. Os nove visuais combinam com qualquer classe sem alterar atributos, colisões ou magias. A sala sincroniza os visuais antes do duelo e os preserva na revanche.
+
 Escolha o mago e o modo. Treine com bots ou crie uma sala e compartilhe o código com os outros participantes. O anfitrião inicia com o número exato de jogadores. No 2v2, as posições 1 e 3 enfrentam 2 e 4. A partida acaba com uma equipe sobrevivente ou empate aos 90 segundos.
 
 ## Grimório

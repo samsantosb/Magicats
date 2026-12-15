@@ -1,3 +1,4 @@
+import { breeds, appearance } from "./breeds.js";
 import { trunks, daylight } from "./geometry.js";
 import * as T from "three";
 import { seasonAt, seasonTicks, classes, colors, radius, areas } from "./sim";
@@ -83,8 +84,123 @@ function paintCoat(obj) {
   }
   obj.material = painted.get(key);
 }
-function cat(g, id) {
-  const [, coat, fur, el] = classes[id],
+// Paint directly on the curved head so markings follow every turn and blink.
+const faces = new Map();
+function faceGeometry(kind) {
+  if (faces.has(kind)) return faces.get(kind);
+  const { fur, mark, bib } = breeds[kind],
+    base = new T.Color(fur),
+    dark = new T.Color(mark),
+    light = new T.Color(bib);
+  const head = new T.SphereGeometry(1, 88, 56),
+    pos = head.attributes.position,
+    rgb = [];
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i),
+      w = Math.abs(x);
+    const c = base.clone();
+    if (kind === 7)
+      c.lerp(
+        dark,
+        Math.min(1, Math.max(0, (z + 0.13 - y * 0.18 - 0.69) * 3.5)),
+      );
+    if (kind === 8) {
+      if (x < -0.08 + 0.16 * Math.sin(y * 6) && y > -0.19 + x * 0.21)
+        c.set("#ee863a");
+      if (x > 0.28 + 0.1 * Math.sin(y * 7) && y > 0.09 - 0.14 * x) c.copy(dark);
+      if (z < -0.36 && x < 0.34) c.copy(dark);
+    }
+    if (kind === 3 && y < 0.14 - 1.45 * w + 0.035 * Math.sin(x * 13))
+      c.copy(light);
+    if ([1, 4, 5].includes(kind)) {
+      if (y < -0.18 - w * 0.47 && z > 0) c.copy(light);
+      if (
+        (y > 0.19 && w < 0.056 + (y - 0.19) * 0.13) ||
+        (y > 0.24 && Math.abs(w - 0.24 - y * 0.16) < 0.082)
+      )
+        c.copy(dark);
+      if (
+        (w > 0.66 && Math.abs(y - 0.31 * w + 0.27) < 0.082 * (w - 0.55) * 3) ||
+        (w > 0.7 && Math.abs(y - 0.28 * w + 0.49) < 0.055)
+      )
+        c.copy(dark);
+    }
+    if (
+      kind === 2 &&
+      z > 0.65 &&
+      w < 0.33 &&
+      Math.abs(y - 0.41 - w * w * 1.5) < 0.024
+    )
+      c.lerp(dark, 0.38);
+    rgb.push(c.r, c.g, c.b);
+  }
+  head.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
+  faces.set(kind, head);
+  return head;
+}
+const facePaint = new T.MeshStandardMaterial({ vertexColors: true });
+// A continuous tapered tube with local pivot at the root. Share immutable
+// geometry between cats and animate the pivot independently per actor.
+const tails = new Map();
+function makeTail(kind, fur, stripe, toe, width) {
+  const key = kind || fur;
+  if (!tails.has(key)) {
+    const coon = kind === 1,
+      bare = kind === 2;
+    const spine = new T.CatmullRomCurve3([
+      new T.Vector3(0, 0, 0),
+      new T.Vector3(0.36, 0.17, -0.04),
+      new T.Vector3(coon ? 0.69 : 0.56, coon ? 0.49 : 0.38, -0.07),
+      new T.Vector3(coon ? 0.73 : 0.61, coon ? 0.79 : 0.63, -0.035),
+      new T.Vector3(coon ? 0.57 : 0.43, coon ? 0.98 : 0.84, 0.035),
+      new T.Vector3(coon ? 0.43 : 0.32, coon ? 1.01 : 0.87, 0.085),
+    ]);
+    const geo = new T.TubeGeometry(spine, 44, 1, 12, false);
+    const pos = geo.attributes.position,
+      rgb = [];
+    for (let i = 0; i < pos.count; i++) {
+      const t = geo.attributes.uv.getX(i),
+        p = spine.getPointAt(t);
+      const end = Math.min(1, (1 - t) * 9);
+      const r =
+        width *
+        0.14 *
+        (bare ? 1.23 - 0.65 * t : 0.87 + 0.18 * Math.sin(t * Math.PI)) *
+        Math.sqrt(end * (2 - end));
+      pos.setXYZ(
+        i,
+        p.x + (pos.getX(i) - p.x) * r,
+        p.y + (pos.getY(i) - p.y) * r,
+        p.z + (pos.getZ(i) - p.z) * r,
+      );
+      const ring = (t > 0.47 && t < 0.56) || (t > 0.68 && t < 0.76);
+      let col = fur;
+      if (kind === 7 || kind === 8) col = t > 0.37 ? stripe : fur;
+      else if (!bare) col = t > 0.84 ? toe : ring ? stripe : fur;
+      const c = new T.Color(col);
+      rgb.push(c.r, c.g, c.b);
+    }
+    geo.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
+    geo.computeVertexNormals();
+    tails.set(key, geo);
+  }
+  const tail = new T.Mesh(tails.get(key), facePaint);
+  tail.position.set(0.28, 0.25, -0.26);
+  return tail;
+}
+function cat(g, id, kind = 0) {
+  const breed = breeds[kind],
+    coon = kind === 1,
+    bare = kind === 2,
+    orange = kind === 4;
+  const [, coat, original] = classes[id],
+    fur = kind ? breed.fur : original,
+    muzzle = breed.bib || cream,
+    stripe = kind ? breed.mark : coat,
+    tailWidth = coon ? 1.62 : bare ? 0.39 : orange ? 1.19 : 1,
+    toe = bare ? fur : kind === 7 ? stripe : muzzle,
     gem = "!" + colors[[0, 3, 2, 4, 8, 6, 5][id]],
     trim = [
       gold,
@@ -96,82 +212,192 @@ function cat(g, id) {
       "#ffdb81",
     ][id];
   const limb = (...args) => shape(g, ...args);
-  for (let k = 0; k < 12; k++)
-    limb(
-      k > 8 ? cream : k === 6 || k === 7 ? coat : fur,
-      0.3 + 0.58 * Math.sin(k * 0.22),
-      0.25 + k * 0.066,
-      -0.26,
-      0.145,
-      0.16,
-      0.143,
-    );
+  const tail = makeTail(kind, fur, stripe, toe, tailWidth);
+  g.add(tail);
+  const feet = [];
   for (let i of [-1, 1]) {
-    limb(ink, i * 0.22, 0.125, 0.12, 0.158, 0.13, 0.21);
-    limb(cream, i * 0.22, 0.14, 0.24, 0.14, 0.105, 0.12);
+    feet.push(limb(ink, i * 0.22, 0.125, 0.12, 0.158, 0.13, 0.21));
+    feet.push(limb(toe, i * 0.22, 0.14, 0.24, 0.14, 0.105, 0.12));
   }
   disc(g, coat, 0.58, 0.56, 0.8, 0.54, 12);
   disc(g, trim, 0.205, 0.57, 0.055, 0.98, 12);
   limb(ink, 0, 0.59, 0.353, 0.155, 0.38, 0.09);
   for (let i of [-1, 1]) {
     limb(coat, i * 0.41, 0.64, 0, 0.19, 0.32, 0.22).rotation.z = i * 0.45;
-    limb(fur, i * 0.51, 0.49, 0.14, 0.135, 0.146, 0.145);
+    limb(
+      kind === 7 || kind === 3 ? toe : fur,
+      i * 0.51,
+      0.49,
+      0.14,
+      0.135,
+      0.146,
+      0.145,
+    );
     limb(trim, i * 0.155, 0.57, 0.424, 0.02, 0.35, 0.02).rotation.z = -i * 0.17;
   }
   limb(coat, 0, 0.96, 0, 0.55, 0.19, 0.48);
   limb(trim, 0, 0.878, 0.463, 0.136, 0.143, 0.07, "rock");
   limb(gem, 0, 0.88, 0.52, 0.08, 0.095, 0.038, "rock");
-  limb(fur, 0, 1.4, 0, 0.687, 0.555, 0.54);
-  for (let i of [-1, 1]) {
-    limb(
-      fur,
-      i * 0.502,
-      1.808,
-      0.265,
-      0.27,
-      0.665,
+  const face = limb(
+    fur,
+    0,
+    1.4,
+    0,
+    bare ? 0.616 : orange ? 0.757 : coon ? 0.72 : 0.687,
+    orange ? 0.57 : 0.555,
+    0.54,
+  );
+  if (kind) {
+    face.geometry = faceGeometry(kind);
+    face.material = facePaint;
+  }
+  const ears = [];
+  for (const i of [-1, 1]) {
+    const ear = group(g, i * (bare ? 0.511 : 0.502), 1.808, 0.265);
+    ears.push(ear);
+    const earFur =
+      kind === 7 ? stripe : kind === 8 ? (i === 1 ? stripe : "#ed893e") : fur;
+    const h = bare
+      ? 1.08
+      : coon
+        ? 0.98
+        : orange
+          ? 0.58
+          : kind === 3 && i < 0
+            ? 0.49
+            : 0.665;
+    const w = bare ? 0.395 : coon ? 0.309 : 0.27;
+    shape(
+      ear,
+      earFur,
+      0,
+      0,
+      0,
+      w,
+      h,
       0.245,
       "cone",
-      0.02,
+      kind === 3 && i < 0 ? 0.26 : 0.02,
       3,
-    ).rotation.z = -i * 0.34;
-    limb(
-      "#ed9087",
-      i * 0.536,
-      1.832,
-      0.407,
-      0.155,
-      0.43,
+    );
+    shape(
+      ear,
+      bare ? "#c57774" : "#ed9087",
+      0,
+      0.035,
+      0.142,
+      w * 0.58,
+      h * 0.65,
       0.122,
       "cone",
       0.01,
       3,
-    ).rotation.z = -i * 0.34;
+    );
+    if (coon) {
+      for (let j = 0; j < 3; j++) {
+        shape(
+          ear,
+          stripe,
+          i * j * 0.03,
+          0.51,
+          0.03,
+          0.048,
+          0.285 - j * 0.048,
+          0.047,
+          "cone",
+          0.01,
+          5,
+        ).rotation.z = -i * j * 0.34;
+        const a = j * 0.37;
+        limb(
+          j === 2 ? muzzle : fur,
+          i * (0.657 - 0.05 * j),
+          1.35 - 0.135 * j,
+          0.175,
+          0.19,
+          0.48,
+          0.175,
+          "cone",
+          0.025,
+          6,
+        ).rotation.z = -i * (1.42 + a);
+      }
+      for (let j = 0; j < 3; j++)
+        limb(
+          muzzle,
+          i * (0.16 + j * 0.12),
+          1.04 + 0.05 * j,
+          0.399,
+          0.127,
+          0.36,
+          0.114,
+          "cone",
+          0.015,
+          6,
+        ).rotation.z = i * (2.75 - 0.36 * j);
+    } else if (!bare) {
+      limb(
+        fur,
+        i * 0.55,
+        1.245,
+        0.09,
+        orange ? 0.29 : 0.235,
+        0.26,
+        0.19,
+        "cone",
+        0.01,
+        4,
+      ).rotation.z = i * 2.13;
+    }
+    if (bare) {
+      for (let j = 0; j < 2; j++)
+        limb(
+          stripe,
+          i * 0.124,
+          1.586 + j * 0.062,
+          0.518 - j * 0.033,
+          0.147,
+          0.012,
+          0.014,
+        ).rotation.z = i * 0.17;
+    }
+    if (kind === 3 && i === -1) {
+      for (let j = 0; j < 2; j++)
+        limb(
+          "#ffb499",
+          -0.453 - 0.052 * j,
+          1.316,
+          0.434 - j * 0.052,
+          0.014,
+          0.061,
+          0.016,
+        ).rotation.z = 0.43;
+      shape(ear, trim, -0.12, -0.016, 0.174, 0.068, 0.091, 0.063, "ring", 0.22);
+    }
     limb(
-      fur,
-      i * 0.55,
-      1.245,
-      0.09,
-      0.235,
-      0.26,
-      0.19,
-      "cone",
-      0.01,
-      4,
-    ).rotation.z = i * 2.13;
-    limb(cream, i * 0.108, 1.231, 0.469, 0.165, 0.122, 0.083);
+      muzzle,
+      i * 0.108,
+      1.231,
+      0.469,
+      orange || coon ? 0.199 : 0.165,
+      coon ? 0.14 : 0.122,
+      0.083,
+    );
     limb(ink, i * 0.286, 1.423, 0.496, 0.096, 0.126, 0.061);
     limb(
       "!" +
-        [
-          "#51b2c6",
-          "#ca602e",
-          "#57b6aa",
-          "#c994f8",
-          "#a3c454",
-          "#e29942",
-          "#72b878",
-        ][id],
+        (kind === 6 && i > 0
+          ? "#efac46"
+          : (breed.eye ??
+            [
+              "#51b2c6",
+              "#ca602e",
+              "#57b6aa",
+              "#c994f8",
+              "#a3c454",
+              "#e29942",
+              "#72b878",
+            ][id])),
       i * 0.286,
       1.423,
       0.526,
@@ -197,28 +423,38 @@ function cat(g, id) {
         0.013,
         0.009,
       );
-    for (let j = 0; j < 2; j++)
-      limb(
-        coat,
-        i * (0.59 - j * 0.025),
-        1.35 + j * 0.085,
-        0.267,
-        0.074,
-        0.023,
-        0.061,
-      ).rotation.z = i * 0.38;
+    if (!kind)
+      for (let j = 0; j < 2; j++)
+        limb(
+          coat,
+          i * (0.59 - j * 0.025),
+          1.35 + j * 0.085,
+          0.267,
+          0.074,
+          0.023,
+          0.061,
+        ).rotation.z = i * 0.38;
     limb("!#ffffff", i * 0.278, 1.478, 0.584, 0.03, 0.039, 0.015);
-    limb("#f38c81", i * 0.417, 1.28, 0.411, 0.09, 0.037, 0.029);
-    for (let j = 0; j < 2; j++)
-      limb(
-        ink,
-        i * 0.562,
-        1.24 - j * 0.077,
-        0.375,
-        0.215,
-        0.011,
-        0.012,
-      ).rotation.z = i * (0.12 - j * 0.32);
+    limb(
+      kind === 3 ? "#bf7c7a" : "#f38c81",
+      i * 0.417,
+      1.28,
+      0.411,
+      0.09,
+      0.037,
+      0.029,
+    );
+    if (!bare)
+      for (let j = 0; j < 2; j++)
+        limb(
+          kind === 3 || kind === 7 ? cream : ink,
+          i * 0.562,
+          1.24 - j * 0.077,
+          0.375,
+          0.215,
+          0.011,
+          0.012,
+        ).rotation.z = i * (0.12 - j * 0.32);
   }
   limb("#71394a", 0, 1.28, 0.562, 0.067, 0.045, 0.038, "rock");
   const hat = group(g, 0, 1.825, -0.056);
@@ -449,11 +685,12 @@ function cat(g, id) {
   for (const side of [-1, 1]) {
     limb(trim, side * 0.137, 1.673, 0.472, 0.018, 0.084, 0.018).rotation.z =
       side * 0.49;
-    limb(cream, side * 0.48, 1.155, 0.302, 0.108, 0.04, 0.073).rotation.z =
-      side * 0.36;
+    if (!bare)
+      limb(muzzle, side * 0.48, 1.155, 0.302, 0.108, 0.04, 0.073).rotation.z =
+        side * 0.36;
   }
   limb(gem, 0, 1.658, 0.493, 0.042, 0.067, 0.023, "rock");
-  const ears = g.children.filter((o) => [1.808, 1.832].includes(o.position.y));
+
   g.traverse(paintCoat);
   const eyes = g.children.filter(
     (o) =>
@@ -462,11 +699,11 @@ function cat(g, id) {
       o.position.y === 1.374,
   );
   for (const eye of eyes) {
-    eye.scale.multiplyScalar(1.24);
+    eye.scale.multiplyScalar(bare ? 1.42 : 1.24);
+    if (orange) eye.scale.y *= 0.86;
     eye.userData.height = eye.scale.y;
   }
-  const tail = g.children.slice(0, 12),
-    feet = g.children.slice(12, 16);
+
   g.userData.animate = (time, moving, cast, hit) => {
     const stride = Math.sin(g.userData.stride || 0),
       run = Number(moving),
@@ -476,17 +713,22 @@ function cat(g, id) {
     ears.forEach((o) => {
       const side = Math.sign(o.position.x),
         twitch = Math.max(0, Math.sin(time * 1.55 + side * 2 + id)) ** 26;
-      o.rotation.z = -side * (0.34 + 0.21 * twitch + 0.16 * prep - 0.09 * lift);
+      o.rotation.z =
+        -side *
+        ((bare ? 0.59 : coon ? 0.39 : 0.34) +
+          0.21 * twitch +
+          0.16 * prep -
+          0.09 * lift);
     });
     rod.rotation.z = 0.16 + 0.71 * prep - 0.48 * lift;
     hat.rotation.x = -0.11 + 0.24 * lift - 0.17 * prep;
     const blink = Math.pow(Math.max(0, Math.cos(time * 1.73 + id)), 160);
     eyes.forEach((o) => (o.scale.y = o.userData.height * (1 - 0.95 * blink)));
-    tail.forEach(
-      (o, j) =>
-        (o.position.z =
-          -0.26 + (0.24 * Math.sin(time * 3 + j * 0.22) * j) / 12),
-    );
+    tail.rotation.x =
+      (bare ? 0.34 : 0.23) * Math.sin(time * (coon ? 2.1 : 3) + id) -
+      0.16 * run;
+    tail.rotation.z =
+      0.084 * Math.sin(time * 2.6 + id) + 0.1 * lift - 0.1 * stride * run;
     feet.forEach((o, j) => {
       const gait = stride * (j < 2 ? 1 : -1) * run;
       o.position.z = (j % 2 ? 0.24 : 0.12) + gait * 0.29;
@@ -830,14 +1072,14 @@ function resize() {
   );
 }
 addEventListener("resize", resize);
-export function preview(id) {
+export function preview(id, kind) {
   playing = false;
   hero.clear();
-  cat(hero, id);
+  cat(hero, id, appearance(kind));
   hero.scale.setScalar(1.32);
   resize();
 }
-export function arena(s, me) {
+export function arena(s, me, looks) {
   playing = true;
   follow = me;
   actors.children.forEach((a) => {
@@ -848,7 +1090,7 @@ export function arena(s, me) {
   resize();
   s.cats.forEach((c, i) => {
     let a = group(actors);
-    if (!c.dummy) cat(group(a), c.skin);
+    if (!c.dummy) cat(group(a), c.skin, appearance(looks[i]));
     else {
       const g = group(a);
       shape(g, "#894737", 0, 1, 0, 0.11, 2.3, 0.11, "cone", 1);

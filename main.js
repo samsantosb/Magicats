@@ -1,3 +1,4 @@
+import { breeds, appearance, botBreeds, portrait } from "./breeds.js";
 import { delivery, clearDistance, walkable, steer } from "./geometry.js";
 import { setupAudio, resetSounds, sounds } from "./audio";
 import {
@@ -38,6 +39,32 @@ import {
 } from "./sim";
 import { preview, arena, draw, screen, track } from "./art";
 const $ = (id) => document.getElementById(id);
+let breed = 0,
+  looks = [];
+try {
+  breed = appearance(Number(localStorage.getItem("magicats.breed")));
+} catch {}
+function chooseBreed(i) {
+  if (peer) return;
+  breed = i;
+  $("breedName").textContent = breeds[i].name;
+  for (const [j, button] of [...$("breeds").children].entries())
+    button.setAttribute("aria-pressed", String(i === j));
+  preview(skin, breed);
+  try {
+    localStorage.setItem("magicats.breed", String(i));
+  } catch {}
+}
+for (const [i, { name }] of breeds.entries()) {
+  const button = document.createElement("button");
+  button.title = name;
+  button.setAttribute("aria-label", name);
+  button.setAttribute("aria-pressed", String(i === breed));
+  button.innerHTML = portrait(i);
+  button.onclick = () => chooseBreed(i);
+  $("breeds").append(button);
+}
+$("breedName").textContent = breeds[breed].name;
 let skin = 0,
   mode = 0,
   game,
@@ -193,7 +220,7 @@ function powers(id) {
 }
 buttons("skins", classes, (i) => {
   skin = i;
-  preview(i);
+  preview(i, breed);
   const b = builds[i],
     p = passives[i],
     u = ultimates[i];
@@ -250,6 +277,8 @@ function leave(reason = "") {
   p?.destroy();
   links = [];
   players = [];
+  looks = [];
+  $("catPicker").disabled = false;
   game = null;
   running = false;
   finished = false;
@@ -257,7 +286,7 @@ function leave(reason = "") {
   me = 0;
   $("hud").hidden = $("room").hidden = true;
   $("lobby").hidden = $("training").hidden = $("online").hidden = false;
-  preview(skin);
+  preview(skin, breed);
   status(reason);
 }
 function launch(skins, humans, index, training = false) {
@@ -268,7 +297,7 @@ function launch(skins, humans, index, training = false) {
   $("result").hidden = true;
   me = index;
   game = new Rollback(training ? practice(skin) : start(mode, skins), humans);
-  arena(game.s, me);
+  arena(game.s, me, peer ? looks : botBreeds(breed, skins.length));
   track(game.s);
   $("radar").dataset.pickups = "";
   $("radar").innerHTML = skins.map(() => "<i></i>").join("");
@@ -319,7 +348,13 @@ function room() {
   $("code").textContent = "SALA " + code + " · " + modes[mode];
   $("members").textContent =
     players
-      .map((n, i) => (mode === 3 ? (i % 2 ? "B " : "A ") : "") + classes[n][0])
+      .map(
+        (n, i) =>
+          (mode === 3 ? (i % 2 ? "B " : "A ") : "") +
+          classes[n][0] +
+          " · " +
+          breeds[looks[i]].name,
+      )
       .join(" • ") +
     " (" +
     players.length +
@@ -340,7 +375,7 @@ function listen(c, p) {
       return;
     }
     links.push(c);
-    if (!host) c.send({ skin });
+    if (!host) c.send({ skin, breed });
   });
   c.on("data", (m) => {
     if (p !== peer || !links.includes(c) || !m) return;
@@ -365,11 +400,13 @@ function listen(c, p) {
     ) {
       c.slot = players.length;
       players.push(m.skin);
+      looks.push(appearance(m.breed));
       room();
-      send({ players, mode });
+      send({ players, mode, looks });
     } else if (!host && m.full) leave("Sala cheia ou em jogo.");
     else if (!host && !game && m.players) {
       players = m.players;
+      looks = players.map((_, i) => appearance(m.looks?.[i]));
       mode = m.mode;
       [...$("modes").children].forEach((b, i) =>
         b.classList.toggle("on", i === mode),
@@ -409,9 +446,10 @@ function connect(create) {
   if (!/^[A-Z0-9]{6}$/.test(code))
     return status("Use o código de seis caracteres.");
   host = create;
+  $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v11-" + code,
+  let id = "magicats-sam-v12-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -425,6 +463,7 @@ function connect(create) {
     if (peer !== p) return;
     if (create) {
       players = [skin];
+      looks = [breed];
       room();
     } else listen(p.connect(id, { reliable: true }), p);
   });
