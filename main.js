@@ -1,3 +1,5 @@
+import { flourish } from "./flourish";
+import { signatures } from "./sim";
 import Peer from "peerjs";
 import {
   classes,
@@ -29,6 +31,74 @@ let skin = 0,
   code = "",
   finished = false;
 const status = (m) => ($("msg").textContent = m);
+let round = 0,
+  votes = new Set(),
+  pendingSince = 0;
+function nextRound() {
+  links.forEach((c) => c.send({ go: c.slot, round: round + 1 }));
+  launch(
+    players,
+    players.map((_, i) => i),
+    0,
+  );
+}
+function voted(i) {
+  votes.add(i);
+  $("votes").textContent =
+    votes.size + " de " + players.length + " querem revanche";
+  if (host) {
+    send({ voters: [...votes], round });
+    if (votes.size === players.length && finished) nextRound();
+  }
+}
+$("again").onclick = () => {
+  if (!finished) return;
+  if (!peer) return $("play").click();
+  $("again").disabled = true;
+  $("again").textContent = "Aguardando o grupo…";
+  if (host) voted(0);
+  else send({ again: true, round });
+};
+function results(s) {
+  running = false;
+  finished = true;
+  const win = s.end === s.cats[me].team + 1;
+  $("hud").hidden = true;
+  $("result").hidden = false;
+  $("outcome").textContent =
+    s.end < 0 ? "Empate" : win ? "Vitória!" : "Derrota";
+  $("crest").textContent = s.end < 0 ? "◇" : win ? "♛" : "☾";
+  $("summary").textContent =
+    modes[mode] +
+    "　✦　" +
+    Math.ceil(s.t / 60) +
+    " s　✦　" +
+    (peer ? "Sala " + code : "Treino");
+  $("scores").replaceChildren();
+  s.cats
+    .map((c, i) => ({ ...c, i }))
+    .sort((a, b) => b.hp - a.hp)
+    .forEach((c) => {
+      const row = document.createElement("div"),
+        hp = document.createElement("b");
+      row.textContent =
+        (c.team + 1 === s.end ? "★ " : "") +
+        (mode === 3 ? (c.team ? "B · " : "A · ") : "") +
+        classes[c.skin][0] +
+        " Mage" +
+        (c.i === me ? " (você)" : "");
+      hp.textContent = c.hp + " HP";
+      row.append(hp);
+      $("scores").append(row);
+    });
+  $("again").textContent = peer ? "Pedir revanche" : "Jogar de novo";
+  $("again").disabled = false;
+  $("again").focus();
+  $("votes").textContent = peer
+    ? votes.size + " de " + players.length + " querem revanche"
+    : "";
+}
+
 function buttons(id, data, select) {
   data.forEach((item, i) => {
     let b = document.createElement("button");
@@ -70,6 +140,7 @@ function powers(id) {
 buttons("skins", classes, (i) => {
   skin = i;
   preview(i);
+  $("signature").textContent = "1 1 1　✦　" + signatures[i];
   $("title").textContent = classes[i][0] + " Mage";
   $("powers").innerHTML = powers(i);
 });
@@ -78,6 +149,9 @@ $("help").onclick = () => document.querySelector("dialog").showModal();
 $("close").onclick = () => document.querySelector("dialog").close();
 document.querySelectorAll(".exit").forEach((b) => (b.onclick = () => leave()));
 function leave(reason = "") {
+  $("result").hidden = true;
+  round = 0;
+  votes.clear();
   let p = peer;
   peer = null;
   p?.destroy();
@@ -94,6 +168,10 @@ function leave(reason = "") {
   status(reason);
 }
 function launch(skins, humans, index) {
+  round++;
+  votes.clear();
+  pendingSince = 0;
+  $("result").hidden = true;
   me = index;
   game = new Rollback(start(mode, skins), humans);
   arena(game.s, me);
@@ -158,6 +236,18 @@ function listen(c, p) {
   });
   c.on("data", (m) => {
     if (p !== peer || !links.includes(c) || !m) return;
+    if (m.round === round && game) {
+      if (host && m.again) {
+        voted(c.slot);
+        return;
+      }
+      if (!host && m.voters) {
+        votes = new Set(m.voters);
+        $("votes").textContent =
+          votes.size + " de " + players.length + " querem revanche";
+        return;
+      }
+    }
     if (
       host &&
       !game &&
@@ -177,15 +267,15 @@ function listen(c, p) {
         b.classList.toggle("on", i === mode),
       );
       room();
-    } else if (!host && !game && m.go)
+    } else if (!host && (!game || finished) && m.go && m.round === round + 1)
       launch(
         players,
         players.map((_, i) => i),
         m.go,
       );
-    else if (game && Number.isInteger(m.t)) {
+    else if (game && m.round === round && Number.isInteger(m.t)) {
       const i = host ? c.slot : m.i;
-      if (host) send({ t: m.t, i, v: m.v }, c);
+      if (host) send({ round, t: m.t, i, v: m.v }, c);
       game.put(m.t, i, m.v);
     }
   });
@@ -206,14 +296,14 @@ function connect(create) {
         .toUpperCase()
         .padStart(6, "0")
         .slice(-6)
-    : prompt("Código da sala")?.trim().toUpperCase();
+    : $("pin").value.trim().toUpperCase();
   if (!code) return;
   if (!/^[A-Z0-9]{6}$/.test(code))
     return status("Use o código de seis caracteres.");
   host = create;
   status("Conectando…");
   $("play").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v2-" + code,
+  let id = "magicats-sam-v3-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -236,17 +326,22 @@ function connect(create) {
   }, 15000);
 }
 $("create").onclick = () => connect(true);
-$("join").onclick = () => connect(false);
+$("join").onclick = () => {
+  $("pin").value = "";
+  $("joinBox").showModal();
+};
+$("enter").onsubmit = (e) => {
+  e.preventDefault();
+  $("joinBox").close();
+  connect(false);
+};
+$("cancel").onclick = () => $("joinBox").close();
 $("begin").onclick = () => {
   if (!host || players.length !== count(mode)) return;
-  links.forEach((c) => c.send({ go: c.slot }));
-  launch(
-    players,
-    players.map((_, i) => i),
-    0,
-  );
+  nextRound();
 };
 onkeydown = (e) => {
+  if (finished && e.code === "Escape") return leave();
   if (!running || e.repeat) return;
   keys[e.code] = 1;
   if (/^[12345]$/.test(e.key)) queue = combine(skin, queue, e.key);
@@ -275,24 +370,29 @@ function tick() {
     c = s.cats[me];
   if (s.end) {
     if (Math.min(...game.last) >= t - 1) {
-      finished = true;
-      running = false;
+      results(s);
+    }
+    if (!finished) {
+      pendingSince ||= performance.now();
+      if (performance.now() - pendingSince > 12000)
+        leave("Conexão interrompida ao confirmar o resultado.");
     }
     return;
   }
+  pendingSince = 0;
   if (!game.frames.get(t)?.[me]) {
     let [x, y] = screen(c.x, c.y),
       [mx, my] = mouse || screen(0, 0);
     let v = [
       (keys.KeyD || 0) - (keys.KeyA || 0),
       (keys.KeyS || 0) - (keys.KeyW || 0),
-      mx - x,
-      (my - y) * 1.274,
+      (mx - x) / (screen(1, 0)[0] - screen(0, 0)[0]),
+      ((my - y) * 1.274) / (screen(1, 0)[0] - screen(0, 0)[0]),
       cast,
     ];
     cast = 0;
     game.put(t, me, v);
-    send({ t, i: me, v });
+    send({ round, t, i: me, v });
   }
   game.advance();
 }
@@ -305,6 +405,13 @@ function hud() {
     : s.t - Math.min(...game.last) > 89
       ? "Aguardando rede…"
       : modes[mode] + "　" + Math.ceil((5400 - s.t) / 60) + "s";
+  if (s.end && !finished) $("clock").textContent = "Confirmando resultado…";
+  $("vital").textContent = classes[c.skin][0] + "  ·  " + c.hp + " / 100";
+  $("life").value = c.hp;
+  $("quick").textContent =
+    "111  " +
+    signatures[c.skin] +
+    "　·　222  Leque　·　333  Esfera　·　555  Chuva";
   const cmd = Number(queue || 1);
   $("slots").textContent = [0, 1, 2]
     .map((k) => (queue[k] ? elements[classes[c.skin][3][queue[k] - 1]] : "◇"))
@@ -359,11 +466,18 @@ function loop(now) {
     if (running) tick();
     acc -= 1000 / 60;
   }
-  if (game) {
+  if (game && !finished) {
     track(game.s);
     hud();
   }
   draw(game?.s, now / 1000);
+  flourish(
+    game?.s,
+    now / 1000,
+    me,
+    finished ? null : mouse,
+    spell(skin, Number(queue || 1)),
+  );
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

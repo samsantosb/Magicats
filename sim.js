@@ -65,6 +65,63 @@ export function start(mode, skins) {
     }),
   };
 }
+export const signatures = [
+  "Nevasca lunar",
+  "Chuva de cometas",
+  "Santuário solar",
+  "Buraco negro",
+  "Jardim de espinhos",
+];
+const rites = ["blizzard", "meteor", "sun", "void", "garden"];
+export const areas = [...rites, "rain", "sphere"];
+export function aim(x, y, ax, ay) {
+  const angle = Math.atan2(ax, ay),
+    d = Math.min(15, Math.hypot(ax, ay));
+  x += Math.sin(angle) * d;
+  y += Math.cos(angle) * d;
+  const k = Math.max(1, Math.hypot(x, y) / radius);
+  return { x: x / k, y: y / k };
+}
+function pulse(s, e) {
+  const age = e.total - e.life,
+    owner = s.cats[e.owner];
+  if (e.type === "sphere") {
+    e.x += e.dx;
+    e.y += e.dy;
+    if (blocked(s, owner, e.x, e.y) || Math.hypot(e.x, e.y) > radius + 1) {
+      e.life = 1;
+      return;
+    }
+  }
+  for (const t of s.cats) {
+    if (!t.hp) continue;
+    const dx = e.x - t.x,
+      dy = e.y - t.y,
+      d = Math.hypot(dx, dy);
+    if (d > e.size) continue;
+    if (t.team === owner.team) {
+      if (e.type === "sun" && age % 24 === 18) t.hp = Math.min(100, t.hp + 5);
+      continue;
+    }
+    if (e.type === "void" && d > 0.25) {
+      t.x += (dx * 0.088) / d;
+      t.y += (dy * 0.088) / d;
+    }
+    if (e.type === "sphere") {
+      if (e.life % 12 === 0) hit(owner, t, { ids: e.ids, damage: 8 });
+      continue;
+    }
+    if (age % 24 !== 18) continue;
+    hit(owner, t, {
+      ids: e.ids,
+      damage: { meteor: 10, sun: 5, garden: 7, void: 6, rain: 5, blizzard: 7 }[
+        e.type
+      ],
+    });
+    if (e.type === "garden") t.freeze = 11;
+  }
+}
+
 export function spell(skin, code) {
   const self = code < 0,
     ids = [...String(Math.abs(code))]
@@ -74,6 +131,25 @@ export function spell(skin, code) {
     n = ids.length;
   const steam = has(7) && has(3),
     ice = has(7) && has(0);
+  const special = {
+    111: [
+      rites[skin],
+      signatures[skin],
+      ["#64edff", "#ff7037", "#fff290", "#b775ff", "#73ff99"][skin],
+    ],
+    222: ["cone", "Leque astral", colors[ids[0]]],
+    333: ["sphere", "Esfera pulsante", colors[ids[0]]],
+    555: ["rain", "Chuva de marés", "#4dbaff"],
+  }[code];
+  if (special)
+    return {
+      ids,
+      type: special[0],
+      name: special[1],
+      color: special[2],
+      damage: 25,
+      range: 6,
+    };
   const type = has(6)
     ? self
       ? "ward"
@@ -171,10 +247,24 @@ function blocked(s, c, x, y) {
       Math.hypot(w.x - x, w.y - y) < w.size,
   );
 }
-function launch(s, c, i, p) {
+function launch(s, c, i, p, ax, ay) {
   const dx = Math.sin(c.angle),
     dy = Math.cos(c.angle),
     n = p.ids.length;
+  c.casting = 19;
+  if (areas.includes(p.type)) {
+    const moving = p.type === "sphere";
+    const target = moving ? c : aim(c.x, c.y, ax, ay);
+    effect(s, target, p, p.type, moving ? 1.85 : 4.2, moving ? 84 : 96);
+    Object.assign(s.effects.at(-1), {
+      owner: i,
+      dx: dx * 0.24,
+      dy: dy * 0.24,
+      ids: p.ids,
+    });
+    c.cd = moving ? 68 : 100;
+    return;
+  }
   c.cd = 16 + 8 * n;
   if (p.type === "ward") {
     c.resist = p.ids.filter((n) => n !== 6);
@@ -247,15 +337,19 @@ export function step(s, inputs) {
   if (s.end) return;
   s.t++;
   s.effects = s.effects.filter((e) => --e.life > 0);
+  for (const e of s.effects) if (areas.includes(e.type)) pulse(s, e);
   s.cats.forEach((c, i) => {
     if (!c.hp) return;
     for (const k of ["cd", "hit", "slow", "wet", "freeze", "burn", "ward"])
       if (c[k]) c[k]--;
     if (!c.ward) c.guard = 0;
     if (c.burn && c.burn % 22 === 0) c.hp--;
+    c.casting = Math.max(0, (c.casting || 0) - 1);
+    c.moving = false;
     if (!c.hp || c.freeze) return;
     const [x, y, ax, ay, cast] = inputs[i];
     const v = (c.slow ? 0.075 : 0.145) / Math.max(1, Math.hypot(x, y));
+    c.moving = !!(x || y);
     c.x += x * v;
     c.y += y * v;
     const d = Math.max(1, Math.hypot(c.x, c.y) / radius);
@@ -263,7 +357,7 @@ export function step(s, inputs) {
     c.y /= d;
     if (ax || ay) c.angle = Math.atan2(ax, ay);
     if (cast && !c.cd && /^-?[12345]{1,3}$/.test(cast))
-      launch(s, c, i, spell(c.skin, cast));
+      launch(s, c, i, spell(c.skin, cast), ax, ay);
   });
   s.shots = s.shots.filter((p) => {
     p.x += p.dx;
@@ -310,7 +404,9 @@ export function bot(s, i) {
     x,
     y,
     (s.t + 13 * i) % 76 === 0
-      ? [5, 12, 33, 51, -4][(Math.floor((s.t + 13 * i) / 76) + i) % 5]
+      ? [5, 111, 333, 51, -4, 222, 555][
+          (Math.floor((s.t + 13 * i) / 76) + i) % 7
+        ]
       : 0,
   ];
 }

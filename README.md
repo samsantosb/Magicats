@@ -25,3 +25,9 @@ WASD move, mouse mira, teclas 1 a 5 preparam até três elementos, espaço limpa
 - sim.js simula a 60 Hz. O histórico guarda 120 ticks. A previsão repete movimento e mira, sem repetir disparos. Um comando divergente restaura o snapshot anterior e reexecuta os ticks. Após 90 ticks sem confirmação o avanço pausa.
 - main.js conecta a interface e a rede. O anfitrião retransmite os comandos em canais WebRTC confiáveis, em ordem. O serviço público do PeerJS sinaliza as salas. Sem servidor autoritativo, proteção contra trapaças, reconexão ou garantia de travessia de NAT. Use com amigos. Manter a aba em primeiro plano.
 - sim.test.js compara estados com entradas imediatas e atrasadas nos quatro modos e verifica fogo amigo. Ainda falta testar latência real, perda de pacotes e navegadores diferentes.
+
+## Magias de três teclas e revanche
+
+Com clique esquerdo, 111 conjura a assinatura do gato (nevasca, cometas, santuário, vórtice ou jardim). 222 abre um leque, 333 envia uma esfera que pulsa em movimento e 555 faz chover. A mira de área usa as coordenadas do chão, limitada a 15 unidades do mago. Os efeitos de combate são simulados em ticks e os detalhes visuais ficam em flourish.js.
+
+No treino, jogar de novo reinicia a partida. Na sala, cada participante vota uma vez e a partida recomeça quando todos aceitam. Os comandos são separados por rodada. Sair encerra a sala. Todos precisam usar a mesma versão.

@@ -322,3 +322,179 @@ footer {
     gap: 6px;
   }
 }
+#particles {
+  pointer-events: none;
+}
+#signature {
+  font: italic 17px Georgia;
+  color: #ffcf75;
+  margin: 6px auto 12px;
+}
+#result {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(#244c4c69, #0a202cdf);
+  backdrop-filter: blur(6px);
+  overflow: auto;
+  padding: 20px;
+}
+article {
+  width: min(440px, 92vw);
+  text-align: center;
+  padding: 24px 32px;
+  border-radius: 52px 12px;
+  background: linear-gradient(140deg, #204f50f7, #0c2531fc);
+  border: 2px solid #f5cd78;
+  box-shadow:
+    inset 0 0 0 5px #153139,
+    inset 0 0 0 6px #bb955a,
+    0 24px 78px #0c172499;
+  animation: rise 0.42s ease-out;
+}
+@keyframes rise {
+  from {
+    transform: translateY(25px) scale(0.92);
+    opacity: 0;
+  }
+}
+#outcome {
+  font: bold 54px Georgia;
+  margin: 8px;
+  color: #ffe7a8;
+}
+#crest {
+  font: 56px Georgia;
+  color: #ffce69;
+  text-shadow: 0 0 22px #ffae35;
+}
+#scores div {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid #dfc57a45;
+  padding: 12px 6px;
+}
+#scores b {
+  color: #8ee6b3;
+}
+article .exit,
+#again {
+  position: static;
+  width: 100%;
+  margin: 5px auto;
+}
+#again {
+  background: linear-gradient(#ffe4a0, #edb661);
+  font: bold 21px Georgia;
+  color: #263434;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+#pin {
+  display: block;
+  margin: 20px auto;
+  font: 22px system-ui;
+  letter-spacing: 5px;
+  text-align: center;
+  text-transform: uppercase;
+  width: 230px;
+  border-radius: 10px;
+  border: 1px solid #dfc57a;
+  padding: 10px;
+}
+aside {
+  position: absolute;
+  bottom: 22px;
+  left: 22px;
+  background: #102d37ee;
+  border-radius: 16px 6px;
+  padding: 12px 17px;
+  border: 1px solid #dcb566;
+}
+progress {
+  display: block;
+  accent-color: #64eca2;
+  width: 155px;
+  margin-top: 5px;
+}
+#quick {
+  color: #f1d398;
+  margin-bottom: 5px;
+  font-weight: 600;
+}
+#keys b {
+  padding: 5px 8px;
+  background: #081f29;
+  border: 1px solid #d4c49945;
+  border-radius: 7px;
+}
+#keys {
+  gap: 5px;
+}
+#hud footer {
+  background: linear-gradient(#173e41f7, #091e29fa);
+  box-shadow: 0 4px 25px #10222b88;
+}
+#slots {
+  letter-spacing: 1px;
+}
+#clock {
+  border-radius: 20px;
+  padding: 10px 25px;
+}
+#play,
+#again {
+  border-radius: 22px 7px;
+}
+button:active {
+  transform: scale(0.96);
+}
+@media (max-width: 960px) {
+  aside {
+    display: none;
+  }
+}
+@media (max-height: 740px) {
+  section {
+    padding: 12px 0;
+  }
+  h1 {
+    font-size: 58px;
+  }
+  h3 {
+    margin: 14px 0 10px;
+  }
+  main {
+    align-items: safe center;
+  }
+  #skins button {
+    width: 49px;
+  }
+  #quick {
+    font-size: 10px;
+  }
+}
+body {
+  background: #1d4241 url("/vale.webp") center center/cover fixed no-repeat;
+}
+@media (min-aspect-ratio: 1) {
+  main {
+    background:
+      linear-gradient(90deg, #072027dc, #08232bba 30%, transparent 61%),
+      linear-gradient(0deg, #10262d66, transparent 30%);
+  }
+}
+#signature {
+  color: #ffe38f;
+}
+#result article {
+  max-height: 94vh;
+  overflow: auto;
+}
+#result button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 2px;
+}

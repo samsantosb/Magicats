@@ -15,6 +15,7 @@
         <h3>ESCOLHA SEU MAGO</h3>
         <div id="skins"></div>
         <h2 id="title"></h2>
+        <p id="signature"></p>
         <div id="powers"></div>
         <h3>MODO DE BATALHA</h3>
         <div id="modes"></div>
@@ -33,11 +34,13 @@
       <button id="help">?　Como jogar</button>
     </main>
     <div id="hud" hidden>
+      <aside><b id="vital"></b><progress max="100" id="life"></progress></aside>
       <div id="radar"></div>
       <div id="bars"></div>
       <div id="clock"></div>
       <button class="exit">Sair</button>
       <footer>
+        <div id="quick"></div>
         <div id="slots"></div>
         <strong id="combo"></strong>
         <div id="keys"></div>
@@ -46,6 +49,11 @@
     </div>
     <dialog>
       <h2>Como jogar</h2>
+      <p>
+        <b>Trincas com clique esquerdo</b><br />111 lança a magia exclusiva da
+        classe. 222 abre um leque, 333 solta uma esfera pulsante e 555 invoca
+        uma chuva. Mire no chão para posicionar as áreas.
+      </p>
       <p>
         Mova com <b>WASD</b> e mire com o mouse. Combine até três teclas de
         <b>1 a 5</b>. Repita para ganhar potência. Espaço limpa a sequência.
@@ -74,6 +82,31 @@
       </p>
       <button id="close">Entendi</button>
     </dialog>
+    <dialog id="joinBox">
+      <form id="enter">
+        <h2>Entrar na sala</h2>
+        <input
+          id="pin"
+          autofocus
+          placeholder="Código"
+          aria-label="Código da sala"
+          required
+          pattern="[A-Za-z0-9]{6}"
+          maxlength="6"
+        /><button>Entrar</button>
+        <button id="cancel" type="button">Cancelar</button>
+      </form>
+    </dialog>
+    <div id="result" hidden>
+      <article role="dialog" aria-labelledby="outcome">
+        <div id="crest"></div>
+        <small id="summary"></small>
+        <h2 id="outcome"></h2>
+        <div id="scores"></div>
+        <p id="votes" role="status"></p>
+        <button id="again"></button><button class="exit">Voltar ao menu</button>
+      </article>
+    </div>
     <script type="module" src="/main.js"></script>
   </body>
 </html>

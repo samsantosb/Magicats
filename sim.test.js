@@ -117,3 +117,50 @@ test("late ice command restores freeze and effect history", () => {
   assert.ok(b.s.cats[1].freeze);
   assert.deepEqual(b.s, a.s);
 });
+import { signatures } from "./sim.js";
+test("each mage has a distinct signature and shared triplets", () => {
+  assert.equal(new Set(signatures).size, 5);
+  for (let i = 0; i < 5; i++) {
+    assert.equal(spell(i, 111).name, signatures[i]);
+    assert.equal(spell(i, 222).type, "cone");
+    assert.equal(spell(i, 333).type, "sphere");
+    assert.equal(spell(i, 555).type, "rain");
+  }
+});
+test("rain telegraphs before damage, then expires", () => {
+  const s = duel();
+  step(s, [[0, 0, 3, 0, 555], idle]);
+  assert.equal(s.cats[1].hp, 100);
+  for (let i = 0; i < 97; i++) cast(s, 0);
+  assert.equal(s.cats[1].hp, 80);
+  assert.equal(s.effects.length, 0);
+});
+test("delayed signature casts roll back consistently", () => {
+  for (let i = 0; i < 5; i++) {
+    const a = new Rollback(start(0, [i, 0]), [0, 1]),
+      b = new Rollback(start(0, [i, 0]), [0, 1]);
+    for (let t = 0; t < 60; t++) {
+      for (const g of [a, b]) {
+        if (g === a || t !== 1)
+          g.put(t, 0, t === 1 ? [0, 0, 15, 0, 111] : idle);
+        g.put(t, 1, idle);
+        g.advance();
+      }
+    }
+    b.put(1, 0, [0, 0, 15, 0, 111]);
+    assert.deepEqual(b.s, a.s);
+  }
+});
+test("end state survives extra ticks and fresh matches reset", () => {
+  for (const end of [1, 2, -1]) {
+    const s = duel();
+    if (end === -1) s.t = 5399;
+    else s.cats[2 - end].hp = 0;
+    cast(s, 0);
+    assert.equal(s.end, end);
+    const frozen = structuredClone(s);
+    cast(s, 111);
+    assert.deepEqual(s, frozen);
+    assert.equal(duel().end, undefined);
+  }
+});

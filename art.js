@@ -1,5 +1,5 @@
 import * as T from "three";
-import { classes, colors, radius } from "./sim";
+import { classes, colors, radius, areas } from "./sim";
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
 document.body.prepend(renderer.domElement);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
@@ -37,7 +37,10 @@ function shape(g, c, x, y, z, a, b, d, type = "ball", top = 0.01, n = 10) {
       c,
       c[0] === "!"
         ? new T.MeshBasicMaterial({ color: c.slice(1) })
-        : new T.MeshStandardMaterial({ color: c, flatShading: true }),
+        : new T.MeshStandardMaterial({
+            color: c,
+            flatShading: type === "rock",
+          }),
     );
   let o = new T.Mesh(geo.get(key), mats.get(c));
   g.add(o);
@@ -193,92 +196,178 @@ function cat(g, id) {
       0.05,
       "rock",
     );
+  const decorate = (...a) => shape(hat, ...a);
+  const wings = [];
+  if (id === 0) {
+    for (let j = 0; j < 5; j++) {
+      const a = j * 1.256;
+      decorate(
+        "!#abfaff",
+        Math.cos(a) * 0.75,
+        0.17,
+        Math.sin(a) * 0.75,
+        0.072,
+        0.15,
+        0.07,
+        "rock",
+      );
+    }
+    decorate(gold, 0.685, 0.84, 0.01, 0.126, 0.136, 0.08, "ring", 0.23);
+  } else {
+    hat.clear();
+    if (id === 1) {
+      disc(hat, "#852834", 0.11, 0.667, 0.23, 0.91, 18);
+      for (let j = 0; j < 9; j++) {
+        const a = j * 0.698;
+        decorate(
+          j % 2 ? "#ffbc43" : "#e54d1e",
+          0.48 * Math.cos(a),
+          0.34,
+          0.48 * Math.sin(a),
+          0.2,
+          0.58,
+          0.2,
+          "cone",
+          0.01,
+          6,
+        ).rotation.z = -0.32 * Math.cos(a);
+      }
+      for (const k of [-1, 1])
+        decorate(
+          gold,
+          k * 0.55,
+          0.39,
+          0,
+          0.14,
+          0.72,
+          0.16,
+          "cone",
+          0.02,
+          9,
+        ).rotation.z = -k * 0.61;
+      decorate("#fff297", 0, 0.4, 0, 0.35, 0.47, 0.35, "rock");
+    } else if (id === 2) {
+      ring(hat, "!#ffdd64", 0.51, 0.64, 0.045);
+      ring(hat, "!#fff6be", 0.53, 0.5, 0.018);
+      for (const k of [-1, 1]) {
+        const wing = group(g, k * 0.38, 0.81, -0.29);
+        wings.push(wing);
+        for (let j = 0; j < 5; j++)
+          shape(
+            wing,
+            j % 2 ? "#fffef1" : "#ffd794",
+            k * (0.27 + j * 0.09),
+            0.12 + j * 0.115,
+            0,
+            0.15,
+            0.39,
+            0.105,
+          ).rotation.z = -k * 1.02;
+      }
+    } else if (id === 3) {
+      decorate("#33244e", 0, 0.015, -0.22, 0.72, 0.54, 0.6);
+      for (const k of [-1, 1]) {
+        for (let j = 0; j < 7; j++)
+          decorate(
+            j % 2 ? "#724aba" : "#41295e",
+            k * (0.45 + 0.29 * Math.sin(j * 0.51)),
+            0.16 + j * 0.109,
+            -0.03,
+            0.19 - j * 0.019,
+            0.15 - j * 0.012,
+            0.18 - j * 0.018,
+            "rock",
+          );
+      }
+      decorate("!#ed95ff", 0, 0.21, 0.35, 0.102, 0.19, 0.1, "rock");
+    } else {
+      for (let j = 0; j < 11; j++) {
+        const a = j * 0.571;
+        const o = decorate(
+          j % 2 ? "#449665" : "#8dc147",
+          0.48 * Math.sin(a),
+          0.19,
+          0.43 * Math.cos(a),
+          0.18,
+          0.39,
+          0.13,
+        );
+        o.rotation.z = -Math.sin(a);
+        o.rotation.x = Math.cos(a);
+      }
+      for (let j = 0; j < 7; j++)
+        decorate(
+          "#ffa0a5",
+          0.21 * Math.cos(j * 0.898),
+          0.44 + 0.2 * Math.sin(j * 0.898),
+          0.4,
+          0.128,
+          0.13,
+          0.09,
+        );
+      decorate("#ffce4d", 0, 0.44, 0.51, 0.14, 0.14, 0.08);
+    }
+    decorate(trim, 0, 0.045, 0.55, 0.48, 0.065, 0.066);
+    decorate(gem, 0, 0.05, 0.612, 0.097, 0.134, 0.074, "rock");
+  }
+  const eyes = g.children.filter(
+    (o) => o.position.y === 1.423 || o.position.y === 1.478,
+  );
+  for (const eye of eyes) {
+    eye.scale.multiplyScalar(1.24);
+    eye.userData.height = eye.scale.y;
+  }
+  const tail = g.children.slice(0, 12),
+    feet = g.children.slice(12, 16);
+  g.userData.animate = (time, moving, cast, hit) => {
+    const stride = Math.sin(time * 15),
+      run = moving ? 1 : 0,
+      lift = Math.sin((Math.PI * (cast || 0)) / 20);
+    const blink = Math.pow(Math.max(0, Math.cos(time * 1.73 + id)), 160);
+    eyes.forEach((o) => (o.scale.y = o.userData.height * (1 - 0.95 * blink)));
+    tail.forEach(
+      (o, j) =>
+        (o.position.z =
+          -0.26 + (0.24 * Math.sin(time * 3 + j * 0.22) * j) / 12),
+    );
+    feet.forEach((o, j) => {
+      const gait = stride * (j < 2 ? 1 : -1) * run;
+      o.position.z = (j % 2 ? 0.24 : 0.12) + gait * 0.21;
+      o.position.y = 0.13 + Math.max(0, gait) * 0.16;
+    });
+    wings.forEach(
+      (o, j) =>
+        (o.rotation.z =
+          (j ? 1 : -1) * (0.15 * Math.sin(time * 5) + lift * 0.5)),
+    );
+    hat.rotation.z = -0.06 + 0.052 * Math.sin(time * 2) + run * stride * 0.11;
+    rod.rotation.x = 0.13 * Math.sin(time * 3.4) + lift * 1.12;
+    rod.position.y = 0.54 + lift * 0.31;
+    g.rotation.x = run * 0.13 - lift * 0.24 + (hit ? 0.13 : 0);
+    g.rotation.z = run * stride * 0.079 + 0.024 * Math.sin(time * 2);
+    g.scale.y =
+      g.scale.x *
+      (1 +
+        0.022 * Math.sin(time * 3) +
+        0.062 * run * Math.abs(stride) +
+        lift * 0.09 -
+        (hit ? 0.13 : 0));
+    g.position.y =
+      0.042 +
+      0.036 * Math.sin(time * 3) +
+      run * 0.15 * Math.abs(stride) +
+      lift * 0.17 +
+      (hit ? 0.22 : 0);
+  };
 }
 let seed = 155;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const menu = group(scene),
   stage = group(scene),
-  hero = group(menu),
-  land = group(menu);
-for (let i = 0; i < 40; i++) {
-  let x = rand() * 40 - 20,
-    h = rand() * 3 + 1.4;
-  shape(
-    land,
-    i < 20 ? "#98acaa" : "#65979a",
-    x,
-    h / 2 - 2,
-    -12 + i * 0.14,
-    5,
-    h,
-    3,
-    "cone",
-    0.015,
-    6,
-  );
-}
-function pine(g, x, y, z, h, c) {
-  for (let i = 0; i < 3; i++)
-    shape(
-      g,
-      c,
-      x,
-      y + h * (0.33 + i * 0.2),
-      z,
-      h * (0.245 - i * 0.04),
-      h * 0.59,
-      h * (0.245 - i * 0.04),
-      "cone",
-      0.01,
-      7,
-    );
-}
-for (let j = 0; j < 56; j++) {
-  let x = rand() * 32 - 16;
-  pine(
-    land,
-    x,
-    -2,
-    -5 + rand() * 3,
-    1.6 + rand() * 2.5,
-    x > 6 || x < -6 ? "#275566" : "#498084",
-  );
-}
-for (let i = 0; i < 85; i++) {
-  let x = rand() * 22 - 11,
-    z = rand() * 7 - 2;
-  if (Math.abs(x) < 2.2 && z > 0) continue;
-  shape(
-    land,
-    ["#336361", "#508174", "#ab9044", "#ddb34f"][i % 4],
-    x,
-    -0.45,
-    z,
-    1.3,
-    rand() * 0.9,
-    1,
-    "rock",
-  );
-}
-disc(menu, "#315155", -0.36, 2.36, 0.65);
-disc(menu, "#dea259", -0.147, 2.39, 0.082);
-disc(menu, "#9c9278", -0.074, 2.35, 0.123);
-ring(menu, "!#ffe99e", 0.004, 2, 0.017);
-for (let i = 0; i < 60; i++) {
-  let a = rand() * 6.28,
-    r = 2.33 + rand() * 0.38;
-  shape(
-    menu,
-    i % 3 ? "#eea743" : "#ffe888",
-    Math.sin(a) * r,
-    0.05,
-    Math.cos(a) * r,
-    0.057,
-    0.06 + rand() * 0.17,
-    0.047,
-    "rock",
-  );
-}
+  hero = group(menu);
+shade(menu, 1.5);
+ring(menu, "!#ffea91", 0.035, 1.72, 0.019);
+ring(menu, "!#fffac5", 0.035, 1.81, 0.009);
 const ground = new T.TextureLoader().load("/bosque.webp");
 ground.colorSpace = T.SRGBColorSpace;
 ground.anisotropy = 4;
@@ -413,6 +502,7 @@ function paint(s) {
       visuals.delete(e);
     }
   for (const e of s.effects) {
+    if (areas.includes(e.type)) continue;
     let g = visuals.get(e);
     const line = ["bolt", "beam"].includes(e.type),
       cone = ["cone", "steam"].includes(e.type),
@@ -452,13 +542,13 @@ function paint(s) {
             k === 1 ? "#fffce0" : e.color,
           );
           ray.children[0].rotation.x = Math.PI / 2;
-          for (let j = 1; j <= 9; j++) {
+          for (let j = 1; j <= 3; j++) {
             const o = shape(
               ray,
               "!#ffffff",
               Math.sin(k * 16 + j) * 0.27,
               0.61 + j * 0.01,
-              (e.size * j) / 10,
+              (e.size * j) / 4,
               0.094,
               0.124,
               0.28,
@@ -598,7 +688,10 @@ export function screen(x, y, h = 0) {
   let a = new T.Vector3(x, h, y).project(camera);
   return [((a.x + 1) * innerWidth) / 2, ((1 - a.y) * innerHeight) / 2];
 }
+let previous = 0;
 export function draw(s, time) {
+  const blend = 1 - Math.exp(-28 * Math.max(0, time - previous));
+  previous = time;
   menu.visible = !playing;
   stage.visible = playing;
   if (playing) {
@@ -612,6 +705,7 @@ export function draw(s, time) {
           Math.abs(c.y - g.parent.position.z + g.scale.y * 0.46) <
             g.scale.y * 0.8,
       );
+      g.rotation.z = 0.019 * Math.sin(time * 1.5 + g.parent.position.x);
       g.material.opacity += ((near ? 0.21 : 1) - g.material.opacity) * 0.34;
     });
     fireflies.children.forEach((o, i) => {
@@ -620,13 +714,19 @@ export function draw(s, time) {
     });
     s.cats.forEach((c, i) => {
       let a = actors.children[i];
-      a.position.set(c.x, 0, c.y);
+      if (!a.userData.placed) {
+        a.position.set(c.x, 0, c.y);
+        a.userData.placed = true;
+      }
+      a.position.x += (c.x - a.position.x) * blend;
+      a.position.z += (c.y - a.position.z) * blend;
       a.visible = !!c.hp;
       a.children[2].visible = !!(c.guard || c.freeze);
       a.children[2].material.color.set(c.freeze ? "#ffffff" : "#6a75ff");
-      a.children[0].rotation.y = c.angle;
-      a.children[0].position.y =
-        c.hit > 0 ? 0.22 : 0.028 * Math.sin(time * 5 + i);
+      const body = a.children[0],
+        delta = c.angle - body.rotation.y;
+      body.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * blend;
+      body.userData.animate(time + i, c.moving, c.casting, c.hit > 0);
     });
     balls.children.forEach((b) => (b.visible = false));
     s.shots.forEach((p, i) => {
@@ -656,7 +756,7 @@ export function draw(s, time) {
     });
   } else {
     hero.rotation.y = -0.27 + 0.14 * Math.sin(time * 0.78);
-    hero.position.y = 0.045 + 0.043 * Math.sin(time * 2);
+    hero.userData.animate(time, false, 0, false);
     dust.children.forEach((d, i) => {
       d.position.y = (i * 3.72 + time * 0.23) % 6;
       d.rotation.z = time + i;
