@@ -76,10 +76,11 @@ function showCat() {
   preview(skin, breed);
 }
 function chooseBreed(i) {
-  if (peer) return;
+  if (game || breed === i || (peer && !players.length)) return;
   catsByMage[skin] = i;
   paintMage($("skins").children[skin], skin);
   showCat();
+  if (peer) chooseInRoom(false);
   try {
     localStorage.setItem("magicats.breed." + skin, String(i));
   } catch {}
@@ -108,6 +109,7 @@ let skin = 0,
   host = false,
   links = [],
   players = [],
+  ready = [],
   running = false,
   code = "",
   finished = false;
@@ -185,9 +187,11 @@ function buttons(id, data, select) {
   data.forEach((item, i) => {
     let b = document.createElement("button");
     b.onclick = () => {
-      if (peer) return;
+      if (peer && (game || !players.length || id !== "skins" || i === skin))
+        return;
       for (let x of $(id).children) x.classList.toggle("on", x === b);
       select(i);
+      if (peer) chooseInRoom(false);
     };
     if (id === "skins") paintMage(b, i);
     else b.textContent = item;
@@ -302,6 +306,9 @@ function leave(reason = "") {
   p?.destroy();
   links = [];
   players = [];
+  ready = [];
+  $("modes").hidden = false;
+  $("lobby").classList.remove("inRoom");
   looks = [];
   $("catPicker").disabled = false;
   game = null;
@@ -327,6 +334,7 @@ function launch(skins, humans, index, training = false) {
     training ? practice(skin) : start(mode, skins, opening),
     humans,
     !peer,
+    24,
   );
   arena(game.s, me, peer ? looks : botBreeds(breed, skins.length));
   track(game.s);
@@ -374,33 +382,96 @@ function send(m, skip) {
     if (c !== skip && c.open) c.send(m);
   });
 }
-function room() {
-  $("training").hidden = $("online").hidden = true;
-  $("room").hidden = false;
-  $("begin").hidden = !host;
-  $("code").textContent = "SALA " + code + " · " + modes[mode];
-  $("members").textContent =
-    players
-      .map(
-        (n, i) =>
-          (mode === 3 ? (i % 2 ? "B " : "A ") : "") +
-          classes[n][0] +
-          " · " +
-          breeds[looks[i]].name,
-      )
-      .join(" • ") +
-    " (" +
-    players.length +
-    "/" +
-    count(mode) +
-    ")";
-  $("begin").disabled = players.length !== count(mode);
-  status(
-    host ? "Compartilhe o código com os amigos." : "Aguardando o anfitrião…",
+function allReady() {
+  return (
+    players.length === count(mode) &&
+    ready.length === players.length &&
+    ready.every(Boolean)
   );
 }
+function room() {
+  $("lobby").classList.add("inRoom");
+  $("training").hidden = $("online").hidden = $("modes").hidden = true;
+  $("catPicker").disabled = false;
+  $("room").hidden = false;
+  $("begin").hidden = !host;
+  $("code").textContent =
+    "SALA " +
+    code +
+    " · " +
+    modes[mode] +
+    " · " +
+    players.length +
+    "/" +
+    count(mode);
+  $("members").replaceChildren();
+  for (let i = 0; i < count(mode); i++) {
+    const row = document.createElement("div");
+    if (i < players.length) {
+      const team = mode === 3 ? (i % 2 ? "B · " : "A · ") : "";
+      row.classList.toggle("ready", ready[i]);
+      row.innerHTML =
+        portrait(looks[i]) +
+        `<span><b>${team}${classes[players[i]][0]}${i === me ? " · você" : ""}</b><small>${breeds[looks[i]].name}</small></span><em>${ready[i] ? "✓ Pronto" : "Escolhendo"}</em>`;
+    } else row.textContent = "Aguardando jogador";
+    $("members").append(row);
+  }
+  $("ready").textContent = ready[me] ? "Cancelar pronto" : "Estou pronto";
+  $("ready").setAttribute("aria-pressed", String(!!ready[me]));
+  $("begin").disabled = !allReady();
+  const missing = count(mode) - players.length;
+  status(
+    missing
+      ? "Aguardando " +
+          missing +
+          (missing === 1 ? " jogador" : " jogadores") +
+          " · Compartilhe o código"
+      : allReady()
+        ? host
+          ? "Todos prontos!"
+          : "Aguardando o anfitrião…"
+        : !ready[me]
+          ? "Confirme em “Estou pronto” para jogar."
+          : "Aguardando os outros jogadores confirmarem.",
+  );
+}
+function publishRoom() {
+  room();
+  for (const link of links)
+    if (link.open && link.slot)
+      link.send({ players, looks, ready, mode, slot: link.slot });
+}
+function chooseInRoom(ok) {
+  if (!peer || game || !players.length) return;
+  if (!host) {
+    send({ skin, breed, ready: ok });
+    return;
+  }
+  players[0] = skin;
+  looks[0] = breed;
+  ready[0] = ok;
+  publishRoom();
+}
+$("ready").onclick = () => chooseInRoom(!ready[me]);
+function removePlayer(c, p) {
+  if (peer !== p || !links.includes(c)) return;
+  if (!host || game) return leave("Um jogador saiu. Sala encerrada.");
+  links = links.filter((l) => l !== c);
+  if (!c.slot) {
+    room();
+    return;
+  }
+  for (const list of [players, looks, ready]) list.splice(c.slot, 1);
+  for (const link of links) if (link.slot > c.slot) link.slot--;
+  publishRoom();
+}
 function listen(c, p) {
-  c.on("open", () => {
+  // A connection event can reach the lobby before either side sees "open".
+  // Enroll only once and keep announcing the guest until the host confirms.
+  if (host && !game && players.length < count(mode))
+    status("Jogador conectando…");
+  const enroll = () => {
+    if (links.includes(c) || !c.open) return;
     if (peer !== p) return;
     if (host && (game || links.length >= count(mode) - 1)) {
       c.send({ full: true });
@@ -408,10 +479,36 @@ function listen(c, p) {
       return;
     }
     links.push(c);
-    if (!host) c.send({ skin, breed });
-  });
+    if (!host) {
+      status("Conectado. Aguardando confirmação da sala…");
+      const announce = () => {
+        if (p !== peer || !c.open || players.length || game) return;
+        c.send({ skin, breed });
+        setTimeout(announce, 800);
+      };
+      announce();
+    } else if (!game) status("Recebendo o gato do jogador…");
+  };
+  c.on("open", enroll);
+  setTimeout(() => {
+    if (p !== peer || game || !host || c.slot) return;
+    removePlayer(c, p);
+    c.close();
+    if (players.length < count(mode))
+      status("Entrada não confirmada. Peça para o jogador entrar de novo.");
+  }, 15000);
   c.on("data", (m) => {
-    if (p !== peer || !links.includes(c) || !m) return;
+    if (p !== peer || !m) return;
+    enroll();
+    if (!links.includes(c)) return;
+    if (Number.isFinite(m.ping)) {
+      c.send({ pong: m.ping });
+      return;
+    }
+    if (Number.isFinite(m.pong) && m.pong === c.sentAt) {
+      c.rtt = Math.round(performance.now() - m.pong);
+      return;
+    }
     if (m.round === round && game) {
       if (host && m.again) {
         voted(c.slot);
@@ -429,41 +526,58 @@ function listen(c, p) {
       !game &&
       Number.isInteger(m.skin) &&
       classes[m.skin] &&
-      !c.slot
+      validBreed(m.breed)
     ) {
-      c.slot = players.length;
-      players.push(m.skin);
-      looks.push(appearance(m.breed));
-      room();
-      send({ players, mode, looks });
+      if (c.slot && m.ready === undefined) {
+        publishRoom();
+        return;
+      }
+      if (!c.slot) c.slot = players.length;
+      const id = c.slot;
+      const changed = players[id] !== m.skin || looks[id] !== m.breed;
+      players[id] = m.skin;
+      looks[id] = m.breed;
+      ready[id] = !changed && m.ready === true;
+      publishRoom();
     } else if (!host && m.full) leave("Sala cheia ou em jogo.");
-    else if (!host && !game && m.players) {
+    else if (!host && !game && Array.isArray(m.players) && m.slot) {
       players = m.players;
-      looks = players.map((_, i) => appearance(m.looks?.[i]));
+      looks = m.looks;
+      ready = m.ready;
       mode = m.mode;
+      me = m.slot;
       [...$("modes").children].forEach((b, i) =>
         b.classList.toggle("on", i === mode),
       );
       room();
-    } else if (!host && (!game || finished) && m.go && m.round === round + 1)
+    } else if (
+      !host &&
+      (!game || finished) &&
+      m.go === me &&
+      m.round === round + 1
+    ) {
+      // An edit can cross the start message. Use the last confirmed roster.
+      skin = players[me];
+      breed = looks[me];
       launch(
         players,
         players.map((_, i) => i),
-        m.go,
+        me,
       );
-    else if (game && m.round === round && Number.isInteger(m.t)) {
+    } else if (
+      game &&
+      !finished &&
+      m.round === round &&
+      Number.isInteger(m.t)
+    ) {
       const i = host ? c.slot : m.i;
+      if (i === me || !game.enqueue(m.t, i, m.v)) return;
       if (host) send({ round, t: m.t, i, v: m.v }, c);
-      game.put(m.t, i, m.v);
     }
   });
-  c.on("close", () => {
-    if (peer === p && links.includes(c))
-      leave("Um jogador saiu. Sala encerrada.");
-  });
-  c.on("error", () => {
-    if (peer === p) leave("Falha na conexão entre jogadores.");
-  });
+  c.on("close", () => removePlayer(c, p));
+  c.on("error", () => removePlayer(c, p));
+  enroll();
 }
 function connect(create) {
   if (peer) return;
@@ -482,7 +596,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v16-" + code,
+  let id = "magicats-sam-v17-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -497,12 +611,18 @@ function connect(create) {
     if (create) {
       players = [skin];
       looks = [breed];
+      ready = [false];
       room();
-    } else listen(p.connect(id, { reliable: true }), p);
+    } else {
+      status("Ligando à sala " + code + "…");
+      listen(p.connect(id, { reliable: true }), p);
+    }
   });
   setTimeout(() => {
     if (peer === p && !players.length)
-      leave("Conexão expirou. Tente novamente.");
+      leave(
+        "A conexão não foi confirmada. Atualizem o jogo e tentem outra sala.",
+      );
   }, 15000);
 }
 $("create").onclick = () => connect(true);
@@ -517,7 +637,7 @@ $("enter").onsubmit = (e) => {
 };
 $("cancel").onclick = () => $("joinBox").close();
 $("begin").onclick = () => {
-  if (!host || players.length !== count(mode)) return;
+  if (!host || game || !allReady()) return;
   nextRound();
 };
 const directions = new Set();
@@ -747,7 +867,7 @@ function tick() {
       ...(keyboardMove
         ? direction()
         : destination
-          ? steer(c, dx, dy, s.cats)
+          ? steer(c, dx, dy, s.cats, s.effects)
           : [0, 0]),
       target.x - c.x,
       target.y - c.y,
@@ -787,9 +907,13 @@ function hud(s, now) {
     $("clock").textContent = finished
       ? (s.end < 0 ? "Empate" : s.end === c.team + 1 ? "Vitória!" : "Derrota") +
         " · Sair para voltar"
-      : s.t - Math.min(...game.last) > 89
+      : game.waiting
         ? "Aguardando rede…"
         : modes[mode] + "　" + Math.ceil((5400 - s.t) / 60) + "s";
+    if (peer && !game.waiting && !s.end) {
+      const ping = Math.max(...links.map((l) => l.rtt || 0));
+      if (ping) $("clock").textContent += " · " + ping + " ms";
+    }
     if (s.end && !finished) $("clock").textContent = "Confirmando resultado…";
     const u = ultimates[c.skin],
       b = builds[c.skin];
@@ -1142,6 +1266,14 @@ function interpolate({ s, history }, alpha) {
   };
 }
 function loop(now) {
+  if (peer && game && !finished) {
+    game.flush();
+    for (const link of links)
+      if (link.open && (!link.sentAt || now - link.sentAt > 2000)) {
+        link.sentAt = performance.now();
+        link.send({ ping: link.sentAt });
+      }
+  }
   acc += Math.min(250, now - last);
   last = now;
   while (acc >= 1000 / 60) {

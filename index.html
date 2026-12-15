@@ -35,8 +35,12 @@
         </div>
         <div id="room" hidden>
           <b id="code"></b>
-          <p id="members"></p>
-          <button id="begin">Iniciar</button> <button class="exit">Sair</button>
+          <div id="members" aria-live="polite"></div>
+          <div id="roomActions">
+            <button id="ready">Estou pronto</button>
+            <button id="begin">Iniciar</button>
+            <button class="exit">Sair</button>
+          </div>
         </div>
         <p id="msg" role="status"></p>
       </section>
@@ -91,7 +95,9 @@
         esquerdo lança na mira. E conjura em você. C limpa a fila. Espaço rola a
         cada 1 s na direção das teclas ou da mira. Z usa a especial sem gastar a
         fila. Fogo e gelo se anulam. Sem combinação, Q usa a afinidade do mago.
-        Terra dispara um seixo com Q e ergue a muralha com 4 + Q.
+        Terra dispara um seixo com Q e ergue a muralha com 4 + Q. Ao subir, ela
+        empurra inimigos próximos. Bloqueia a passagem dos dois times e absorve
+        disparos inimigos até quebrar.
       </p>
       <p>
         <b>12 · Alvo direto　24 · Laço</b><br />Passe o cursor sobre um inimigo

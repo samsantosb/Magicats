@@ -1,4 +1,6 @@
 import {
+  wallOverlap,
+  resolveWalls,
   wallShape,
   wallEntry,
   arenaRadius,
@@ -434,6 +436,8 @@ export const specialTypes = [
   "bloom",
 ];
 export const rollCode = 30,
+  rollDistance = 6.6,
+  airDistance = 7.5,
   rollTicks = 15,
   rollCooldown = 60;
 export const meleeCode = 20,
@@ -543,10 +547,7 @@ function pulse(s, e) {
   if (e.type === "sphere") {
     e.x += e.dx;
     e.y += e.dy;
-    if (
-      blocked(s, owner, e.x, e.y, e.dx, e.dy) ||
-      Math.hypot(e.x, e.y) > radius + 1
-    ) {
+    if (stopMissile(s, owner, e) || Math.hypot(e.x, e.y) > radius + 1) {
       e.life = 1;
       return;
     }
@@ -582,6 +583,7 @@ function pulse(s, e) {
       t.y += (dy * 0.088) / d;
     }
     if (e.type === "sphere") {
+      if (intercept(s, owner.team, e, -dx, -dy)) continue;
       if (!e.lastPulse) e.lastPulse = {};
       const id = s.cats.indexOf(t);
       if (e.lastPulse[id] === undefined || s.t - e.lastPulse[id] >= 12) {
@@ -894,16 +896,58 @@ function hit(c, t, p) {
     restore(c, Math.round(dealt * (p.beam ? 0.3 : 0.35)));
   t.tint = p.color || colors[p.ids[0]];
 }
-function blocked(s, c, x, y, dx = 0, dy = 0) {
-  return (
-    trunks.some((t) => Math.hypot(x - t.x, y - t.y) <= t.size) ||
-    s.effects.some(
-      (w) =>
-        w.type === "wall" &&
-        w.team !== c.team &&
-        wallEntry(w, { x: x - dx, y: y - dy }, dx, dy) <= 1,
-    )
-  );
+// Separate read-only targeting from real impacts. Only a committed spell
+// spends durability, and the breaking hit is fully absorbed.
+function intercept(s, team, from, dx, dy, limit = 1) {
+  let found;
+  for (const w of s.effects) {
+    if (w.type !== "wall" || w.team === team) continue;
+    const time = wallEntry(w, from, dx, dy);
+    if (time > limit) continue;
+    limit = time;
+    found = { w, x: from.x + time * dx, y: from.y + time * dy };
+  }
+  return found;
+}
+function absorb(s, contact, damage) {
+  const { w } = contact;
+  w.hp = Math.max(0, w.hp - damage);
+
+  effect(s, contact, w, "spark", w.hp ? 0.79 : 1.7, 16);
+  if (!w.hp) s.effects.splice(s.effects.indexOf(w), 1);
+}
+function stopMissile(s, c, p) {
+  const origin = { x: p.x - p.dx, y: p.y - p.dy };
+  const contact = intercept(s, c.team, origin, p.dx, p.dy);
+  if (contact) {
+    absorb(s, contact, p.damage ?? 16);
+    return true;
+  }
+  if (!trunks.some((t) => Math.hypot(p.x - t.x, p.y - t.y) <= t.size))
+    return false;
+  effect(s, p, p, "spark", 0.8);
+  return true;
+}
+function raiseWall(s, c, p, n, scale) {
+  const shape = wallShape(c, c.angle, n, scale);
+  effect(s, shape, p, "wall", shape.size, 134);
+  const wall = s.effects.at(-1);
+  wall.maxHP = wall.hp = 30 + 15 * n;
+  wall.team = c.team;
+  for (const t of s.cats) {
+    if (!t.hp || t.dummy) continue;
+    const contact = wallOverlap(wall, t, bodyRadius + 0.38);
+    if (!contact) continue;
+    const { nx, ny } = contact;
+    resolveWalls(s, t);
+    if (t.team === c.team || t.dodge) continue;
+    t.push = 9;
+    t.vx = nx * 0.27;
+    t.vy = ny * 0.27;
+    t.reaction = "Repulsão";
+    t.reactionTime = 32;
+    effect(s, t, wall, "spark", 0.78, 14);
+  }
 }
 function launch(s, c, i, p, ax, ay) {
   const dx = Math.sin(c.angle),
@@ -917,10 +961,11 @@ function launch(s, c, i, p, ax, ay) {
   const scale = c.buff === 2 ? 1.25 : 1;
   if (p.type === "dash") {
     c.dodge = 11;
-    c.vx = dx * 0.45;
-    c.vy = dy * 0.45;
+    c.vx = (dx * airDistance) / c.dodge;
+    c.vy = (dy * airDistance) / c.dodge;
     c.cd = 30;
     effect(s, c, p, "dash", 2, 15);
+    s.effects.at(-1).owner = i;
     return;
   }
   if (p.type === "veil") {
@@ -967,9 +1012,7 @@ function launch(s, c, i, p, ax, ay) {
     return;
   }
   if (p.type === "wall") {
-    const wall = wallShape(c, c.angle, n, scale);
-    effect(s, wall, p, "wall", wall.size, 134);
-    s.effects.at(-1).team = c.team;
+    raiseWall(s, c, p, n, scale);
     c.cd = 28;
     return;
   }
@@ -991,20 +1034,25 @@ function launch(s, c, i, p, ax, ay) {
             (x * dx + y * dy < 0 || Math.abs(x * dy - y * dx) > shape.width))
         )
           continue;
-        let clear = true;
-        for (let k = 0.2; k < d; k += 0.2)
-          if (blocked(s, c, origin.x + (x * k) / d, origin.y + (y * k) / d)) {
-            clear = false;
-            break;
-          }
-        if (clear) {
+        if (
+          clearDistance(
+            s,
+            { x: origin.x, y: origin.y, team: c.team },
+            Math.atan2(x, y),
+            d,
+          ) >= d
+        ) {
           target = t;
           range = d;
         }
       }
       if (!target) {
-        if (!bounce)
-          effect(s, c, p, "bolt", clearDistance(s, c, c.angle, range));
+        if (!bounce) {
+          const length = clearDistance(s, c, c.angle, range);
+          effect(s, c, p, "bolt", length);
+          const contact = intercept(s, c.team, c, dx, dy, length);
+          if (contact) absorb(s, contact, p.damage);
+        }
         break;
       }
       effect(
@@ -1053,6 +1101,7 @@ function launch(s, c, i, p, ax, ay) {
       front = x * dx + y * dy;
     if (!t.hp || !directedHit(shape, front, x * dy - y * dx, range)) continue;
     if (shape.cone && clearDistance(s, c, Math.atan2(x, y), d) < d) continue;
+    if (t.team !== c.team && intercept(s, c.team, c, x, y)) continue;
     if (p.ids.includes(8) && !t.dummy && t.team !== c.team && !t.dodge) {
       t.vx = dx * 0.36;
       t.vy = dy * 0.36;
@@ -1068,6 +1117,10 @@ function launch(s, c, i, p, ax, ay) {
     } else if (t.team === c.team && t !== c && p.ids.includes(2))
       restore(t, 10 + (c.skin === 2 ? 4 : 0));
     else hit(c, t, p);
+  }
+  if (shape.line || shape.cone) {
+    const contact = intercept(s, c.team, c, dx, dy, range);
+    if (contact) absorb(s, contact, p.damage);
   }
 }
 export const heatLimit = 6,
@@ -1110,6 +1163,17 @@ export function step(s, inputs) {
       const t = s.cats[e.target],
         owner = s.cats[e.owner];
       if (!t.hp || t.dodge) continue;
+      const cover = intercept(
+        s,
+        owner.team,
+        owner,
+        t.x - owner.x,
+        t.y - owner.y,
+      );
+      if (cover) {
+        absorb(s, cover, e.damage);
+        continue;
+      }
       const before = t.hits;
       hit(owner, t, e);
       if (e.root && t.hits !== before && !t.snareResist) {
@@ -1165,8 +1229,8 @@ export function step(s, inputs) {
       c.rollCD = rollCooldown;
       c.rolling = rollTicks;
       c.dodge = rollTicks;
-      c.vx = Math.sin(angle) * 0.3;
-      c.vy = Math.cos(angle) * 0.3;
+      c.vx = (Math.sin(angle) * rollDistance) / rollTicks;
+      c.vy = (Math.cos(angle) * rollDistance) / rollTicks;
       c.castTick = s.t;
       c.casting = 0;
       c.action = "dash";
@@ -1179,6 +1243,7 @@ export function step(s, inputs) {
         2,
         rollTicks,
       );
+      s.effects.at(-1).owner = i;
     }
     const v =
       ((builds[c.skin].speed / 100) *
@@ -1208,6 +1273,7 @@ export function step(s, inputs) {
     const d = Math.max(1, Math.hypot(c.x, c.y) / radius);
     c.x /= d;
     c.y /= d;
+    resolveWalls(s, c);
     if (c.rolling) {
       c.rolling--;
       return;
@@ -1294,6 +1360,7 @@ export function step(s, inputs) {
       }
     }
   }
+  for (const c of s.cats) resolveWalls(s, c);
   s.shots = s.shots.filter((p) => {
     const speed = Math.hypot(p.dx, p.dy);
     if (p.remaining < speed) {
@@ -1304,11 +1371,7 @@ export function step(s, inputs) {
     p.x += p.dx;
     p.y += p.dy;
     const c = s.cats[p.i];
-    if (blocked(s, c, p.x, p.y, p.dx, p.dy)) {
-      effect(s, p, p, "spark", 0.8);
-      return false;
-    }
-    return true;
+    return !stopMissile(s, c, p);
   });
   // Sweep opposing projectiles over the tick so fast shards cannot tunnel.
   const flying = [
@@ -1380,7 +1443,11 @@ export function step(s, inputs) {
     p.y = contact.y;
     if (p.type === "root" || p.type === "fireball") {
       for (const t of s.cats)
-        if (Math.hypot(t.x - p.x, t.y - p.y) <= 2.7 + bodyRadius) hit(c, t, p);
+        if (
+          Math.hypot(t.x - p.x, t.y - p.y) <= 2.7 + bodyRadius &&
+          !intercept(s, c.team, p, t.x - p.x, t.y - p.y)
+        )
+          hit(c, t, p);
       effect(s, p, p, "spark", 2.7);
       if (p.type === "fireball") effect(s, p, p, "detonate", 2.7, 22);
     } else {
@@ -1434,13 +1501,13 @@ export function bot(s, i) {
     .sort((a, b) => dist(a) - dist(b))[0];
   if (!b) return idle;
   if (s.t > 3600 && Math.hypot(c.x, c.y) > safeRadius(s) - 0.8)
-    return [...steer(c, -c.x, -c.y), b.x - c.x, b.y - c.y, 0];
+    return [...steer(c, -c.x, -c.y, [], s.effects), b.x - c.x, b.y - c.y, 0];
   if (
     s.items.some((d) => d.kind === 7) &&
     Math.hypot(c.x, c.y) > 1.1 &&
     dist(b) > 6
   )
-    return [...steer(c, -c.x, -c.y), b.x - c.x, b.y - c.y, 0];
+    return [...steer(c, -c.x, -c.y, [], s.effects), b.x - c.x, b.y - c.y, 0];
   const x = b.x - c.x,
     y = b.y - c.y,
     d = dist(b) || 1;
@@ -1460,9 +1527,9 @@ export function bot(s, i) {
   const side = Math.sin(s.t / 45 + i + (s.seed % 13)) * 0.71;
   let movement =
     d > targetRange + 2
-      ? steer(c, x, y)
+      ? steer(c, x, y, [], s.effects)
       : [(x * approach - y * side) / d, (y * approach + x * side) / d];
-  if (nearEdge) movement = steer(c, -c.x, -c.y);
+  if (nearEdge) movement = steer(c, -c.x, -c.y, [], s.effects);
   else if (!c.armor && !away) {
     const prize = s.items.find(
       (item) =>
@@ -1470,7 +1537,7 @@ export function bot(s, i) {
         dist(item) < 4 &&
         (item.kind !== 3 || c.hp < c.max - 15),
     );
-    if (prize) movement = steer(c, prize.x - c.x, prize.y - c.y);
+    if (prize) movement = steer(c, prize.x - c.x, prize.y - c.y, [], s.effects);
   }
   if (c.armor && d < meleeReach && !blockedLane) return command(meleeCode);
   if (
@@ -1509,7 +1576,8 @@ export function bot(s, i) {
 }
 // Frame n is the state before input n. Never predict a repeated cast.
 export class Rollback {
-  constructor(state, humans, local = false) {
+  constructor(state, humans, local = false, predictionLimit = 90) {
+    this.predictionLimit = predictionLimit;
     this.local = local;
     this.s = state;
     this.humans = humans;
@@ -1517,9 +1585,18 @@ export class Rollback {
     this.history = new Map();
     this.last = humans.map(() => -1);
     this.corrections = 0;
+    this.dirty = Infinity;
   }
   put(t, i, input) {
+    const accepted = this.enqueue(t, i, input);
+    this.flush();
+    return accepted;
+  }
+  // Queue all network arrivals between rendered frames, then replay once
+  // from the earliest mismatch. Local commands still use put directly.
+  enqueue(t, i, input) {
     if (
+      !Number.isInteger(t) ||
       t < this.s.t - (this.local ? 0 : 120) ||
       t > this.s.t + 120 ||
       !this.humans.includes(i) ||
@@ -1532,20 +1609,33 @@ export class Rollback {
     if (row[i]) return;
     row[i] = input;
     this.frames.set(t, row);
-    this.last[i] = Math.max(this.last[i], t);
+    // A later frame cannot confirm a missing earlier command.
+    while (this.frames.get(this.last[i] + 1)?.[i]) this.last[i]++;
     if (t < this.s.t) {
-      let old = this.history.get(t);
-      if (old && input.some((n, j) => n !== old.used[i][j])) {
-        const end = this.s.t;
-        this.s = structuredClone(old.before);
-        this.corrections++;
-        while (this.s.t < end && !this.s.end) this.advance();
-      }
+      const prev = this.history.get(t)?.used[i];
+      if (
+        prev &&
+        (prev.length !== input.length || input.some((n, j) => n !== prev[j]))
+      )
+        this.dirty = Math.min(this.dirty, t);
     }
+    return true;
+  }
+  flush() {
+    if (this.dirty === Infinity) return;
+    const end = this.s.t;
+    this.s = structuredClone(this.history.get(this.dirty).before);
+    this.dirty = Infinity;
+    this.corrections++;
+    while (this.s.t < end && this.advance()) {}
+  }
+  get waiting() {
+    return this.s.t - Math.min(...this.last) > this.predictionLimit;
   }
   advance() {
+    this.flush();
     const t = this.s.t;
-    if (this.s.end || t - Math.min(...this.last) > 90) return false;
+    if (this.s.end || this.waiting) return false;
     const used = this.s.cats.map((_, i) => {
       if (!this.humans.includes(i)) return bot(this.s, i);
       let predicted = [...(this.history.get(t - 1)?.used[i] || idle)];

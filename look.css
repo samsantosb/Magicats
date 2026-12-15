@@ -1310,3 +1310,93 @@ main {
     padding: 3px 12px;
   }
 }
+#lobby.inRoom section {
+  padding: 8px 0;
+}
+.inRoom section > small,
+.inRoom .rule,
+.inRoom h3 {
+  display: none;
+}
+#lobby.inRoom h1 {
+  font-size: clamp(32px, 6vh, 56px);
+  margin: 0 0 6px;
+}
+#room {
+  margin-top: 10px;
+}
+#code {
+  font: bold 15px Georgia;
+  letter-spacing: 1.3px;
+  color: #ffdfa0;
+}
+#members {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin: 7px 0;
+}
+#members > div {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 4px;
+  border: 1px solid #d5b47569;
+  border-radius: 14px;
+  background: #102e36d9;
+  padding: 4px 6px;
+  font: 11px system-ui;
+  min-height: 42px;
+  color: #e9d7bd;
+}
+#members svg {
+  width: 30px;
+}
+#members span {
+  flex: 1;
+}
+#members small {
+  display: block;
+  font: 10px system-ui;
+  letter-spacing: 0;
+  color: #ffdda4;
+}
+#members em {
+  font: 10px system-ui;
+}
+#members .ready {
+  border-color: #98d7a4;
+}
+#members .ready em {
+  color: #a8f5c5;
+  font-weight: bold;
+}
+#roomActions {
+  display: flex;
+  gap: 6px;
+}
+#roomActions button {
+  padding: 8px 6px;
+  margin: 0;
+  flex: 1;
+  font: bold 14px Georgia;
+}
+#roomActions #ready {
+  flex: 1.45;
+  background: #29675a;
+  color: #ffeabe;
+}
+#roomActions #ready[aria-pressed="true"] {
+  background: #173b43;
+}
+#roomActions .exit {
+  flex: 0.55;
+}
+.inRoom #msg {
+  font: 12px system-ui;
+}
+@media (max-height: 690px) {
+  #lobby.inRoom h1 {
+    display: none;
+  }
+}

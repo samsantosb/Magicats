@@ -200,6 +200,17 @@ function wall(e, age, u) {
       u * (0.78 + 0.12 * cos(j * 2.56) + 0.08 * (1 - Math.abs(k))) * rise;
     oval(px, py, u * 0.53 * rise, u * 0.28 * rise, "#40284766");
     basalt(px, py, h, k * 0.08, c, ice);
+    const damage = 1 - e.hp / e.maxHP;
+    if (damage > 0 && Math.abs(j) <= Math.ceil(half * damage)) {
+      const crack = [
+        [px - h * 0.12, py - h * 1.44],
+        [px + h * 0.16, py - h * 1.1],
+        [px - h * 0.14, py - h * 0.72],
+        [px + h * 0.08, py - h * 0.18],
+      ];
+      stroke(crack, h * 0.085, "#482a33");
+      stroke(crack, h * 0.038, "#ffdf93");
+    }
     if (f < 1) puff(px, py, u * 0.48 * sin(pi * f), "#f2cf97a0", j);
     else if (j % 2)
       petal(
@@ -209,6 +220,15 @@ function wall(e, age, u) {
         j + age * 0.1,
         c,
       );
+  }
+  if (e.hp < e.maxHP) {
+    const [x, y] = screen(e.x, e.y),
+      width = u * 1.65;
+    const top = y - u * (1.88 + 0.76 * Math.abs(sin(e.angle)) * e.size);
+    g.fillStyle = "#37283a";
+    g.fillRect(x - width / 2 - 1, top - 1, width + 2, 5);
+    g.fillStyle = e.hp < e.maxHP / 3 ? "#ff9360" : "#ffda83";
+    g.fillRect(x - width / 2, top, (width * e.hp) / e.maxHP, 3);
   }
 }
 // Travelling, branching discharges. Rebuild at cel cadence while the light
@@ -829,7 +849,7 @@ function scatter(x, y, r, f, ids) {
     else petal(px, py, w * 1.4, a + f * 3, j % 3 ? c : paper);
   }
 }
-function wave(e, x, y, r, u, f, t) {
+function wave(e, x, y, r, u, f, t, actor) {
   const ids = e.ids || [2],
     id = ids[0],
     c = pigments[id],
@@ -850,10 +870,13 @@ function wave(e, x, y, r, u, f, t) {
     return;
   }
   if (e.type === "dash") {
-    local(x, y, Math.atan2(cos(e.angle) * 0.79, sin(e.angle)), () => {
+    const [ex, ey] = screen(actor.x, actor.y),
+      len = Math.hypot(ex - x, ey - y);
+    if (len < 0.05 * u) return;
+    local(x, y, Math.atan2(ey - y, ex - x), () => {
       for (let j = -2; j <= 2; j++) {
         const path = curve(20, (k) => [
-          u * k * f * 5,
+          len * k,
           u * (j * 0.38 + 0.25 * sin(t + k * 7 + j)) * sin(pi * k),
         ]);
         stroke(path, u * 0.15, c);
@@ -1012,7 +1035,7 @@ export function paintMagic(ctx, s, e, u, sub) {
     scatter(x, y - u * 0.4, r, f, e.ids);
   }
   if (["nova", "heal", "veil", "dash"].includes(e.type))
-    wave(e, x, y, r, u, f, t);
+    wave(e, x, y, r, u, f, t, s.cats[e.owner]);
   if (e.type === "sphere") {
     const a = e.angle ?? Math.atan2(e.dx, e.dy);
     for (let j = 1; j <= 4; j++) {

@@ -786,8 +786,8 @@ test("roll travels on a fixed diagonal, ignores spell heat and recharges indepen
   step(s, [roll, idle]);
   assert.equal(c.rollCD, rollCooldown);
   for (let t = 1; t < rollTicks; t++) step(s, [[0, 1, 0, 1, 0], idle]);
-  assert.ok(Math.abs(c.x + 5 - 4.5 / Math.sqrt(2)) < 1e-6);
-  assert.ok(Math.abs(c.y + 4.5 / Math.sqrt(2)) < 1e-6);
+  assert.ok(Math.abs(c.x + 5 - 6.6 / Math.sqrt(2)) < 1e-6);
+  assert.ok(Math.abs(c.y + 6.6 / Math.sqrt(2)) < 1e-6);
   assert.equal(c.rolling, 0);
   assert.equal(c.dodge, 0);
   assert.equal(c.cd, 32 - rollTicks);
@@ -841,4 +841,123 @@ test("each unqueued spell uses the mage affinity and Terra keeps its wall", () =
   c.cd = 0;
   cast(s, -primaryCode(5));
   assert.ok(c.guard > 0);
+});
+import { wallOverlap } from "./geometry.js";
+test("raising a wall repels nearby foes once and blocks bodies from both sides", () => {
+  const s = duel(),
+    [a, b] = s.cats;
+  cast(s, 4);
+  const wall = s.effects.find((e) => e.type === "wall");
+  assert.ok(b.push > 0);
+  for (let k = 0; k < 10; k++) cast(s, 0);
+  assert.ok(b.x > 5);
+  for (let k = 0; k < 50; k++)
+    step(s, [
+      [1, 0, 1, 0, 0],
+      [-1, 0, -1, 0, 0],
+    ]);
+  assert.ok(a.x <= wall.x - 0.899 && b.x >= wall.x + 0.899);
+  assert.equal(b.push, 0);
+  for (let k = 0; k < 18; k++)
+    step(s, [
+      [0, 0, 1, 0, k ? 0 : rollCode],
+      [0, 0, -1, 0, k ? 0 : -4],
+    ]);
+  assert.ok(a.x < wall.x && b.x > wall.x);
+  assert.ok(s.cats.every((c) => !wallOverlap(wall, c)));
+  while (s.effects.includes(wall)) cast(s, 0);
+  for (let k = 0; k < 10; k++) step(s, [[1, 0, 1, 0, 0], idle]);
+  assert.ok(a.x > wall.x);
+});
+test("MOBA navigation walks around an end and the longer air dash travels 7.5 units", () => {
+  const s = practice(0),
+    c = s.cats[0];
+  cast(s, 4);
+  for (let i = 0; i < 76; i++) {
+    const [dx, dy] = steer(c, -c.x, -c.y, [], s.effects);
+    step(s, [[dx, dy, 1, 0, 0], idle]);
+    assert.ok(!wallOverlap(s.effects[0], c));
+  }
+  assert.ok(Math.hypot(c.x, c.y) < 0.01);
+  const air = practice(4);
+  air.cats[1].y = 5;
+  cast(air, -4);
+  for (let i = 0; i < 11; i++) cast(air, 0);
+  assert.ok(Math.abs(air.cats[0].x - 2.5) < 1e-7);
+});
+test("stone absorbs three enemy bolts, breaks on the third and allows the fourth through", () => {
+  const s = duel(),
+    [a, b] = s.cats;
+  b.x = 7;
+  cast(s, 4);
+  const w = s.effects.find((e) => e.type === "wall");
+  for (let i = 0; i < 3; i++) {
+    b.cd = 0;
+    step(s, [idle, [0, 0, -1, 0, 2]]);
+    assert.equal(a.hp, a.max);
+    assert.equal(w.hp, 30 - i * 15);
+  }
+  assert.ok(!s.effects.includes(w));
+  b.cd = 0;
+  step(s, [idle, [0, 0, -1, 0, 2]]);
+  assert.ok(a.hp < a.max);
+});
+test("hostile orbs impact the wall, friendly orbs pass it", () => {
+  const s = start(0, [5, 0]),
+    [a, b] = s.cats;
+  Object.assign(a, { x: 0, y: 0 });
+  Object.assign(b, { x: 7, y: 0 });
+  cast(s, 4);
+  const w = s.effects[0];
+  step(s, [idle, [0, 0, -1, 0, 1]]);
+  for (let i = 0; i < 17; i++) cast(s, 0);
+  assert.equal(w.hp, 33);
+  assert.equal(a.hp, a.max);
+  assert.equal(s.shots.length, 0);
+  a.cd = 0;
+  cast(s, primaryCode(5));
+  for (let i = 0; i < 18; i++) cast(s, 0);
+  assert.ok(b.hp < b.max);
+  assert.equal(w.hp, 33);
+});
+test("four peers converge after a reversed burst of delayed movement, wall and roll commands", () => {
+  const ids = [0, 1, 2, 3],
+    a = new Rollback(start(2, ids), ids),
+    b = new Rollback(start(2, ids), ids, false, 24);
+  const pending = [];
+  for (let t = 0; t < 24; t++) {
+    for (const i of ids) {
+      const input = [
+        i % 2,
+        1,
+        1,
+        1,
+        t === 1 && i === 0 ? 4 : t === 6 ? rollCode : 0,
+      ];
+      a.put(t, i, input);
+      if (i === 3) b.put(t, i, input);
+      else pending.push([t, i, input]);
+    }
+    a.advance();
+    b.advance();
+  }
+  assert.equal(b.advance(), false);
+  for (const args of pending.reverse().slice(0, -1)) b.enqueue(...args);
+  assert.equal(b.last[0], -1);
+  assert.ok(b.waiting);
+  b.enqueue(...pending.at(-1));
+  b.flush();
+  assert.equal(b.corrections, 1);
+  assert.deepEqual(a.s, b.s);
+  assert.equal(b.waiting, false);
+  assert.equal(b.enqueue(3, 2, idle), undefined);
+});
+test("a wall rising against the arena boundary leaves a legal landing", () => {
+  const s = duel();
+  s.cats[0].x = 33.1;
+  s.cats[1].x = 36;
+  cast(s, 4);
+  const w = s.effects.find((e) => e.type === "wall");
+  assert.ok(Math.hypot(s.cats[1].x, s.cats[1].y) <= radius);
+  assert.ok(!wallOverlap(w, s.cats[1]));
 });

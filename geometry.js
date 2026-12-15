@@ -132,7 +132,32 @@ export function walkable(p) {
   return p;
 }
 // Follow the nearest tangent when a trunk cuts the direct route.
-export function steer(c, dx, dy, cats = []) {
+export function steer(c, dx, dy, cats = [], effects = []) {
+  // Route click-to-move and bots toward the nearer end. A destination
+  // inside the wall itself still stops at the near face.
+  let closest = 1,
+    waypoint;
+  for (const w of effects) {
+    if (w.type !== "wall") continue;
+    const t = wallEntry(w, c, dx, dy, bodyRadius - 0.001);
+    if (t >= closest || wallOverlap(w, { x: c.x + dx, y: c.y + dy })) continue;
+    closest = t;
+    const a = Math.sin(w.angle),
+      b = Math.cos(w.angle);
+    const front = (c.x - w.x) * a + (c.y - w.y) * b;
+    const side = (c.x - w.x) * b - (c.y - w.y) * a;
+    const end = side + t * (dx * b - dy * a) < 0 ? -1 : 1;
+    const across = end * (w.size + bodyRadius + 0.18) - side;
+    const farCorner = Math.abs(side) > w.size + bodyRadius + 0.05;
+    const normal = farCorner
+      ? Math.sign(front + (dx * a + dy * b)) * (wallDepth + bodyRadius + 0.09) -
+        front
+      : Math.abs(front) > wallDepth + bodyRadius - 0.01
+        ? Math.sign(front) * (wallDepth + bodyRadius + 0.09) - front
+        : 0;
+    waypoint = [across * b + normal * a, normal * b - across * a];
+  }
+  if (waypoint) [dx, dy] = waypoint;
   const d = Math.hypot(dx, dy);
   if (!d) return [0, 0];
   const x = dx / d,
@@ -192,7 +217,7 @@ export function wallPoint(w, k) {
     w.y - k * w.size * Math.sin(w.angle),
   ];
 }
-export function wallEntry(w, c, dx, dy) {
+export function wallEntry(w, c, dx, dy, margin = 0) {
   const a = Math.sin(w.angle),
     b = Math.cos(w.angle),
     x = c.x - w.x,
@@ -200,8 +225,8 @@ export function wallEntry(w, c, dx, dy) {
   let near = 0,
     far = Infinity;
   for (const [start, speed, extent] of [
-    [x * a + y * b, dx * a + dy * b, wallDepth],
-    [x * b - y * a, dx * b - dy * a, w.size],
+    [x * a + y * b, dx * a + dy * b, wallDepth + margin],
+    [x * b - y * a, dx * b - dy * a, w.size + margin],
   ]) {
     if (Math.abs(speed) < 1e-10) {
       if (Math.abs(start) > extent) return Infinity;
@@ -213,4 +238,69 @@ export function wallEntry(w, c, dx, dy) {
     far = Math.min(far, mid + half);
   }
   return near <= far ? near : Infinity;
+}
+
+// Resolve a circular body against the finite stone row in wall-local space.
+// Blunt faces stop a roll, rounded corners let the cat slide around the ends.
+export function wallOverlap(w, c, r = bodyRadius) {
+  const a = Math.sin(w.angle),
+    b = Math.cos(w.angle),
+    x = c.x - w.x,
+    y = c.y - w.y;
+  const front = x * a + y * b,
+    side = x * b - y * a;
+  const u = front - Math.max(-wallDepth, Math.min(wallDepth, front));
+  const v = side - Math.max(-w.size, Math.min(w.size, side));
+  const d = Math.hypot(u, v);
+  if (d >= r - 1e-8) return null;
+  if (!d) {
+    const sign = front < -1e-8 ? -1 : 1;
+    return {
+      nx: a * sign,
+      ny: b * sign,
+      depth: wallDepth + r - Math.abs(front),
+    };
+  }
+  return { nx: (a * u + b * v) / d, ny: (b * u - a * v) / d, depth: r - d };
+}
+export function resolveWalls(s, c) {
+  if (!c.hp || c.dummy) return;
+  for (let pass = 0; pass < 5; pass++) {
+    let moved = false;
+    for (const w of s.effects) {
+      if (w.type !== "wall") continue;
+      const contact = wallOverlap(w, c);
+      if (!contact) continue;
+      c.x += contact.nx * contact.depth;
+      c.y += contact.ny * contact.depth;
+      moved = true;
+    }
+    if (!moved) return;
+    for (const t of trunks) separate(c, t);
+    const k = Math.max(1, Math.hypot(c.x, c.y) / arenaRadius);
+    c.x /= k;
+    c.y /= k;
+  }
+
+  // A newly raised wall may squeeze a cat against a trunk or the boundary.
+  // Look for the closest free pocket only if simple projection did not fit.
+  const walls = s.effects.filter((e) => e.type === "wall");
+  if (!walls.some((w) => wallOverlap(w, c))) return;
+  for (let ring = 1; ring <= 20; ring++)
+    for (let j = 0; j < 24; j++) {
+      const a = (j * Math.PI) / 12,
+        x = c.x + 0.2 * ring * Math.cos(a),
+        y = c.y + 0.2 * ring * Math.sin(a);
+      if (
+        Math.hypot(x, y) > arenaRadius ||
+        trunks.some(
+          (t) => Math.hypot(x - t.x, y - t.y) < t.size + bodyRadius,
+        ) ||
+        walls.some((w) => wallOverlap(w, { x, y }))
+      )
+        continue;
+      c.x = x;
+      c.y = y;
+      return;
+    }
 }

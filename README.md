@@ -10,11 +10,11 @@ Use Node 22, rode `npm ci` e `npm run dev`. Para validar, rode `npm test` e `npm
 
 Escolha o visual em **Gato deste mago**. O navegador guarda a escolha de cada mago para a próxima partida. Os nove visuais combinam com qualquer classe sem alterar atributos, colisões ou magias. A sala sincroniza os visuais antes do duelo e os preserva na revanche.
 
-Escolha o mago e o modo. Treine com bots ou crie uma sala e compartilhe o código com os outros participantes. O anfitrião inicia com o número exato de jogadores. No 2v2, as posições 1 e 3 enfrentam 2 e 4. A partida acaba com uma equipe sobrevivente ou empate aos 90 segundos.
+Escolha o mago e o modo. Treine com bots ou crie uma sala e compartilhe o código com os outros participantes. Na sala, escolha o mago e a aparência e clique em **Estou pronto**. Trocar a seleção cancela só o seu pronto. O anfitrião também confirma e inicia quando todas as vagas estão preenchidas e prontas. Antes da partida, sair libera a vaga. No 2v2, as posições 1 e 3 enfrentam 2 e 4. A partida acaba com uma equipe sobrevivente ou empate aos 90 segundos.
 
 ## Grimório
 
-Tab alterna WASD e MOBA. Em MOBA, clique direito marca o destino, segurar segue o cursor. S para, Q lança na mira, C limpa a fila, Esc sai. Cada gato usa as teclas 1, 2, 3 e 4 para combinar até três ingredientes. Espaço rola a cada segundo na direção do teclado ou da mira. Z ativa a especial com recarga de 28 a 32 segundos. Os valores de atributos ficam em builds e as habilidades em ultimates e passives, em sim.js.
+Tab alterna WASD e MOBA. Em MOBA, clique direito marca o destino, segurar segue o cursor. S para, Q lança na mira, C limpa a fila, Esc sai. Cada gato usa as teclas 1, 2, 3 e 4 para combinar até três ingredientes. Espaço rola 6,6 unidades a cada segundo na direção do teclado ou da mira. A esquiva com ar percorre 7,5 unidades. Z ativa a especial com recarga de 28 a 32 segundos. Os valores de atributos ficam em builds e as habilidades em ultimates e passives, em sim.js.
 
 Treino livre mantém um espantalho imóvel com HP renovável e mede o dano entre o primeiro e o último acerto (mínimo de um segundo). Os cristais aparecem a cada 19 a 29 segundos após o primeiro e concedem 10 segundos de bônus. Corações restauram até 30 HP. Ambos têm aviso prévio no radar.
 
@@ -28,7 +28,7 @@ O áudio é sintetizado localmente após a primeira interação. O botão de mú
 ## Arquitetura e limites
 
 - art.js combina modelos 3D com terreno e vegetação ilustrados em public/.
-- sim.js simula a 60 Hz. O histórico guarda 120 ticks. A previsão repete movimento e mira, sem repetir disparos. Um comando divergente restaura o snapshot anterior e reexecuta os ticks. Após 90 ticks sem confirmação o avanço pausa.
+- sim.js simula a 60 Hz. O histórico guarda 120 ticks. A previsão repete movimento e mira, sem repetir disparos. Um comando divergente restaura o snapshot anterior e reexecuta os ticks. Comandos recebidos entre dois quadros de vídeo são corrigidos em um único replay. A partida online pausa após 24 ticks de previsão sem confirmação contínua. O relógio mostra a latência de ida e volta até o anfitrião, ou a maior entre as conexões dele.
 - main.js conecta a interface e a rede. O anfitrião retransmite os comandos em canais WebRTC confiáveis, em ordem. O serviço público do PeerJS sinaliza as salas. Sem servidor autoritativo, proteção contra trapaças, reconexão ou garantia de travessia de NAT. Use com amigos. Manter a aba em primeiro plano.
 - sim.test.js compara estados com entradas imediatas e atrasadas nos quatro modos e verifica fogo amigo. Ainda falta testar latência real, perda de pacotes e navegadores diferentes.
 
@@ -76,7 +76,7 @@ A estação inicial varia entre partidas. O treino começa na primavera. Partida
 
 Use `node balance.mjs` para simular 672 duelos de bots com sete classes, quatro estações iniciais, quatro ângulos de saída e troca de lados. A taxa de vitória mede também as decisões dos bots.
 
-As muralhas de pedra se erguem em linha reta, perpendicular à mira, a 2,6 unidades do mago. Bloqueiam disparos inimigos. É possível acertar por fora das pontas.
+As muralhas de pedra se erguem em linha reta, perpendicular à mira, a 2,6 unidades do mago. Ao surgir empurram inimigos próximos. Barram todos os gatos, mesmo em esquiva. Absorvem disparos e feixes inimigos, mas permitem os aliados e não anulam clima, campos no chão ou o feixe solar do Forest. Têm 45, 60 ou 75 pontos de resistência conforme o número de ingredientes e duram até 134 ticks. É possível acertar por fora das pontas.
 
 Para conferir outros ângulos e sementes, rode `node balance.mjs --validate` (mais 672 duelos). Use `node group-balance.mjs` para testar 420 trios, 560 partidas de quatro jogadores e 420 partidas de duplas, sempre com classes distintas. Em FFA os bots ajustam a distância para evitar fogo cruzado. Os atributos de cada classe são iguais em todos os modos.
 
