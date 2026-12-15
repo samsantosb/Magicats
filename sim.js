@@ -53,7 +53,7 @@ export const seasonBoost = (season, ids) =>
   seasons[season][1].some((id) => ids.includes(id)) ? 1.12 : 1;
 export const builds = [
   {
-    hp: 198,
+    hp: 196,
     def: 15,
     speed: 94,
     power: 94,
@@ -61,7 +61,7 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 171,
+    hp: 174,
     def: 4,
     speed: 103,
     power: 114,
@@ -69,7 +69,7 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 189,
+    hp: 197,
     def: 10,
     speed: 98,
     power: 96,
@@ -77,7 +77,7 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 162,
+    hp: 159,
     def: 6,
     speed: 100,
     power: 108,
@@ -85,7 +85,7 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 171,
+    hp: 180,
     def: 8,
     speed: 113,
     power: 100,
@@ -93,14 +93,14 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 220,
+    hp: 218,
     def: 15,
     speed: 82,
     power: 92,
     basic: 1,
     rite: 111,
   },
-  { hp: 164, def: 6, speed: 102, power: 93, basic: 1, rite: 111 },
+  { hp: 162, def: 6, speed: 102, power: 93, basic: 1, rite: 111 },
 ];
 export const allowed = (skin, code) =>
   !!builds[skin] && /^-?[1-4]{1,3}$/.test(code);
@@ -286,6 +286,7 @@ export function combine(skin, queue, key) {
 export function start(mode, skins, opening = 0) {
   return {
     t: 0,
+    mode,
     opening,
     items: [],
     shrines: [
@@ -1364,6 +1365,14 @@ const botSpells = [
   [1, 22, 444, 12, 2, 111, 3],
   [1, 11, 123, 12, 2, 111, -2],
 ];
+// Leave room to dodge crossfire when more than two sides can attack.
+const blueTeamSpells = [2, 111, 2, 11, 12, 111, 22];
+const botSpacing = [
+  [6, 4, 6, 6, 6, 6, 6],
+  [6, 6.1, 6.1, 6.2, 6.15, 6.4, 6.15],
+  [6.1, 6.2, 6, 6.25, 6.17, 6.28, 6.2],
+  [6, 4, 6, 6, 6, 6, 6],
+];
 export function bot(s, i) {
   if (s.cats[i].dummy) return idle;
   let c = s.cats[i],
@@ -1394,7 +1403,7 @@ export function bot(s, i) {
     blockedLane = clearDistance(s, c, angle, d) < d;
   const nearEdge = Math.hypot(c.x, c.y) > safeRadius(s) - 3;
   const away = b.armor && !c.armor;
-  const targetRange = c.armor ? 2 : away ? 9 : c.skin === 1 ? 4 : 6;
+  const targetRange = c.armor ? 2 : away ? 9 : botSpacing[s.mode][c.skin];
   const approach = Math.max(-1, Math.min(1, (d - targetRange) * 0.7));
   const side = Math.sin(s.t / 45 + i + (s.seed % 13)) * 0.71;
   let movement =
@@ -1434,7 +1443,8 @@ export function bot(s, i) {
       return command(24);
   }
   if (blockedLane) return command([111, 111, 111, 111, 444, 444, 123][c.skin]);
-  const pattern = botSpells[c.skin];
+  const pattern =
+    s.mode === 3 && c.skin === 0 ? blueTeamSpells : botSpells[c.skin];
   for (let j = 0; j < pattern.length; j++) {
     const code = pattern[(n + j) % pattern.length];
     if (locked(c, code)) continue;

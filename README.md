@@ -77,3 +77,5 @@ A estação inicial varia entre partidas. O treino começa na primavera. Partida
 Use `node balance.mjs` para simular 672 duelos de bots com sete classes, quatro estações iniciais, quatro ângulos de saída e troca de lados. A taxa de vitória mede também as decisões dos bots.
 
 As muralhas de pedra se erguem em linha reta, perpendicular à mira, a 2,6 unidades do mago. Bloqueiam disparos inimigos. É possível acertar por fora das pontas.
+
+Para conferir outros ângulos e sementes, rode `node balance.mjs --validate` (mais 672 duelos). Use `node group-balance.mjs` para testar 420 trios, 560 partidas de quatro jogadores e 420 partidas de duplas, sempre com classes distintas. Em FFA os bots ajustam a distância para evitar fogo cruzado. Os atributos de cada classe são iguais em todos os modos.

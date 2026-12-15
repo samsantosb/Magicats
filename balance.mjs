@@ -1,4 +1,5 @@
 import { start, step, bot, classes } from "./sim.js";
+const validate = process.argv.includes("--validate");
 const results = classes.map(([name]) => ({
   name,
   w: 0,
@@ -12,10 +13,14 @@ for (let i = 0; i < classes.length; i++)
     if (i !== j)
       for (let k = 0; k < 16; k++) {
         const s = start(0, [i, j], Math.floor(k / 4));
-        s.seed += k * 23423;
+        s.seed += k * 23423 + (validate ? 71717 : 0);
         s.cats.forEach((c, m) => {
-          c.x = (m ? 13 : -13) * Math.cos(((k % 4) * Math.PI) / 4);
-          c.y = (m ? 13 : -13) * Math.sin(((k % 4) * Math.PI) / 4);
+          c.x =
+            (m ? 13 : -13) *
+            Math.cos((((k % 4) + (validate ? 0.5 : 0)) * Math.PI) / 4);
+          c.y =
+            (m ? 13 : -13) *
+            Math.sin((((k % 4) + (validate ? 0.5 : 0)) * Math.PI) / 4);
         });
         while (!s.end && s.t < 5401) step(s, [bot(s, 0), bot(s, 1)]);
         for (const [m, id] of [i, j].entries()) {
