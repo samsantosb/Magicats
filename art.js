@@ -335,7 +335,7 @@ function cat(g, id) {
     feet = g.children.slice(12, 16);
   g.userData.animate = (time, moving, cast, hit) => {
     const stride = Math.sin(time * 15),
-      run = moving ? 1 : 0,
+      run = Number(moving),
       phase = cast ? 1 - cast / 20 : 1,
       lift = Math.sin(Math.PI * phase) ** 2,
       prep = Math.sin(Math.min(phase * 4, 1) * Math.PI);
@@ -387,11 +387,11 @@ const menu = group(scene),
 shade(menu, 1.5);
 ring(menu, "!#ffea91", 0.035, 1.72, 0.019);
 ring(menu, "!#fffac5", 0.035, 1.81, 0.009);
-const ground = new T.TextureLoader().load("/bosque.webp");
+const ground = new T.TextureLoader().load("/santuarios.webp");
 ground.colorSpace = T.SRGBColorSpace;
 ground.anisotropy = 4;
 const field = new T.Mesh(
-  new T.PlaneGeometry(56, 56),
+  new T.PlaneGeometry(88, 88),
   new T.MeshBasicMaterial({ map: ground }),
 );
 field.rotation.x = -Math.PI / 2;
@@ -448,7 +448,7 @@ function tree(x, z, h, orange) {
 }
 for (let i = 0; i < 40; i++) {
   const a = (i * Math.PI) / 20,
-    d = 24.7 + rand() * 2;
+    d = 38 + rand() * 2;
   tree(Math.sin(a) * d, Math.cos(a) * d, 3 + rand() * 4, i % 4 === 1);
 }
 for (const [x, z] of [
@@ -458,6 +458,15 @@ for (const [x, z] of [
   [12, -8],
   [0, -16],
   [0, 16],
+  [-26, -12],
+  [26, -12],
+  [-12, 24],
+  [12, 24],
+  [0, 30],
+  [-30, 2],
+  [30, 2],
+  [-11, -24],
+  [11, -24],
   [-18, 0],
   [18, 0],
 ]) {
@@ -472,7 +481,7 @@ const blades = new T.InstancedMesh(
 const dummy = new T.Object3D();
 for (let i = 0; i < 600; i++) {
   const a = rand() * 6.28,
-    r = 4 + rand() * 19,
+    r = 4 + rand() * 32,
     x = r * Math.cos(a),
     z = r * Math.sin(a);
   for (let j = 0; j < 6; j++) {
@@ -501,9 +510,9 @@ for (let j = 0; j < 100; j++)
   shape(
     fireflies,
     "!#fff5a4",
-    rand() * 46 - 23,
+    rand() * 72 - 36,
     rand() * 3,
-    rand() * 46 - 23,
+    rand() * 72 - 36,
     0.036,
     0.069,
     0.036,
@@ -573,9 +582,9 @@ export function track(s) {
     ? s.cats[follow]
     : s.cats.find((t) => t.hp) || s.cats[follow];
   const clamp = (x, k) => Math.max(-k, Math.min(x, k));
-  camera.position.x = clamp(c.x * 0.81, Math.max(0, 27.95 - camera.right));
+  camera.position.x = clamp(c.x * 0.94, Math.max(0, 43.95 - camera.right));
   camera.position.z =
-    15 + clamp(c.y * 0.86, Math.max(0, 27.45 - scale * 1.274));
+    15 + clamp(c.y * 0.94, Math.max(0, 43.45 - scale * 1.274));
   camera.updateMatrixWorld();
 }
 const actors = group(stage),
@@ -600,7 +609,7 @@ function resize() {
   aspect = innerWidth / innerHeight;
   renderer.setSize(innerWidth, innerHeight);
   scale = playing
-    ? Math.min(27.9 / aspect, Math.min(16, Math.max(9.9, 12 / aspect)))
+    ? Math.min(43.9 / aspect, Math.min(16, Math.max(11.2, 12 / aspect)))
     : aspect < 1
       ? 5.9
       : Math.max(2.98, 4.6 / aspect);
@@ -729,19 +738,16 @@ export function draw(s, time) {
     });
     s.cats.forEach((c, i) => {
       let a = actors.children[i];
-      if (!a.userData.placed) {
-        a.position.set(c.x, 0, c.y);
-        a.userData.placed = true;
-      }
-      a.position.x += (c.x - a.position.x) * blend;
-      a.position.z += (c.y - a.position.z) * blend;
+      a.position.set(c.x, 0, c.y);
+      a.userData.run =
+        (a.userData.run || 0) * (1 - blend) + Number(!!c.moving) * blend;
       a.visible = !!c.hp;
       a.children[2].visible = !!(c.guard || c.freeze);
       a.children[2].material.color.set(c.freeze ? "#ffffff" : "#6a75ff");
       const body = a.children[0],
         delta = c.angle - body.rotation.y;
       body.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * blend;
-      body.userData.animate(time + i, c.moving, c.casting, c.hit > 0);
+      body.userData.animate(time + i, a.userData.run, c.casting, c.hit > 0);
     });
     balls.children.forEach((b) => (b.visible = false));
     s.shots.forEach((p, i) => {

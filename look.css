@@ -206,6 +206,9 @@ footer {
 }
 .bar {
   position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
   transform: translate(-50%, -100%);
   font: bold 12px system-ui;
   text-shadow: 0 1px 3px black;
@@ -269,7 +272,7 @@ footer {
   border-radius: 50%;
   background:
     linear-gradient(#12353477, #13383399),
-    url(/bosque.webp) center/118%;
+    url(/santuarios.webp) center/118%;
   box-shadow:
     0 0 0 4px #183c3d,
     0 3px 14px #112a38;
@@ -722,4 +725,33 @@ main {
 }
 #keys b.locked::after {
   color: white;
+}
+.bar small:not(:empty) {
+  display: block;
+  margin: 0 auto 2px;
+  width: max-content;
+  background: #182537ed;
+  color: #ffedac;
+  border-radius: 6px;
+  font: bold 11px system-ui;
+  padding: 2px 5px;
+  white-space: nowrap;
+}
+.bar {
+  width: max-content;
+  min-width: 100px;
+  max-width: 210px;
+}
+.bar div {
+  width: 96px;
+  margin: auto;
+}
+#radar strong {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font: bold 19px system-ui;
+  text-shadow: 0 1px 4px #15231a;
+}
+#radar i {
+  z-index: 1;
 }

@@ -138,6 +138,10 @@ export function sounds(s, me, finished) {
     );
   }
   if (s.t <= lastTick) return;
+  if (s.effects.some((e) => e.type === "clash" && e.born > lastTick)) {
+    notes([1318, 988, 392], 0.11, 0.045);
+    cast("gust", 0);
+  }
   lastTick = s.t;
   s.cats.forEach((c, i) => {
     const old = seen[i] ?? { cast: -1, hits: 0, pickups: 0 };

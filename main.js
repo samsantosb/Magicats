@@ -25,7 +25,9 @@ let skin = 0,
   mode = 0,
   game,
   me = 0,
-  keys = {},
+  destination,
+  steering = false,
+  pendingAim,
   queue = "",
   cast = 0,
   mouse,
@@ -171,7 +173,9 @@ buttons("skins", classes, (i) => {
     "% dano</p>";
   $("title").textContent = classes[i][0] + " Mage";
   $("powers").innerHTML = powers(i);
-  $("recipes").textContent = [12, 13, 14, 23, 24, 34, 111, 222, 333, 444]
+  $("recipes").textContent = [
+    11, 22, 33, 44, 12, 13, 14, 23, 24, 34, 123, 111, 222, 333, 444,
+  ]
     .filter(
       (code) =>
         [...String(code)].reduce((q, k) => combine(i, q, k), "") ===
@@ -224,7 +228,8 @@ function launch(skins, humans, index, training = false) {
   queue = "";
   cast = 0;
   mouse = null;
-  keys = {};
+  destination = pendingAim = null;
+  steering = false;
   finished = false;
   running = true;
   last = performance.now();
@@ -233,7 +238,10 @@ function launch(skins, humans, index, training = false) {
   $("lobby").hidden = true;
   $("keys").innerHTML = powers(skins[me]);
   $("bars").innerHTML = skins
-    .map(() => '<div class="bar"><span></span><div><i></i></div></div>')
+    .map(
+      () =>
+        '<div class="bar"><small></small><span></span><div><i></i></div></div>',
+    )
     .join("");
 }
 $("dummy").onclick = $("reset").onclick = () => launch([skin, 0], [0], 0, true);
@@ -347,7 +355,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v6-" + code,
+  let id = "magicats-sam-v7-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -388,44 +396,84 @@ onkeydown = (e) => {
   if (document.querySelector("dialog[open]")) return;
   if (finished && e.code === "Escape") return leave();
   if (!running || e.repeat) return;
-  keys[e.code] = 1;
+  if (e.code === "KeyQ") requestSpell(1, "KeyQ");
+  if (e.code === "KeyE") requestSpell(-1);
+  if (e.code === "KeyS") {
+    destination = null;
+    steering = false;
+  }
   if (/^[1-4]$/.test(e.key)) {
     held = 0;
     if (!locked(game.s.cats[me], e.key)) queue = combine(skin, queue, e.key);
   }
   if (e.code === "KeyC") {
+    cast = 0;
+    pendingAim = null;
     queue = "";
     held = 0;
   }
   if (e.code === "Space") {
     held = 0;
-    if (!game.s.cats[me].ultimate) cast = 10;
+    if (!game.s.cats[me].ultimate) {
+      cast = 10;
+      pendingAim = world();
+    }
     e.preventDefault();
   }
   if (e.code === "Escape") leave();
 };
-onkeyup = (e) => (keys[e.code] = 0);
-onblur = () => {
-  keys = {};
-  held = 0;
+let channel;
+function world() {
+  if (!mouse) return { x: 0, y: 0 };
+  const [x, y] = screen(0, 0),
+    dx = (mouse[0] - x) / (screen(1, 0)[0] - x),
+    dy = (mouse[1] - y) / (screen(0, 1)[1] - y);
+  return { x: dx, y: dy };
+}
+function move() {
+  const { x, y } = world(),
+    d = Math.max(1, Math.hypot(x, y) / radius);
+  destination = { x: x / d, y: y / d };
+}
+function requestSpell(sign, source) {
+  const c = game.s.cats[me],
+    cmd = Number(queue || builds[skin].basic);
+  if (c.cd > 10 || c.freeze > 10 || locked(c, cmd) || cast) return;
+  cast = sign * cmd;
+  pendingAim = world();
+  channel = source;
+  held =
+    sign > 0 &&
+    ["cone", "beam", "steam", "gust"].includes(spell(skin, cast).type)
+      ? cast
+      : 0;
+  queue = "";
+}
+onkeyup = (e) => {
+  if (channel === e.code) held = 0;
 };
-onpointerup = () => (held = 0);
-onpointermove = (e) => (mouse = [e.clientX, e.clientY]);
+onblur = () => {
+  destination = pendingAim = null;
+  steering = false;
+  held = cast = 0;
+};
+onpointerup = (e) => {
+  if (e.button === 2) steering = false;
+  if (e.button === 0 && channel === "mouse") held = 0;
+};
+onpointermove = (e) => {
+  mouse = [e.clientX, e.clientY];
+  if (steering && !(e.buttons & 2)) steering = false;
+};
 $("hud").oncontextmenu = (e) => e.preventDefault();
 $("hud").onpointerdown = (e) => {
-  if (!running || e.target.tagName === "BUTTON" || ![0, 2].includes(e.button))
-    return;
+  if (!running || e.target.closest("button")) return;
   mouse = [e.clientX, e.clientY];
-  if (!game.s.cats[me].cd && !locked(game.s.cats[me], queue || 1)) {
-    cast = Number(queue || builds[skin].basic) * (e.button === 2 ? -1 : 1);
-    held = 0;
-    if (
-      cast > 0 &&
-      ["cone", "beam", "steam", "gust"].includes(spell(skin, cast).type)
-    )
-      held = cast;
-    queue = "";
+  if (e.button === 2) {
+    steering = true;
+    move();
   }
+  if (e.button === 0) requestSpell(1, "mouse");
 };
 function tick() {
   let { s } = game,
@@ -444,115 +492,159 @@ function tick() {
   }
   pendingSince = 0;
   if (!game.frames.get(t)?.[me]) {
-    let [x, y] = screen(c.x, c.y),
-      [mx, my] = mouse || screen(0, 0);
-    let v = [
-      (keys.KeyD || 0) - (keys.KeyA || 0),
-      (keys.KeyS || 0) - (keys.KeyW || 0),
-      (mx - x) / (screen(1, 0)[0] - screen(0, 0)[0]),
-      ((my - y) * 1.274) / (screen(1, 0)[0] - screen(0, 0)[0]),
-      cast || held,
+    if (steering) move();
+    const dx = destination ? destination.x - c.x : 0,
+      dy = destination ? destination.y - c.y : 0,
+      d = Math.hypot(dx, dy);
+    if (d < 0.075) destination = null;
+    const fire = cast && !c.freeze && (cast === 10 || c.cd <= 1);
+    const target = fire ? pendingAim : world();
+    const v = [
+      destination ? dx / Math.max(0.22, d) : 0,
+      destination ? dy / Math.max(0.22, d) : 0,
+      target.x - c.x,
+      target.y - c.y,
+      fire ? cast : cast ? 0 : held,
     ];
-    cast = 0;
+    if (fire) {
+      cast = 0;
+      pendingAim = null;
+    }
     game.put(t, me, v);
     send({ round, t, i: me, v });
   }
   game.advance();
 }
-function hud() {
-  let { s } = game,
-    c = s.cats[me];
-  $("clock").textContent = finished
-    ? (s.end < 0 ? "Empate" : s.end === c.team + 1 ? "Vitória!" : "Derrota") +
-      " · Sair para voltar"
-    : s.t - Math.min(...game.last) > 89
-      ? "Aguardando rede…"
-      : modes[mode] + "　" + Math.ceil((5400 - s.t) / 60) + "s";
-  if (s.end && !finished) $("clock").textContent = "Confirmando resultado…";
-  const u = ultimates[c.skin],
-    b = builds[c.skin];
-  $("life").max = c.max;
-  $("life").value = c.hp;
-  $("vital").textContent = classes[c.skin][0] + " · " + c.hp + " / " + c.max;
-  $("ult").textContent =
-    "ESPAÇO　" +
-    u[0] +
-    "　" +
-    (c.ultimate ? Math.ceil(c.ultimate / 60) + " s" : "PRONTA");
-  $("ult").style.color = c.ultimate ? "#bdc4c7" : u[3];
-  $("quick").textContent =
-    passives[c.skin][0] + "　·　11 Esfera　112 Cone　123 Feixe　111 Área";
-  const warning = s.effects.some((e) => e.type === "firefall" && e.life > 240);
-  $("notice").textContent = warning
-    ? "☄ Chuva de fogo!"
-    : c.buffTime
-      ? charms[c.buff][1] + " · " + Math.ceil(c.buffTime / 60) + " s"
-      : c.haste
-        ? "Velocidade ↑"
-        : s.items
-            .map(
-              (d) =>
-                charms[d.kind][0] + (d.ready > s.t ? " surgindo" : " no mapa"),
-            )
-            .join(" · ");
-  if (s.practice) {
-    const t = s.cats[1];
-    $("clock").textContent =
-      t.taken +
-      " dano　·　" +
-      t.hits +
-      (t.hits === 1 ? " acerto" : " acertos") +
-      "　·　" +
-      ((t.taken * 60) / Math.max(60, (s.last || 0) - (s.first || 0))).toFixed(
-        1,
-      ) +
-      " DPS";
+let lastHud,
+  lastQueue,
+  hudTime = 0;
+function hud(s, now) {
+  const update =
+    lastHud !== game || lastQueue !== queue || now - hudTime >= 48 || s.end;
+  if (update) {
+    lastHud = game;
+    lastQueue = queue;
+    hudTime = now;
   }
-  const pickupKey = s.items.map((d) => d.ready).join("-");
-  if ($("radar").dataset.pickups !== pickupKey) {
-    $("radar").dataset.pickups = pickupKey;
-    $("radar")
-      .querySelectorAll("em")
-      .forEach((el) => el.remove());
-    for (const d of s.items) {
-      const el = document.createElement("em");
-      el.style.cssText =
-        "left:" +
-        (50 + (47 * d.x) / 22) +
-        "%;top:" +
-        (50 + (47 * d.y) / 22) +
-        "%;color:" +
-        charms[d.kind][2];
-      el.textContent = d.kind === 3 ? "♥" : "◆";
-      $("radar").append(el);
-    }
-  }
-  if (held && locked(c, held)) held = 0;
-  queue = [...queue].filter((k) => !locked(c, k)).join("");
-  c.slots.forEach(({ lock, uses }, i) => {
-    const node = $("keys").children[i];
-    node.classList.toggle("locked", !!lock);
-    node.style.setProperty(
-      "--fill",
-      100 * (lock ? lock / lockTicks : uses.length / heatLimit) + "%",
+
+  const c = s.cats[me];
+  if (update) {
+    $("clock").textContent = finished
+      ? (s.end < 0 ? "Empate" : s.end === c.team + 1 ? "Vitória!" : "Derrota") +
+        " · Sair para voltar"
+      : s.t - Math.min(...game.last) > 89
+        ? "Aguardando rede…"
+        : modes[mode] + "　" + Math.ceil((5400 - s.t) / 60) + "s";
+    if (s.end && !finished) $("clock").textContent = "Confirmando resultado…";
+    const u = ultimates[c.skin],
+      b = builds[c.skin];
+    $("life").max = c.max;
+    $("life").value = c.hp;
+    $("vital").textContent = classes[c.skin][0] + " · " + c.hp + " / " + c.max;
+    $("ult").textContent =
+      "ESPAÇO　" +
+      u[0] +
+      "　" +
+      (c.ultimate ? Math.ceil(c.ultimate / 60) + " s" : "PRONTA");
+    $("ult").style.color = c.ultimate ? "#bdc4c7" : u[3];
+    $("quick").textContent =
+      "11 " +
+      spell(c.skin, 11).name +
+      "　·　123 " +
+      spell(c.skin, 123).name +
+      "　·　111 " +
+      spell(c.skin, 111).name;
+    const warning = s.effects.some(
+      (e) => e.type === "firefall" && e.life > 240,
     );
-    node.dataset.heat = lock
-      ? (Math.ceil(lock / 6) / 10).toFixed(1) + "s"
-      : uses.length + "/" + heatLimit;
-  });
-  const cmd = Number(queue || builds[skin].basic);
-  $("slots").textContent = [0, 1, 2]
-    .map((k) => (queue[k] ? elements[classes[c.skin][3][queue[k] - 1]] : "◇"))
-    .join("  ·  ");
-  $("combo").textContent = !c.hp
-    ? "Espectador"
-    : locked(c, cmd)
-      ? "Escolha outro elemento"
-      : "Esq. " +
-        spell(c.skin, cmd).name +
-        "　|　Dir. " +
-        spell(c.skin, -cmd).name +
-        (c.cd ? " • " + (c.cd / 60).toFixed(1) + "s" : "");
+    $("notice").textContent = warning
+      ? "☄ Chuva de fogo!"
+      : c.buffTime
+        ? charms[c.buff][1] + " · " + Math.ceil(c.buffTime / 60) + " s"
+        : c.haste
+          ? "Velocidade ↑"
+          : s.items
+              .map(
+                (d) =>
+                  charms[d.kind][0] +
+                  (d.ready > s.t ? " surgindo" : " no mapa"),
+              )
+              .join(" · ");
+    if (s.practice) {
+      const t = s.cats[1];
+      $("clock").textContent =
+        t.taken +
+        " dano　·　" +
+        t.hits +
+        (t.hits === 1 ? " acerto" : " acertos") +
+        "　·　" +
+        ((t.taken * 60) / Math.max(60, (s.last || 0) - (s.first || 0))).toFixed(
+          1,
+        ) +
+        " DPS";
+    }
+    const pickupKey = s.items.map((d) => d.ready).join("-");
+    if ($("radar").dataset.pickups !== pickupKey) {
+      $("radar").dataset.pickups = pickupKey;
+      $("radar")
+        .querySelectorAll("em")
+        .forEach((el) => el.remove());
+      for (const d of s.items) {
+        const el = document.createElement("em");
+        el.style.cssText =
+          "left:" +
+          (50 + (47 * d.x) / radius) +
+          "%;top:" +
+          (50 + (47 * d.y) / radius) +
+          "%;color:" +
+          charms[d.kind][2];
+        el.textContent = d.kind === 3 ? "♥" : "◆";
+        $("radar").append(el);
+      }
+    }
+    s.shrines.forEach((a, i) => {
+      const el =
+        $("radar").querySelectorAll("strong")[i] ||
+        $("radar").appendChild(document.createElement("strong"));
+      el.style.left = 50 + (47 * a.x) / radius + "%";
+      el.style.top = 50 + (47 * a.y) / radius + "%";
+      el.style.color = a.contested
+        ? "white"
+        : a.owner < 0
+          ? "#ffdc88"
+          : a.owner === c.team
+            ? "#56ffcc"
+            : "#ff796a";
+      el.textContent = a.contested ? "⚔" : a.progress ? "◔" : "◎";
+    });
+    if (c.shrines) $("vital").textContent += " · +" + c.shrines * 5 + "% dano";
+    if (held && locked(c, held)) held = 0;
+    queue = [...queue].filter((k) => !locked(c, k)).join("");
+    c.slots.forEach(({ lock, uses }, i) => {
+      const node = $("keys").children[i];
+      node.classList.toggle("locked", !!lock);
+      node.style.setProperty(
+        "--fill",
+        100 * (lock ? lock / lockTicks : uses.length / heatLimit) + "%",
+      );
+      node.dataset.heat = lock
+        ? (Math.ceil(lock / 6) / 10).toFixed(1) + "s"
+        : uses.length + "/" + heatLimit;
+    });
+    const cmd = Number(queue || builds[skin].basic);
+    $("slots").textContent = [0, 1, 2]
+      .map((k) => (queue[k] ? elements[classes[c.skin][3][queue[k] - 1]] : "◇"))
+      .join("  ·  ");
+    $("combo").textContent = !c.hp
+      ? "Espectador"
+      : locked(c, cmd)
+        ? "Escolha outro elemento"
+        : "Q / Esq. " +
+          spell(c.skin, cmd).name +
+          "　|　E · " +
+          spell(c.skin, -cmd).name +
+          (c.cd ? " • " + (Math.ceil(c.cd / 6) / 10).toFixed(1) + "s" : "");
+  }
   s.cats.forEach((b, i) => {
     let bar = $("bars").children[i],
       [x, y] = screen(b.x, b.y, 2.88);
@@ -563,12 +655,33 @@ function hud() {
     dot.style.background =
       i === me ? "#fff79a" : b.team === c.team ? "#6dffff" : "#ff5858";
     bar.hidden = !b.hp;
-    bar.style.left = x + "px";
-    bar.style.top = y + "px";
+    bar.style.transform =
+      "translate3d(" + x + "px," + y + "px,0) translate(-50%,-100%)";
+    if (!update) return;
+    const timers = [
+      ["confuse", "Confusão"],
+      ["freeze", "Gelo"],
+      ["burn", "Queima"],
+      ["slow", "Lento"],
+      ["wet", "Molhado"],
+    ]
+      .filter(([k]) => b[k])
+      .map(([k, name]) => name + " " + Math.ceil(b[k] / 6) / 10 + "s");
+    if (!b.dummy && i !== me) {
+      if (b.ultimate) timers.push("★ " + Math.ceil(b.ultimate / 60) + "s");
+      b.slots.forEach(({ lock }, j) => {
+        if (lock)
+          timers.push(
+            elements[classes[b.skin][3][j]] + " " + Math.ceil(lock / 60) + "s",
+          );
+      });
+    }
+    bar.querySelector("small").textContent = timers.join(" · ");
     bar.querySelector("span").textContent =
       (b.dummy ? "Espantalho" : i === me ? "Você" : classes[b.skin][0]) +
       " · " +
       b.hp +
+      (b.cd ? " · " + (Math.ceil(b.cd / 6) / 10).toFixed(1) + "s" : "") +
       (b.guard
         ? " +" + b.guard
         : b.freeze
@@ -589,6 +702,32 @@ function hud() {
 }
 let last = performance.now(),
   acc = 0;
+// Share one render pose across the camera, actors, plates and particles.
+function interpolate({ s, history }, alpha) {
+  const prev = history.get(s.t - 1)?.before;
+  if (!prev || s.end) return s;
+  const mix = (a, b) => a + (b - a) * alpha;
+  return {
+    ...s,
+    cats: s.cats.map((c, i) => {
+      const old = prev.cats[i];
+      return {
+        ...c,
+        x: mix(old.x, c.x),
+        y: mix(old.y, c.y),
+        casting:
+          c.casting && old.casting > c.casting
+            ? mix(old.casting, c.casting)
+            : c.casting,
+      };
+    }),
+    shots: s.shots.map((p) => ({
+      ...p,
+      x: p.x - p.dx * (1 - alpha),
+      y: p.y - p.dy * (1 - alpha),
+    })),
+  };
+}
 function loop(now) {
   acc += Math.min(250, now - last);
   last = now;
@@ -596,19 +735,22 @@ function loop(now) {
     if (running) tick();
     acc -= 1000 / 60;
   }
+  const alpha = (acc * 60) / 1000;
+  const view = game && interpolate(game, alpha);
   if (game && !finished) {
-    track(game.s);
-    hud();
+    track(view);
+    hud(view, now);
   }
   if (game) sounds(game.s, me, finished);
-  draw(game?.s, now / 1000);
+  draw(view, now / 1000);
   flourish(
-    game?.s,
+    view,
     now / 1000,
     me,
     finished ? null : mouse,
     spell(skin, Number(queue || builds[skin].basic)),
-    (acc * 60) / 1000,
+    alpha,
+    destination,
   );
   requestAnimationFrame(loop);
 }

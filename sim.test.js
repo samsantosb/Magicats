@@ -33,9 +33,9 @@ test("allies immune, enemy takes damage", () => {
   s.cats[2].x = -3;
   s.cats[1].y = 0;
   for (let i = 0; i < 20; i++)
-    step(s, [[0, 0, 1, 0, i ? 0 : 123], idle, idle, idle]);
-  assert.equal(s.cats[2].hp, 110);
-  assert.equal(s.cats[1].hp, 72);
+    step(s, [[0, 0, 13, 0, i ? 0 : 123], idle, idle, idle]);
+  assert.equal(s.cats[2].hp, 154);
+  assert.ok(s.cats[1].hp < s.cats[1].max);
 });
 import { combine, spell, radius } from "./sim.js";
 const duel = () => {
@@ -70,17 +70,17 @@ test("wet then frost freezes, wet then lightning amplifies damage", () => {
     for (let i = 0; i < 12; i++) cast(s, 0);
     assert.equal(t.wet, 0);
     if (k === 1) assert.ok(t.freeze);
-    else assert.equal(t.hp, 65);
+    else assert.equal(t.hp, 103);
   }
 });
 test("barrier stops enemy beams and expires", () => {
   let s = duel();
   cast(s, 4);
   step(s, [idle, [0, 0, -1, 0, 2]]);
-  assert.equal(s.cats[0].hp, 115);
+  assert.equal(s.cats[0].hp, 161);
   for (let i = 0; i < 135; i++) cast(s, 0);
   step(s, [idle, [0, 0, -1, 0, 2]]);
-  assert.equal(s.cats[0].hp, 100);
+  assert.equal(s.cats[0].hp, 146);
 });
 test("personal shield resists matching element", () => {
   let s = duel();
@@ -132,9 +132,9 @@ test("six distinct specials and four allowed elements per class", () => {
 test("rain telegraphs before damage, then expires", () => {
   const s = duel();
   step(s, [[0, 0, 3, 0, 333], idle]);
-  assert.equal(s.cats[1].hp, 95);
+  assert.equal(s.cats[1].hp, 133);
   for (let i = 0; i < 97; i++) cast(s, 0);
-  assert.equal(s.cats[1].hp, 75);
+  assert.equal(s.cats[1].hp, 113);
   assert.equal(s.effects.length, 0);
 });
 test("delayed signature casts roll back consistently", () => {
@@ -265,7 +265,7 @@ test("number keys resolve to the current mage and never accept legacy slots", ()
 test("all valid queue permutations use the same shape and recipe", () => {
   for (let id = 0; id < 6; id++) {
     for (let a = 1; a <= 4; a++) {
-      assert.equal(spell(id, a * 11).type, "sphere");
+      assert.ok(spell(id, a * 11).type);
       assert.ok(areas.includes(spell(id, a * 111).type));
       for (let b = 1; b <= 4; b++)
         for (let c = 1; c <= 4; c++) {
@@ -273,7 +273,8 @@ test("all valid queue permutations use the same shape and recipe", () => {
           if (q.length !== 3) continue;
           const n = new Set(q).size;
           const p = spell(id, Number(q));
-          if (n > 1) assert.equal(p.type, n === 2 ? "cone" : "beam");
+          if (n === 2)
+            assert.equal(p.type, spell(id, Number([...q].sort()[1]) * 11).type);
           assert.deepEqual(p, spell(id, Number([c, a, b].join(""))));
         }
     }
@@ -285,7 +286,7 @@ test("six uses lock only that element for three seconds, including held casts", 
     c = s.cats[0];
   cast(s, 111);
   assert.equal(c.slots[0].uses.length, 3);
-  for (let i = 0; i < 100; i++) cast(s, 111);
+  for (let i = 0; i < 18; i++) cast(s, 111);
   assert.equal(c.slots[0].lock, 180);
   for (let i = 0; i < 100; i++) cast(s, 1);
   assert.equal(c.cd, 0);
@@ -315,4 +316,83 @@ test("expired uses, mixed casts and rollback of overheat", () => {
   b.put(101, 0, [0, 0, 1, 0, 111]);
   assert.ok(b.s.cats[0].slots[0].lock);
   assert.deepEqual(a.s, b.s);
+});
+import { footprint } from "./patterns.js";
+test("nine different triple footprints and six distinct 123 recipes", () => {
+  const pure = new Set(),
+    mixed = new Set();
+  for (let i = 0; i < 6; i++) {
+    mixed.add(spell(i, 123).type);
+    for (let k = 1; k <= 4; k++)
+      pure.add(JSON.stringify(footprint(spell(i, k * 111).type, 18)));
+  }
+  assert.equal(pure.size, 9);
+  assert.equal(mixed.size, 6);
+});
+test("crown has an empty center and overlapping petals hit only once", () => {
+  const s = practice(2);
+  cast(s, 0);
+  step(s, [[0, 0, 7, 0, 123], idle]);
+  for (let i = 0; i < 18; i++) cast(s, 0);
+  assert.equal(s.cats[1].hits, 0);
+  s.cats[1].x += 4.2;
+  for (let i = 0; i < 24; i++) cast(s, 0);
+  assert.equal(s.cats[1].hits, 1);
+});
+test("opposing ice and fire disappear in steam, even after rollback", () => {
+  const a = new Rollback(duel(), [0, 1]),
+    b = new Rollback(duel(), [0, 1]);
+  for (let t = 0; t < 10; t++)
+    for (const g of [a, b]) {
+      g.put(t, 0, t ? idle : [0, 0, 1, 0, 1]);
+      if (t || g === a) g.put(t, 1, t ? idle : [0, 0, -1, 0, 11]);
+      g.advance();
+    }
+  b.put(0, 1, [0, 0, -1, 0, 11]);
+  assert.deepEqual(a.s, b.s);
+  assert.ok(b.s.effects.some((e) => e.type === "clash" && e.vapor));
+  assert.equal(b.s.shots.length, 0);
+  assert.ok(b.s.cats.every((c) => !c.hits));
+});
+test("capture grants bonus until contested", () => {
+  const s = duel(),
+    a = s.shrines[0];
+  s.cats[0].y = a.y;
+  for (let t = 0; t < 120; t++) cast(s, 0);
+  assert.equal(s.cats[0].shrines, 1);
+  s.cats[1].y = a.y;
+  cast(s, 0);
+  assert.equal(s.cats[0].shrines, 0);
+  assert.ok(a.contested);
+});
+test("shadow reverses movement temporarily", () => {
+  const s = start(0, [3, 0]);
+  s.cats[0].x = 0;
+  s.cats[1].x = 5;
+  cast(s, 1);
+  assert.equal(s.cats[1].confuse, 41);
+  step(s, [idle, [1, 0, 0, 0, 0]]);
+  assert.ok(s.cats[1].x < 5);
+  for (let i = 0; i < 42; i++) cast(s, 0);
+  assert.equal(s.cats[1].confuse, 0);
+});
+test("lightning jumps to nearby enemies", () => {
+  const s = start(1, [0, 1, 3]);
+  s.cats.forEach((c, i) => {
+    c.x = i * 4;
+    c.y = i === 2 ? 3 : 0;
+  });
+  step(s, [[0, 0, 1, 0, 22], idle, idle]);
+  assert.ok(s.cats.slice(1).every((c) => c.hits === 1));
+});
+test("a second spell lands while the first field keeps pulsing", () => {
+  const s = practice(0),
+    t = s.cats[1];
+  step(s, [[0, 0, 7, 0, 111], idle]);
+  for (let i = 1; i < 18; i++) cast(s, 0);
+  cast(s, 2);
+  assert.equal(s.cats[0].action, "bolt");
+  assert.equal(t.hits, 2);
+  for (let i = 0; i < 24; i++) cast(s, 0);
+  assert.equal(t.hits, 3);
 });

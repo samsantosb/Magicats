@@ -12,16 +12,16 @@ Escolha o mago e o modo. Treine com bots ou crie uma sala e compartilhe o códig
 
 ## Grimório
 
-WASD move, mouse mira, C limpa a fila, Esc sai. Cada gato usa as teclas 1, 2, 3 e 4 para combinar até três ingredientes. O espaço ativa a especial com recarga própria. Os valores de atributos ficam em builds e as habilidades em ultimates e passives, em sim.js.
+Clique direito marca o destino, segurar segue o cursor. S para, Q lança na mira, C limpa a fila, Esc sai. Cada gato usa as teclas 1, 2, 3 e 4 para combinar até três ingredientes. O espaço ativa a especial com recarga própria. Os valores de atributos ficam em builds e as habilidades em ultimates e passives, em sim.js.
 
 Treino livre mantém um espantalho imóvel com HP renovável e mede o dano entre o primeiro e o último acerto (mínimo de um segundo). Os cristais aparecem a cada 19 a 29 segundos após o primeiro e concedem 10 segundos de bônus. Corações restauram até 30 HP. Ambos têm aviso prévio no radar.
 
 O áudio é sintetizado localmente após a primeira interação. O botão de música cria um player do YouTube só para quem informa o link. Reprodução e disponibilidade dependem do vídeo e do navegador.
 
 - Clique esquerdo direciona. Água com gelo cria um leque de estilhaços, água com fogo produz vapor. Raio e feixes atingem em linha. Folha explode ao acertar. A ordem dos ingredientes da mistura não altera a receita.
-- Clique direito emite uma onda ao redor do gato. Com luz, cura você e aliados. Com pedra, absorve dano e reduz a potência dos elementos incluídos. Pedra no esquerdo cria uma barreira para disparos e feixes.
+- E emite uma onda ao redor do gato. Com luz, cura você e aliados. Com pedra, absorve dano e reduz a potência dos elementos incluídos. Pedra no esquerdo cria uma barreira para disparos e feixes.
 - Em lançamentos separados, molhar antes de usar raio amplifica o dano. Gelo congela alvos molhados. Água apaga fogo, fogo remove frio. Sombra drena vida.
-- O bosque tem raio jogável de 22 unidades. A vegetação é decorativa e fica translúcida perto dos gatos. O minimapa mostra todos os jogadores.
+- O bosque tem raio jogável de 36 unidades. Três santuários dão 5% de dano cada após 2 s de ocupação exclusiva. Uma disputa suspende o bônus. A vegetação é decorativa e fica translúcida perto dos gatos. O minimapa mostra todos os jogadores.
 
 ## Arquitetura e limites
 
@@ -41,8 +41,10 @@ O áudio é sintetizado localmente após a primeira interação. O botão de mú
 | Wild | Folha | Luz | Água | Ar | 111 Jardim |
 | Terra | Folha | Fogo | Água | Pedra | 222 Cometas |
 
-No clique esquerdo, duas teclas iguais lançam uma esfera, um par mais uma tecla diferente abre um cone, três teclas diferentes lançam um feixe e três iguais criam uma área. Duas diferentes formam uma reação. Por exemplo, 13 dá estilhaços no Blue e vapor no Red. Fogo e gelo se anulam. A mira de área usa as coordenadas do chão, limitada a 15 unidades do mago. Os efeitos de combate são simulados em ticks e os detalhes visuais ficam em flourish.js e brush.js.
+Com Q, gelo duplo abre um leque, fogo duplo explode no impacto e raio duplo salta entre até três inimigos. Sombra inverte o movimento por 0,7 s com intervalo mínimo de 3 s. Triplicações e receitas 123 usam a geometria compartilhada em patterns.js para mira, animação e acerto. Cada alvo recebe no máximo um acerto por pulso. Duas diferentes formam uma reação. Por exemplo, 13 dá estilhaços no Blue e vapor no Red. Fogo e gelo se anulam. A mira de área usa as coordenadas do chão, limitada a 15 unidades do mago. Os efeitos de combate são simulados em ticks e os detalhes visuais ficam em flourish.js e brush.js.
 
 No treino, jogar de novo reinicia a partida. Na sala, cada participante vota uma vez e a partida recomeça quando todos aceitam. Os comandos são separados por rodada. Sair encerra a sala. Todos precisam usar a mesma versão.
 
 Cada um dos quatro elementos recarrega por 3 segundos após 6 usos em uma janela móvel de 4 segundos. Repetições contam por ingrediente lançado. A especial continua independente.
+
+Os campos duram 1,6 s e liberam outra conjuração após 0,3 s. O jogo aceita o próximo comando nos últimos 10 ticks da recarga. Projéteis e esferas de equipes rivais se anulam ao se cruzar. Gelo contra fogo produz vapor visual. Feixes instantâneos e campos persistentes não entram nessa colisão.
