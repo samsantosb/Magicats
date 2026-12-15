@@ -87,3 +87,13 @@ export function portrait(i) {
  ${[19, 41].map((x) => `<ellipse cx="${x}" cy="33" rx="4.3" ry="5.6" fill="#251f30" stroke="${i === 6 && x === 41 ? "#e49c3d" : eye}" stroke-width="1.7"/><circle cx="${x - 1}" cy="31" r="1.5" fill="white"/>`).join("")}
  <path d="M26 38H34L30 42Z" fill="#88434b"/><path d="M25 43Q27 45 30 42Q33 45 35 43" fill="none" stroke="#56333e" stroke-width="1.4"/></svg>`;
 }
+
+// Index by mage. An explicit zero keeps the original class-colored coat.
+export const signatureCats = [7, 4, 6, 2, 5, 1, 8];
+export function magePortrait(id, coat, fur, icon) {
+  const face = portrait(id).replace(
+    "viewBox=",
+    'x="1" y="4" width="58" height="54" viewBox=',
+  );
+  return `<svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="29" fill="${coat}" stroke="#f9d695" stroke-width="2"/>${id ? face : face.replaceAll("#97c9e8", fur)}<circle cx="48" cy="48" r="11" fill="#15313d" stroke="#ffdb91" stroke-width="2"/><g color="#fff0b9">${icon.replace("viewBox=", 'x="40" y="40" width="16" height="16" viewBox=')}</g></svg>`;
+}

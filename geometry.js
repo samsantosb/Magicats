@@ -59,7 +59,7 @@ export function clearDistance(s, c, angle, range) {
     );
   for (const w of s.effects)
     if (w.type === "wall" && w.team !== c.team)
-      range = Math.min(range, entry(w.x - c.x, w.y - c.y, dx, dy, w.size));
+      range = Math.min(range, wallEntry(w, c, dx, dy));
   return range;
 }
 export function directedHit(shape, front, side, range) {
@@ -173,4 +173,44 @@ export function daylight(t) {
     night: (1 - Math.cos(phase)) * 0.5,
     dusk: Math.max(0, Math.sin(phase)) ** 4,
   };
+}
+
+// The long axis follows the caster's right vector. Use the same finite
+// rectangle for targeting, movement of projectiles and the painted stones.
+export const wallDepth = 0.4;
+export function wallShape(c, angle, n, scale) {
+  return {
+    x: c.x + 2.6 * Math.sin(angle),
+    y: c.y + 2.6 * Math.cos(angle),
+    angle,
+    size: (1.25 + n * 0.38) * scale,
+  };
+}
+export function wallPoint(w, k) {
+  return [
+    w.x + k * w.size * Math.cos(w.angle),
+    w.y - k * w.size * Math.sin(w.angle),
+  ];
+}
+export function wallEntry(w, c, dx, dy) {
+  const a = Math.sin(w.angle),
+    b = Math.cos(w.angle),
+    x = c.x - w.x,
+    y = c.y - w.y;
+  let near = 0,
+    far = Infinity;
+  for (const [start, speed, extent] of [
+    [x * a + y * b, dx * a + dy * b, wallDepth],
+    [x * b - y * a, dx * b - dy * a, w.size],
+  ]) {
+    if (Math.abs(speed) < 1e-10) {
+      if (Math.abs(start) > extent) return Infinity;
+      continue;
+    }
+    const mid = -start / speed,
+      half = extent / Math.abs(speed);
+    near = Math.max(near, mid - half);
+    far = Math.min(far, mid + half);
+  }
+  return near <= far ? near : Infinity;
 }

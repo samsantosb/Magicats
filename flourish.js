@@ -1,4 +1,6 @@
 import {
+  wallShape,
+  wallDepth,
   daylight,
   delivery,
   clearDistance,
@@ -340,12 +342,30 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
           true,
         );
       } else if (magic.type === "wall") {
-        seal(
-          ...screen(c.x + 2.6 * Math.sin(angle), c.y + 2.6 * Math.cos(angle)),
-          u * (1.25 + magic.ids.length * 0.38) * scale,
-          magic.color,
-          t,
-        );
+        const w = wallShape(c, angle, magic.ids.length, scale);
+        ctx.save();
+        ctx.translate(...screen(w.x, w.y));
+        ctx.scale(u, u * ratio);
+        ctx.rotate(-angle);
+        ctx.fillStyle = magic.color + "40";
+        ctx.fillRect(-w.size, -wallDepth, 2 * w.size, wallDepth * 2);
+        ctx.strokeStyle = "#fff1b5";
+        ctx.lineWidth = 0.045;
+        ctx.beginPath();
+        ctx.moveTo(-w.size, 0);
+        ctx.lineTo(w.size, 0);
+        ctx.stroke();
+        for (const k of [-1, 0, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(k * w.size, -0.18);
+          ctx.lineTo(k * w.size + 0.1, 0);
+          ctx.lineTo(k * w.size, 0.18);
+          ctx.lineTo(k * w.size - 0.1, 0);
+          ctx.closePath();
+          ctx.fillStyle = "#fff2b9";
+          ctx.fill();
+        }
+        ctx.restore();
       } else {
         for (const offset of magic.type === "shards" ? fanAngles : [0]) {
           const a = angle + offset;

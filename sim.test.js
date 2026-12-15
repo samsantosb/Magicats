@@ -545,22 +545,23 @@ test("weather affects the whole arena with class exemptions", () => {
     assert.ok(!t.stormDrag && !t.scorched);
   }
 });
-test("angel steals life, demon spends once per attack and never self kills", () => {
+test("angel steals life, demon attacks freely even at low health", () => {
   const a = practice(2),
     b = practice(3);
   for (const s of [a, b]) {
     s.cats[0].hp = 70;
     cast(s, 10);
     cast(s, 1);
-    assert.equal(s.cats[0].cd, 4);
+    assert.equal(s.cats[0].cd, s === a ? 4 : 3);
   }
   assert.ok(a.cats[0].hp > 70);
-  assert.equal(b.cats[0].hp, 65);
+  assert.equal(b.cats[0].hp, 70);
   assert.ok(b.cats[1].taken > a.cats[1].taken);
   b.cats[0].hp = 5;
   b.cats[0].cd = 0;
   cast(b, 1);
-  assert.equal(b.cats[1].hits, 1);
+  assert.equal(b.cats[1].hits, 2);
+  assert.equal(b.cats[0].hp, 5);
 });
 test("armor lasts until destroyed and melee does not charge elements", () => {
   const s = start(0, [5, 3]),
@@ -731,4 +732,46 @@ test("local play preserves full rollback simulation with one render frame", () =
   assert.equal(a.frames.size, 0);
   assert.equal(seasonAt(0, 2), 2);
   assert.equal(seasonAt(2700, 2), 0);
+});
+import { wallEntry, wallPoint, clearDistance } from "./geometry.js";
+import { signatureCats } from "./breeds.js";
+test("mages start with distinct valid appearances", () => {
+  assert.equal(new Set(signatureCats).size, 7);
+  assert.ok(signatureCats.every((k) => appearance(k) === k));
+});
+test("stone wall has straight ends and blocks enemy fire only", () => {
+  const s = practice(0);
+  cast(s, 4);
+  const w = s.effects.find((e) => e.type === "wall");
+  const c = s.cats[0];
+  assert.ok(w);
+  assert.ok(Math.abs(w.x - c.x - 2.6) < 1e-8);
+  for (const angle of [0, Math.PI / 2, Math.PI / 4]) {
+    w.angle = angle;
+    const dx = Math.sin(angle),
+      dy = Math.cos(angle);
+    for (const k of [0, -0.98, 0.98, 1.02, -1.02]) {
+      const [x, y] = wallPoint(w, k);
+      const start = { x: x - 2 * dx, y: y - 2 * dy, team: 1 - w.team };
+      const distance = wallEntry(w, start, dx, dy);
+      if (Math.abs(k) > 1) assert.equal(distance, Infinity);
+      else {
+        assert.ok(Math.abs(distance - 1.6) < 1e-8);
+        assert.ok(Math.abs(clearDistance(s, start, angle, 4) - 1.6) < 1e-8);
+        assert.equal(clearDistance(s, { ...start, team: w.team }, angle, 4), 4);
+      }
+    }
+  }
+});
+test("demon's shadow beam overheats only after twelve shots", () => {
+  const s = practice(3),
+    c = s.cats[0];
+  cast(s, 10);
+  for (let i = 0; i < 12; i++) {
+    while (c.cd > 0) cast(s, 0);
+    assert.equal(c.slots[0].lock, 0);
+    cast(s, 1);
+  }
+  assert.ok(c.slots[0].lock);
+  assert.equal(c.hp, c.max);
 });

@@ -1,4 +1,6 @@
 import {
+  wallShape,
+  wallEntry,
   arenaRadius,
   trunks,
   separate,
@@ -391,9 +393,9 @@ export const ultimates = [
   [
     "Pacto do eclipse",
     21,
-    "Forma demoníaca por 6 s. Recargas −70%, dano +30%. Cada ataque custa 5 HP.",
+    "Forma demoníaca por 1,5 s. Dano +45%, recargas −80% e 12 cargas de Sombra.",
     "#eb83ff",
-    360,
+    90,
   ],
   [
     "Vendaval",
@@ -459,7 +461,8 @@ function special(s, c) {
 function climate(s) {
   let mask = 0;
   for (const c of s.cats) {
-    if (c.form) c.form--;
+    if (c.form && !--c.form && c.skin === 3)
+      c.slots[0].uses = c.slots[0].uses.slice(-(heatLimit - 1));
     if (!c.hp) c.form = 0;
     if (c.form && [0, 1, 4].includes(c.skin)) mask |= 1 << c.skin;
   }
@@ -534,7 +537,10 @@ function pulse(s, e) {
   if (e.type === "sphere") {
     e.x += e.dx;
     e.y += e.dy;
-    if (blocked(s, owner, e.x, e.y) || Math.hypot(e.x, e.y) > radius + 1) {
+    if (
+      blocked(s, owner, e.x, e.y, e.dx, e.dy) ||
+      Math.hypot(e.x, e.y) > radius + 1
+    ) {
       e.life = 1;
       return;
     }
@@ -787,7 +793,7 @@ function hit(c, t, p) {
       (((damage *
         stab(c.skin, p.ids) *
         seasonBoost(c.season, p.ids) *
-        (c.form && c.skin === 3 ? 1.3 : 1) *
+        (c.form && c.skin === 3 ? 1.45 : 1) *
         (c.weather & 1 && (has(7) || has(1)) ? 1.25 : 1) *
         (c.weather & 16 && (has(8) || has(1)) ? 1.25 : 1) *
         builds[c.skin].power) /
@@ -867,14 +873,14 @@ function hit(c, t, p) {
     restore(c, Math.round(dealt * (p.beam ? 0.3 : 0.35)));
   t.tint = p.color || colors[p.ids[0]];
 }
-function blocked(s, c, x, y) {
+function blocked(s, c, x, y, dx = 0, dy = 0) {
   return (
     trunks.some((t) => Math.hypot(x - t.x, y - t.y) <= t.size) ||
     s.effects.some(
       (w) =>
         w.type === "wall" &&
         w.team !== c.team &&
-        Math.hypot(w.x - x, w.y - y) < w.size,
+        wallEntry(w, { x: x - dx, y: y - dy }, dx, dy) <= 1,
     )
   );
 }
@@ -940,14 +946,8 @@ function launch(s, c, i, p, ax, ay) {
     return;
   }
   if (p.type === "wall") {
-    effect(
-      s,
-      { x: c.x + dx * 2.6, y: c.y + dy * 2.6, angle: c.angle },
-      p,
-      "wall",
-      (1.25 + n * 0.38) * scale,
-      134,
-    );
+    const wall = wallShape(c, c.angle, n, scale);
+    effect(s, wall, p, "wall", wall.size, 134);
     s.effects.at(-1).team = c.team;
     c.cd = 28;
     return;
@@ -1052,6 +1052,8 @@ function launch(s, c, i, p, ax, ay) {
 export const heatLimit = 6,
   heatWindow = 4 * 60,
   lockTicks = 3 * 60;
+export const capacity = (c, index) =>
+  c.skin === 3 && c.form && index === 0 ? 12 : heatLimit;
 export function locked(c, code) {
   return [...String(Math.abs(code))].some((k) => c.slots[k - 1]?.lock > 0);
 }
@@ -1068,7 +1070,7 @@ function charge(c, cast, t) {
     const slot = c.slots[key - 1];
     if (slot.lock) continue;
     slot.uses.push(t);
-    if (slot.uses.length >= heatLimit) {
+    if (slot.uses.length >= capacity(c, key - 1)) {
       slot.lock = lockTicks;
       slot.uses.length = 0;
     }
@@ -1188,14 +1190,6 @@ export function step(s, inputs) {
           !canMark(s, c, s.cats[target], magic.range))
       )
         return;
-      if (
-        c.skin === 3 &&
-        c.form &&
-        !["ward", "veil", "dash", "heal", "wall"].includes(magic.type)
-      ) {
-        if (c.hp <= 5) return;
-        c.hp -= 5;
-      }
       if (magic.type === "mark") {
         const t = s.cats[target];
         c.angle = Math.atan2(t.x - c.x, t.y - c.y);
@@ -1217,7 +1211,7 @@ export function step(s, inputs) {
       c.cd = Math.ceil(
         c.cd *
           (c.buff === 1 ? 0.7 : 1) *
-          (transformed(c) ? 0.3 : 1) *
+          (c.form && c.skin === 3 ? 0.2 : transformed(c) ? 0.3 : 1) *
           (c.stormDrag ? 1.5 : 1),
       );
     }
@@ -1257,7 +1251,7 @@ export function step(s, inputs) {
     p.x += p.dx;
     p.y += p.dy;
     const c = s.cats[p.i];
-    if (blocked(s, c, p.x, p.y)) {
+    if (blocked(s, c, p.x, p.y, p.dx, p.dy)) {
       effect(s, p, p, "spark", 0.8);
       return false;
     }

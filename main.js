@@ -1,4 +1,12 @@
-import { breeds, appearance, botBreeds, portrait } from "./breeds.js";
+import {
+  breeds,
+  appearance,
+  botBreeds,
+  portrait,
+  signatureCats,
+  magePortrait,
+  validBreed,
+} from "./breeds.js";
 import { delivery, clearDistance, walkable, steer } from "./geometry.js";
 import { setupAudio, resetSounds, sounds } from "./audio";
 import {
@@ -23,7 +31,7 @@ import { flourish } from "./flourish";
 
 import Peer from "peerjs";
 import {
-  heatLimit,
+  capacity,
   lockTicks,
   locked,
   classes,
@@ -39,20 +47,38 @@ import {
 } from "./sim";
 import { preview, arena, draw, screen, track } from "./art";
 const $ = (id) => document.getElementById(id);
-let breed = 0,
+const catsByMage = signatureCats.map((fallback, id) => {
+  try {
+    const value =
+      localStorage.getItem("magicats.breed." + id) ??
+      (id === 0 ? localStorage.getItem("magicats.breed") : null);
+    if (value !== null && validBreed(Number(value))) return Number(value);
+  } catch {}
+  return fallback;
+});
+let breed = catsByMage[0],
   looks = [];
-try {
-  breed = appearance(Number(localStorage.getItem("magicats.breed")));
-} catch {}
+function paintMage(button, id) {
+  const [name, coat, fur] = classes[id],
+    kind = catsByMage[id];
+  button.title = name + " Mage · " + breeds[kind].name;
+  button.setAttribute("aria-label", button.title);
+  button.innerHTML = magePortrait(kind, coat, fur, glyph(affinity[id]));
+}
+function showCat() {
+  breed = catsByMage[skin];
+  $("breedName").textContent = breeds[breed].name;
+  for (const [j, button] of [...$("breeds").children].entries())
+    button.setAttribute("aria-pressed", String(breed === j));
+  preview(skin, breed);
+}
 function chooseBreed(i) {
   if (peer) return;
-  breed = i;
-  $("breedName").textContent = breeds[i].name;
-  for (const [j, button] of [...$("breeds").children].entries())
-    button.setAttribute("aria-pressed", String(i === j));
-  preview(skin, breed);
+  catsByMage[skin] = i;
+  paintMage($("skins").children[skin], skin);
+  showCat();
   try {
-    localStorage.setItem("magicats.breed", String(i));
+    localStorage.setItem("magicats.breed." + skin, String(i));
   } catch {}
 }
 for (const [i, { name }] of breeds.entries()) {
@@ -160,13 +186,8 @@ function buttons(id, data, select) {
       for (let x of $(id).children) x.classList.toggle("on", x === b);
       select(i);
     };
-    if (id === "skins") {
-      let [name, c, f] = item;
-      b.title = name + " Mage";
-      b.innerHTML = '<svg viewBox="0 0 60 60"></svg>';
-      const portrait = b.querySelector("svg");
-      portrait.innerHTML = `<circle cx="30" cy="30" r="28" fill="${c}"/><path d="M9 16L23 23Q30 20 37 23L51 16L49 38Q30 60 11 38Z" fill="${f}" stroke="#482735" stroke-width="1.6"/><path d="M13 21L20 25L14 28ZM47 21L40 25L46 28Z" fill="#ec8a79"/><path d="M9 23Q30 -5 51 23Q30 31 9 23" fill="${c}" stroke="#ffd993" stroke-width="1.6"/><g color="#fff3c6" transform="translate(21 9) scale(.45)">${glyph(affinity[i]).replace("viewBox=", 'width="40" height="40" viewBox=')}</g><g fill="#211933"><ellipse cx="21" cy="33" rx="3" ry="4.5"/><ellipse cx="39" cy="33" rx="3" ry="4.5"/><path d="M27 37H33L30 40Z"/></g><g fill="white"><circle cx="20" cy="31" r="1.3"/><circle cx="38" cy="31" r="1.3"/></g><path d="M4 35L16 37M4 41L16 39M56 35L44 37M56 41L44 39" stroke="#372134" stroke-width="1.3"/>`;
-    } else b.textContent = item;
+    if (id === "skins") paintMage(b, i);
+    else b.textContent = item;
     $(id).append(b);
     if (!i) b.click();
   });
@@ -221,7 +242,7 @@ function powers(id) {
 }
 buttons("skins", classes, (i) => {
   skin = i;
-  preview(i, breed);
+  showCat();
   const b = builds[i],
     p = passives[i],
     u = ultimates[i];
@@ -456,7 +477,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v13-" + code,
+  let id = "magicats-sam-v14-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -861,7 +882,8 @@ function hud(s, now) {
     if (held && (held === meleeCode ? !c.armor : locked(c, held))) held = 0;
     queue = [...queue].filter((k) => !locked(c, k)).join("");
     c.slots.forEach(({ lock, uses }, i) => {
-      const node = $("keys").children[i];
+      const node = $("keys").children[i],
+        heatLimit = capacity(c, i);
       node.classList.toggle("locked", !!lock);
       node.style.setProperty(
         "--fill",
@@ -871,7 +893,9 @@ function hud(s, now) {
       node.classList.toggle("hot", !lock && uses.length >= heatLimit - 1);
       node.querySelector("strong").textContent = lock
         ? (Math.ceil(lock / (transformed(c) ? 24 : 6)) / 10).toFixed(1) + "s"
-        : "";
+        : heatLimit === 12
+          ? String(heatLimit - uses.length)
+          : "";
     });
     const cmd = Number(queue || builds[skin].basic);
     $("slots").textContent =

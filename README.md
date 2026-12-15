@@ -8,7 +8,7 @@ Use Node 22, rode `npm ci` e `npm run dev`. Para validar, rode `npm test` e `npm
 
 ## Partidas
 
-Escolha o visual em **Seu gato**. O navegador guarda a escolha para a próxima partida. Os nove visuais combinam com qualquer classe sem alterar atributos, colisões ou magias. A sala sincroniza os visuais antes do duelo e os preserva na revanche.
+Escolha o visual em **Gato deste mago**. O navegador guarda a escolha de cada mago para a próxima partida. Os nove visuais combinam com qualquer classe sem alterar atributos, colisões ou magias. A sala sincroniza os visuais antes do duelo e os preserva na revanche.
 
 Escolha o mago e o modo. Treine com bots ou crie uma sala e compartilhe o código com os outros participantes. O anfitrião inicia com o número exato de jogadores. No 2v2, as posições 1 e 3 enfrentam 2 e 4. A partida acaba com uma equipe sobrevivente ou empate aos 90 segundos.
 
@@ -64,7 +64,7 @@ O ciclo visual dura 90 s. Aos 30 s há um aviso de Lua Cheia. A relíquia surge 
 
 Com 12 ou 21, mire sobre o adversário e pressione Q ou clique esquerdo para lançar uma magia que segue o alvo. Com 24 ou 42, o acerto também prende por 0,65 s. Troncos e paredes impedem a marcação. Disparos em linha podem percorrer as 72 unidades da arena se o caminho estiver livre.
 
-Espaço ativa a especial. Blue invoca chuva que regenera sua vida e desacelera os demais. Red queima os outros gatos e reduz a defesa deles em 20%. Wind atrapalha o movimento e as recargas dos gatos de outras classes. Esses efeitos também podem atingir aliados. White e Dark aceleram as conjurações, com roubo de vida para White e dano extra em troca de vida para Dark. Terra ganha 65 de vida máxima até a armadura quebrar. Enquanto isso, o clique esquerdo golpeia de perto e Q ainda lança magias. Forest dispara um feixe solar que segue o cursor por 4 s, atravessa cobertura e rouba vida.
+Espaço ativa a especial. Blue invoca chuva que regenera sua vida e desacelera os demais. Red queima os outros gatos e reduz a defesa deles em 20%. Wind atrapalha o movimento e as recargas dos gatos de outras classes. Esses efeitos também podem atingir aliados. White e Dark aceleram as conjurações, com roubo de vida para White e 45% de dano extra, 80% de redução de recarga comum e 12 cargas de Sombra sem custo de vida durante 1,5 s para Dark. Terra ganha 65 de vida máxima até a armadura quebrar. Enquanto isso, o clique esquerdo golpeia de perto e Q ainda lança magias. Forest dispara um feixe solar que segue o cursor por 4 s, atravessa cobertura e rouba vida.
 
 A estação muda a cada 22,5 s. Magias com pelo menos um elemento favorecido recebem 12% de dano extra. A primavera favorece folha e luz, o verão favorece fogo e raio, o outono favorece pedra, sombra e ar e o inverno favorece água e gelo.
 
@@ -75,3 +75,5 @@ Segure Q ou o botão esquerdo para repetir disparos direcionais até o elemento 
 A estação inicial varia entre partidas. O treino começa na primavera. Partidas locais guardam só o quadro anterior para interpolação. Salas online preservam o histórico de rollback.
 
 Use `node balance.mjs` para simular 672 duelos de bots com sete classes, quatro estações iniciais, quatro ângulos de saída e troca de lados. A taxa de vitória mede também as decisões dos bots.
+
+As muralhas de pedra se erguem em linha reta, perpendicular à mira, a 2,6 unidades do mago. Bloqueiam disparos inimigos. É possível acertar por fora das pontas.

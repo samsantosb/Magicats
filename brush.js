@@ -1,3 +1,4 @@
+import { wallPoint } from "./geometry.js";
 import { zones } from "./patterns.js";
 // Closed, tapered brush strokes in screen space. Position and phase come from simulation ticks.
 import { screen } from "./art";
@@ -180,30 +181,35 @@ function basalt(x, y, r, a, c, ice = false) {
     }
   });
 }
-function wall(e, x, y, r, age, u) {
+function wall(e, age, u) {
   const c = pigment(e, 6),
     ice = e.ids?.includes(0);
-  oval(x, y, r, r * 0.79, "#40284750");
-  for (let j = 0; j < 14; j++) {
-    const a = pi * -0.5 + ((j % 2 ? 1 : -1) * Math.ceil(j / 2) * tau) / 14;
-    const f = Math.min(1, Math.max(0, (age - j * 0.44 + 1) / 10), e.life / 14);
+  const half = Math.ceil(e.size / 0.84),
+    facing = sin(e.angle) > 0 ? -1 : 1;
+  const span = e.size - 0.28;
+  for (let j = -half; j <= half; j++) {
+    const k = (facing * j) / half;
+    const [px, py] = screen(...wallPoint(e, (k * span) / e.size));
+    const f = Math.min(
+      1,
+      Math.max(0, (age - Math.abs(j) * 1.7 + 1) / 9),
+      e.life / 13,
+    );
+    const rise = 1 - (1 - f) ** 3 + 0.09 * sin(pi * f);
     const h =
-      (1 - (1 - f) ** 3 + 0.12 * sin(pi * f)) *
-      (0.39 + 0.1 * cos(j * 7) + 0.035 * sin(j + age * 0.12));
-    const px = x + r * cos(a) * 0.91,
-      py = y + r * sin(a) * 0.71;
-    basalt(px, py, r * h, 0.22 * cos(a), c, ice);
-    if (f < 1) puff(px, py, u * 0.44 * sin(pi * f), "#f2cf97a0", a);
+      u * (0.78 + 0.12 * cos(j * 2.56) + 0.08 * (1 - Math.abs(k))) * rise;
+    oval(px, py, u * 0.53 * rise, u * 0.28 * rise, "#40284766");
+    basalt(px, py, h, k * 0.08, c, ice);
+    if (f < 1) puff(px, py, u * 0.48 * sin(pi * f), "#f2cf97a0", j);
     else if (j % 2)
       petal(
         px,
-        py - r * h * (1.8 + 0.23 * sin(a + age * 0.12)),
-        u * 0.16,
-        a + age * 0.1,
+        py - h * (1.85 + 0.21 * sin(j + age * 0.12)),
+        u * 0.14,
+        j + age * 0.1,
         c,
       );
   }
-  swirl(x, y, r, 0.79, age * 0.045, u * 0.054, c);
 }
 // Travelling, branching discharges. Rebuild at cel cadence while the light
 // envelope and moving front interpolate on every frame.
@@ -960,7 +966,7 @@ export function paintMagic(ctx, s, e, u, sub) {
     torrent(e, u, age);
   if (areas.includes(e.type) && !["sphere", "void"].includes(e.type))
     fieldArt(e, age, u);
-  if (e.type === "wall") wall(e, x, y, r, age, u);
+  if (e.type === "wall") wall(e, age, u);
   if (e.type === "clash") {
     scatter(x, y - u * 0.6, r, f, [
       colors.indexOf(e.color),
