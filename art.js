@@ -1,3 +1,4 @@
+import { trunks, daylight } from "./geometry.js";
 import * as T from "three";
 import { classes, colors, radius, areas } from "./sim";
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
@@ -451,27 +452,27 @@ for (let i = 0; i < 40; i++) {
     d = 38 + rand() * 2;
   tree(Math.sin(a) * d, Math.cos(a) * d, 3 + rand() * 4, i % 4 === 1);
 }
-for (const [x, z] of [
-  [-12, -8],
-  [12, 8],
-  [-12, 8],
-  [12, -8],
-  [0, -16],
-  [0, 16],
-  [-26, -12],
-  [26, -12],
-  [-12, 24],
-  [12, 24],
-  [0, 30],
-  [-30, 2],
-  [30, 2],
-  [-11, -24],
-  [11, -24],
-  [-18, 0],
-  [18, 0],
-]) {
-  tree(x, z, 3.9, z * x >= 0);
-  tree(x + 1.55, z + 0.85, 2.4, z * x < 0);
+for (const { x, y: z, size } of trunks) {
+  const roots = group(stage, x, 0.04, z);
+  disc(roots, "#594335", 0.57, 0.49, 1.18, 0.68, 8);
+  for (let j = 0; j < 5; j++) {
+    const a = j * 1.257 + x;
+    const root = shape(
+      roots,
+      j % 2 ? "#665338" : "#775a3d",
+      0.39 * Math.sin(a),
+      0.16,
+      0.39 * Math.cos(a),
+      0.19,
+      0.28,
+      0.59,
+      "rock",
+    );
+    root.rotation.y = a;
+    root.rotation.x = 0.29;
+  }
+  ring(roots, "!#f3d28f", 0.05, size, 0.027);
+  tree(x, z + 0.37, 4.35, z * x >= 0);
 }
 const blades = new T.InstancedMesh(
   new T.OctahedronGeometry(),
@@ -720,6 +721,14 @@ export function draw(s, time) {
   stage.visible = playing;
   if (playing) {
     paint(s);
+    const { night, dusk } = daylight(s.t);
+    field.material.color.setRGB(
+      1 - 0.82 * night,
+      1 - 0.69 * night - 0.18 * dusk,
+      1 - 0.32 * night - 0.31 * dusk,
+    );
+    blades.material.color.copy(field.material.color);
+
     grove.forEach((g) => {
       const near = s.cats.some(
         (c) =>
@@ -729,6 +738,7 @@ export function draw(s, time) {
           Math.abs(c.y - g.parent.position.z + g.scale.y * 0.46) <
             g.scale.y * 0.8,
       );
+      g.material.color.copy(field.material.color);
       g.rotation.z = 0.019 * Math.sin(time * 1.5 + g.parent.position.x);
       g.material.opacity += ((near ? 0.21 : 1) - g.material.opacity) * 0.34;
     });

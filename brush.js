@@ -1,3 +1,4 @@
+import { zones } from "./patterns.js";
 // Closed, tapered brush strokes in screen space. Position and phase come from simulation ticks.
 import { screen } from "./art";
 import { charms } from "./sim";
@@ -114,10 +115,15 @@ function torrent(e, u, age) {
   const dx = sin(a),
     dy = cos(a) * 0.79;
   const f = age / e.total,
-    reach = Math.min(1, 0.32 + f * 4);
+    reach = Math.min(1, 0.75 + f * 4);
   const length = Math.hypot(dx, dy) * r;
   const t = age * 0.63;
-  local(x, y, Math.atan2(dy, dx), () => {
+  const directed = e.type === "bolt" || e.type === "beam";
+  local(x, y, directed ? Math.atan2(dy, dx) : 0, () => {
+    if (!directed) {
+      g.scale(1, 0.79);
+      g.rotate(pi / 2 - a);
+    }
     g.globalAlpha *= Math.min(1, (1 - f) * 2.6);
     if (e.type === "bolt" || e.type === "beam") {
       const lightning = e.type === "bolt";
@@ -211,6 +217,137 @@ function vortex(x, y, r, t, c, dark) {
   oval(x, y, r * 0.32, r * 0.32, dark ? "#170f2e" : paper);
   swirl(x, y, r * 0.34, 1, t, r * 0.05, paper);
 }
+// Drive the brushwork from the very same lobes and impact ticks as damage.
+function fieldArt(e, age, u) {
+  const phase = age % 24,
+    fall = Math.max(0, 1 - phase / 18),
+    impact = Math.max(0, 1 - Math.abs(phase - 18) / 6);
+  const nodes = zones(e, age),
+    t = age * 0.12,
+    c = e.color;
+  nodes.forEach((node, i) => {
+    const [x, y] = screen(node.x, node.y),
+      r = node.size * u,
+      a = t + i * 2.4;
+    if (
+      x < -2 * r ||
+      x > innerWidth + 2 * r ||
+      y < -r ||
+      y > innerHeight + 8 * u
+    )
+      return;
+    if (phase >= 18)
+      swirl(
+        x,
+        y,
+        r * Math.sqrt((phase - 18) / 6),
+        0.79,
+        a,
+        u * 0.075,
+        paper,
+        6.1,
+      );
+    switch (e.type) {
+      case "meteor":
+      case "caldera":
+        if (fall)
+          fire(x + u * fall * 2.8, y - u * fall * 6, r * 0.32, 2, t * 3 + i);
+        else burst(x, y, r, (phase - 18) / 6, "#ffa344");
+        break;
+      case "storm":
+      case "fork": {
+        const arc = curve(15, (k) => [
+          x +
+            u *
+              (k * 0.7 +
+                0.26 * sin(k * 52 + i + Math.floor(age / 3)) * sin(k * pi)),
+          y - u * k * (3 + impact * 2),
+        ]);
+        stroke(arc, u * (0.06 + 0.19 * impact), c, 0.24);
+        stroke(arc, u * 0.055, paper, 0.13);
+        break;
+      }
+      case "crag":
+      case "blizzard":
+      case "prism": {
+        const ice = e.type !== "crag";
+        for (let j = -1; j <= 1; j++) {
+          const h =
+            r * (0.38 + 0.47 * impact + 0.15 * cos(a) - 0.09 * Math.abs(j));
+          shard(
+            x + j * r * 0.44,
+            y - h * 0.54,
+            h,
+            pi / 2 + j * 0.38,
+            ice ? "#45cffa" : "#915538",
+          );
+        }
+        if (ice) swirl(x, y - r * 0.5, r, 0.46, a, u * 0.058, "#ceffff");
+        break;
+      }
+      case "cyclone":
+        for (let j = 0; j < 8; j++)
+          swirl(
+            x + r * 0.22 * sin(a + j * 0.4),
+            y - j * u * 0.37,
+            r * (0.24 + j * 0.1),
+            0.42,
+            a * 3 + j,
+            u * 0.07,
+            j % 2 ? paper : c,
+          );
+        break;
+      case "rain":
+        for (let j = 0; j < 3; j++) {
+          const f = (age / 12 + j / 3 + i * 0.21) % 1;
+          shard(
+            x + r * (j - 1) * 0.46 + f * u * 0.6,
+            y - u * 3 * f,
+            u * 0.36,
+            -1.36,
+            "#44bcff",
+          );
+          swirl(x, y, r * f, 0.62, a, u * 0.06, paper);
+        }
+        break;
+      case "sun":
+      case "halo": {
+        const grad = g.createLinearGradient(x, y - u * 5, x, y);
+        grad.addColorStop(0, "#ffec7a00");
+        grad.addColorStop(1, "#ffffa6d9");
+        stroke(
+          [
+            [x + u, y - u * 5],
+            [x, y],
+          ],
+          r * (0.2 + impact * 0.25),
+          grad,
+          0.1,
+        );
+        for (let j = 0; j < 4; j++)
+          shard(x, y - r * 0.52, r * 0.55, a + (j * pi) / 2, "#ffcc52");
+        break;
+      }
+      case "scythe":
+        swirl(x, y, r, 0.7, a, u * 0.25, "#5b1779");
+        swirl(x, y, r * 0.9, 0.7, a, u * 0.08, "#f7aaff");
+        break;
+      default:
+        for (let j = 0; j < 5; j++) {
+          const b = a * 0.4 + (j * tau) / 5;
+          oval(
+            x + cos(b) * r * 0.39,
+            y + sin(b) * r * 0.33 - r * 0.38,
+            r * 0.36,
+            r * 0.14,
+            j % 2 ? "#ffdfdb" : "#aaffbb",
+            b,
+          );
+        }
+        glow(x, y - r * 0.4, r * 0.6, "#fff279");
+    }
+  });
+}
 export function paintMagic(ctx, s, e, u, sub) {
   g = ctx;
   const age = e.total - e.life + sub,
@@ -223,45 +360,7 @@ export function paintMagic(ctx, s, e, u, sub) {
   g.globalAlpha = Math.min(1, (1 - f) * 6);
   if (["bolt", "beam", "cone", "steam", "gust"].includes(e.type))
     torrent(e, u, age);
-  if (["storm", "crag", "cyclone"].includes(e.type)) {
-    const phase = (age % 24) / 24;
-    swirl(x, y, r, 0.79, t, 3, c, 6.25);
-    for (let i = 0; i < 9; i++) {
-      const a = (i * tau) / 9 + t * 0.23,
-        px = x + r * cos(a) * 0.76,
-        py = y + r * sin(a) * 0.6;
-      if (e.type === "storm") {
-        if ((i + Math.floor(age / 24)) % 3 === 0) {
-          const arc = curve(12, (k) => [
-            px + u * (0.65 * k + 0.22 * sin(k * 43 + i + Math.floor(age / 3))),
-            py - r * 1.6 * k,
-          ]);
-          stroke(arc, 5, c, 0.55);
-          stroke(arc, 2, paper, 0.5);
-          glow(px, py, 26, c);
-        }
-      } else if (e.type === "crag") {
-        const h = u * (0.4 + Math.sin(phase * pi));
-        const crack = curve(9, (k) => [
-          x + (px - x) * k + u * 0.17 * sin(k * 25),
-          y + (py - y) * k + u * 0.12 * cos(k * 19),
-        ]);
-        stroke(crack, 4, "#783726");
-        stroke(crack, 1.6, "#ffc778");
-        shard(px, py - h * 0.54, h, -pi / 2, "#985940");
-      } else
-        swirl(
-          x,
-          y - i * u * 0.28,
-          r * (0.55 + i * 0.05),
-          0.45,
-          t + i * 0.54,
-          u * 0.085,
-          i % 2 ? c : paper,
-          4,
-        );
-    }
-  }
+  if (e.ids && e.type !== "sphere" && e.type !== "void") fieldArt(e, age, u);
   if (e.type === "spark") burst(x, y - u * 0.4, r, f, c);
   if (["nova", "heal", "veil", "dash", "blessing"].includes(e.type)) {
     for (let j = 0; j < 5; j++) {
@@ -353,63 +452,19 @@ export function paintMagic(ctx, s, e, u, sub) {
     swirl(x, h, r * 0.96, 1, t + 2, 5, c);
     oval(x - r * 0.5, h - r * 0.64, r * 0.25, r * 0.11, paper, -0.6);
   }
-  if (e.type === "meteor" || e.type === "firefall") {
-    const global = e.type === "firefall";
-    if (global && age < 60) {
+  if (e.type === "firefall") {
+    if (age < 60) {
       g.fillStyle = "#ef4c2330";
       g.fillRect(0, 0, innerWidth, innerHeight);
     } else
-      for (let j = 0; j < (global ? 40 : 9); j++) {
-        const p = ((age + (global ? j * 9 : (j % 3) * 2)) % 24) / 24;
-        const a =
-          j * 2.4 +
-          Math.floor((age + (global ? j * 9 : (j % 3) * 2)) / 24) * 1.1;
-        const px = global
-          ? innerWidth * ((j * 0.618) % 1)
-          : x + r * 0.86 * cos(a) * Math.sqrt(j / 9);
-        const py = global
-          ? innerHeight * ((j * 0.317) % 1)
-          : y + r * 0.68 * sin(a) * Math.sqrt(j / 9);
-        const fall = Math.max(0, 1 - p / 0.75);
+      for (let j = 0; j < 40; j++) {
+        const phase = ((age + j * 9) % 24) / 24,
+          fall = Math.max(0, 1 - phase / 0.75),
+          px = innerWidth * ((j * 0.618) % 1),
+          py = innerHeight * ((j * 0.317) % 1);
         if (fall)
-          fire(
-            px + u * 2.4 * fall,
-            py - u * 7 * fall,
-            u * (global ? 0.21 : 0.34),
-            1.9,
-            t + j,
-          );
-        else burst(px, py, u * 1.52, (p - 0.75) * 4, c);
-      }
-  }
-  if (["blizzard", "rain", "garden", "sun"].includes(e.type)) {
-    for (let j = 0; j < 6; j++)
-      swirl(
-        x,
-        y - j * u * 0.23,
-        r * (1 - 0.07 * j),
-        0.74,
-        j + t,
-        u * 0.065,
-        j % 2 ? paper : c,
-        2.8,
-      );
-    if (e.type === "sun")
-      for (let i = 0; i < 9; i++) {
-        const px = x + cos(i * 2.4 + t * 0.26) * r * 0.7;
-        const grad = g.createLinearGradient(px, y - r * 2, px, y);
-        grad.addColorStop(0, "#fffddb00");
-        grad.addColorStop(1, "#fff799b0");
-        stroke(
-          [
-            [px + r * 0.38, y - r * 2],
-            [px + r * 0.18, y - r],
-            [px, y],
-          ],
-          u * 0.28,
-          grad,
-          0.23,
-        );
+          fire(px + u * 2.4 * fall, py - u * 7 * fall, u * 0.21, 1.9, t + j);
+        else burst(px, py, u * 1.52, (phase - 0.75) * 4, c);
       }
   }
   g.restore();
@@ -424,7 +479,36 @@ export function drawItems(ctx, s, u) {
     swirl(x, y, u, 0.66, t, 2.3, color);
     if (item.ready > s.t) continue;
     glow(x, h, u * 1.25, color);
-    if (item.kind === 3) {
+    if (item.kind === 7) {
+      for (let j = 0; j < 3; j++)
+        swirl(
+          x,
+          h,
+          u * (0.77 + j * 0.18),
+          0.82,
+          t + j * 2,
+          u * 0.058,
+          j === 1 ? "#fff3af" : "#ebbeff",
+        );
+      oval(x, h, u * 0.56, u * 0.56, "#fff9bd");
+      oval(x + u * 0.18, h - u * 0.11, u * 0.46, u * 0.46, "#635497");
+      for (let j = 0; j < 6; j++)
+        shard(
+          x + u * cos(t + (j * pi) / 3),
+          h + u * 0.82 * sin(t + (j * pi) / 3),
+          u * 0.18,
+          t + j,
+          paper,
+        );
+    } else if (item.kind >= 4) {
+      oval(x, h, u * 0.47, u * 0.47, "#213944");
+      g.save();
+      g.fillStyle = color;
+      g.textAlign = "center";
+      g.font = "bold " + u * 0.73 + "px system-ui";
+      g.fillText(["➤", "⬟", "✚"][item.kind - 4], x, h + u * 0.24);
+      g.restore();
+    } else if (item.kind === 3) {
       local(x, h, 0, () => {
         g.fillStyle = color;
         g.beginPath();
@@ -631,6 +715,21 @@ export function accents(ctx, s, u, sub) {
   for (const c of s.cats) {
     if (!c.hp) continue;
     const [x, y] = screen(c.x, c.y, 1);
+    if (c.reactionTime > 20) {
+      const f = 1 - c.reactionTime / 40;
+      if (c.reaction === "Vapor")
+        puff(x, y - u * f * 2, u * 0.86, "#dfffffa0", f * 4);
+      else if (c.reaction === "Estilhaço")
+        for (let i = 0; i < 10; i++)
+          shard(
+            x + u * 4 * f * cos(i * 2.4),
+            y + u * 4 * f * sin(i * 2.4),
+            u * 0.35,
+            i * 2.4,
+            "#80dfff",
+          );
+      else swirl(x, y, u * 4 * f, 0.7, tau * f, 3, paper);
+    }
     if (c.burn)
       for (let j = 0; j < 4; j++)
         fire(

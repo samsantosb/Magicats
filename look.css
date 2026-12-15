@@ -755,3 +755,28 @@ main {
 #radar i {
   z-index: 1;
 }
+
+#radar.closing::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: var(--safe);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #ffaddc;
+  box-shadow: 0 0 7px #cb55ff;
+}
+
+#radar.route::before {
+  content: "";
+  position: absolute;
+  left: var(--goal-x);
+  top: var(--goal-y);
+  width: 9px;
+  height: 9px;
+  border: 2px solid #92fff1;
+  box-shadow: 0 0 6px #112a38;
+  transform: translate(-50%, -50%) rotate(45deg);
+}

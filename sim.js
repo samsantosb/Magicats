@@ -1,3 +1,16 @@
+import {
+  trunks,
+  separate,
+  steer,
+  bodyRadius,
+  delivery,
+  clearDistance,
+  directedHit,
+  firstContact,
+  fanAngles,
+  shotTypes,
+  shotRadius,
+} from "./geometry.js";
 import { hybrids, zones } from "./patterns.js";
 export const elements = [
   "Gelo",
@@ -22,9 +35,11 @@ export const colors = [
   "#b5ffe5",
 ];
 
+export const affinity = [0, 3, 2, 4, 8, 6];
+export const stab = (skin, ids) => (ids.includes(affinity[skin]) ? 1.15 : 1);
 export const builds = [
   {
-    hp: 161,
+    hp: 177,
     def: 14,
     speed: 94,
     power: 94,
@@ -32,7 +47,7 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 133,
+    hp: 146,
     def: 4,
     speed: 103,
     power: 114,
@@ -40,7 +55,7 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 154,
+    hp: 169,
     def: 10,
     speed: 98,
     power: 88,
@@ -48,7 +63,7 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 140,
+    hp: 154,
     def: 6,
     speed: 100,
     power: 108,
@@ -56,7 +71,7 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 126,
+    hp: 139,
     def: 2,
     speed: 113,
     power: 100,
@@ -64,7 +79,7 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 182,
+    hp: 200,
     def: 18,
     speed: 82,
     power: 92,
@@ -87,6 +102,10 @@ export const charms = [
   ["Safira", "Recarga −30%", "#56dbff"],
   ["Âmbar", "Alcance e área +25%", "#ffe46c"],
   ["Coração", "Cura 30 HP", "#ff6283"],
+  ["Jade", "Movimento +25%", "#5affb0"],
+  ["Ametista", "Dano recebido −30%", "#db93ff"],
+  ["Pérola", "Regenera 4 HP/s", "#fff9d6"],
+  ["Lua cheia", "Especial e elementos prontos", "#fff4ab"],
 ];
 export function practice(skin) {
   const s = start(0, [skin, 0]);
@@ -104,6 +123,7 @@ export function practice(skin) {
   return s;
 }
 function hurt(t, damage) {
+  if (t.buff === 5) damage = Math.max(1, Math.round(damage * 0.7));
   const dealt = t.dummy ? damage : Math.min(t.hp, damage);
   t.hp = Math.max(0, t.hp - dealt);
   if (t.dummy && t.hp === 0) t.hp = 100;
@@ -112,7 +132,17 @@ function hurt(t, damage) {
   t.hits++;
   t.hit = 8;
 }
+export function safeRadius(s) {
+  return s.practice
+    ? radius
+    : Math.max(2, radius - (34 * Math.max(0, s.t - 3600)) / 1740);
+}
 function spawn(s) {
+  if (!s.practice && s.t === 1800)
+    s.items.push({ kind: 7, x: 0, y: 0, ready: 2100, expires: 3300 });
+  if (!s.practice && s.t >= 3600)
+    s.items = s.items.filter((d) => Math.hypot(d.x, d.y) < safeRadius(s));
+
   s.items = s.items.filter((d) => d.expires > s.t);
   if (s.t === s.nextHeart) {
     const a = ((s.seed % 360) * Math.PI) / 180;
@@ -133,18 +163,27 @@ function spawn(s) {
   s.items.push({
     x: Math.cos(a) * d,
     y: Math.sin(a) * d,
-    kind: Math.floor(roll() * 3),
+    kind: [0, 1, 2, 4, 5, 6][Math.floor(roll() * 6)],
     ready: s.t + 120,
     expires: s.t + 660,
   });
+  for (const tree of trunks) separate(s.items.at(-1), tree, 1.4);
   s.nextDrop += 1140 + Math.floor(roll() * 600);
 }
 function collect(s, c) {
+  if (c.buff === 6 && c.buffTime % 60 === 0) c.hp = Math.min(c.max, c.hp + 4);
   if (c.buffTime && !--c.buffTime) c.buff = -1;
   for (const drop of [...s.items]) {
     if (s.t < drop.ready || Math.hypot(c.x - drop.x, c.y - drop.y) > 1.15)
       continue;
-    if (drop.kind === 3) {
+    if (drop.kind === 7) {
+      c.ultimate = c.cd = 0;
+      for (const slot of c.slots) {
+        slot.uses = [];
+        slot.lock = 0;
+      }
+      c.moon = 120;
+    } else if (drop.kind === 3) {
       if (c.hp === c.max) continue;
       c.hp = Math.min(c.max, c.hp + 30);
     } else {
@@ -282,9 +321,9 @@ export const areas = [
   "cyclone",
   "sphere",
 ];
-export function aim(x, y, ax, ay) {
+export function aim(x, y, ax, ay, scale = 1) {
   const angle = Math.atan2(ax, ay),
-    d = Math.min(15, Math.hypot(ax, ay));
+    d = Math.min(17.5 * scale, Math.hypot(ax, ay));
   x += Math.sin(angle) * d;
   y += Math.cos(angle) * d;
   const k = Math.max(1, Math.hypot(x, y) / radius);
@@ -443,6 +482,13 @@ function resolveSpecial(s, e) {
   }
 }
 
+function restore(t, amount) {
+  const healed = Math.min(t.max - t.hp, amount);
+  if (healed <= 0 || !t.hp) return;
+  t.hp += healed;
+  t.healAmount = healed;
+  t.healTime = 24;
+}
 function pulse(s, e) {
   const age = e.total - e.life,
     owner = s.cats[e.owner];
@@ -461,14 +507,23 @@ function pulse(s, e) {
     const dx = e.x - t.x,
       dy = e.y - t.y,
       d = Math.hypot(dx, dy);
-    if (!patches.some((z) => Math.hypot(z.x - t.x, z.y - t.y) <= z.size))
+    if (
+      !patches.some(
+        (z) => Math.hypot(z.x - t.x, z.y - t.y) <= z.size + bodyRadius,
+      )
+    )
       continue;
     if (t.team === owner.team) {
       if (e.type === "sphere" && e.ids.includes(2) && e.life % 12 === 0)
-        t.hp = Math.min(t.max, t.hp + 6);
+        restore(t, 6);
 
-      if (e.type === "sun" && age % 24 === 18)
-        t.hp = Math.min(t.max, t.hp + 5 + (owner.skin === 2 ? 4 : 0));
+      if (e.type !== "sphere" && age % 24 === 18) {
+        if (e.ids.includes(2)) {
+          restore(t, 5 + (owner.skin === 2 ? 4 : 0));
+          t.confuse = 0;
+        }
+        if (e.ids.includes(7)) t.burn = 0;
+      }
       continue;
     }
     if (!t.dummy && !t.dodge && e.type === "void" && d > 0.25) {
@@ -653,21 +708,42 @@ function hit(c, t, p) {
   damage = Math.max(
     1,
     Math.round(
-      (((damage * (c.bless ? 1.2 : 1) * builds[c.skin].power) / 100) *
+      (((damage *
+        stab(c.skin, p.ids) *
+        (c.bless ? 1.2 : 1) *
+        builds[c.skin].power) /
+        100) *
         (100 - t.def)) /
         100,
     ),
   );
   if (t.guard && t.resist.some(has)) damage = Math.ceil(damage / 2);
-  if (t.wet && has(1)) {
-    damage += 10;
-    t.wet = 0;
-  }
+  const reaction =
+    t.freeze && has(6)
+      ? "Estilhaço"
+      : t.wet && has(1)
+        ? "Condução"
+        : t.wet && has(0)
+          ? "Congelamento"
+          : t.wet && has(6)
+            ? "Lama"
+            : t.burn && has(8)
+              ? "Labareda"
+              : (t.burn && has(7)) || (t.wet && has(3))
+                ? "Vapor"
+                : null;
+  damage += { Estilhaço: 14, Condução: 10, Labareda: 8 }[reaction] || 0;
   if (t.guard) {
     const blocked = Math.min(t.guard, damage);
     t.guard -= blocked;
     damage -= blocked;
     if (!damage) return;
+  }
+  if (reaction) {
+    t.reaction = reaction;
+    t.reactionTime = 40;
+    if (reaction === "Estilhaço") t.freeze = 0;
+    if (reaction === "Condução") t.wet = 0;
   }
   if (has(7) || has(0)) t.burn = 0;
   if (has(7) && !has(3) && !has(0)) t.wet = 180;
@@ -685,11 +761,20 @@ function hit(c, t, p) {
     if (!t.wet && !has(7)) t.burn = 90;
     t.wet = 0;
   }
+  if (reaction === "Lama") {
+    t.wet = 0;
+    t.slow = 120;
+  }
+  if (reaction === "Vapor") {
+    t.burn = t.wet = 0;
+    t.slow = Math.max(t.slow, 42);
+  }
+  if (reaction === "Labareda") t.burn = 135;
   if (has(4) && !t.clarity) {
     t.confuse = 42;
     t.clarity = 180;
   }
-  if (has(4) && c.hp) c.hp = Math.min(c.max, c.hp + 4);
+  if (has(4) && c.hp) restore(c, 4);
   if (c.hp && c.skin === 3 && !c.proc) {
     c.hp = Math.min(c.max, c.hp + 3);
     c.proc = 60;
@@ -698,11 +783,14 @@ function hit(c, t, p) {
   t.tint = p.color || colors[p.ids[0]];
 }
 function blocked(s, c, x, y) {
-  return s.effects.some(
-    (w) =>
-      w.type === "wall" &&
-      w.team !== c.team &&
-      Math.hypot(w.x - x, w.y - y) < w.size,
+  return (
+    trunks.some((t) => Math.hypot(x - t.x, y - t.y) <= t.size) ||
+    s.effects.some(
+      (w) =>
+        w.type === "wall" &&
+        w.team !== c.team &&
+        Math.hypot(w.x - x, w.y - y) < w.size,
+    )
   );
 }
 function launch(s, c, i, p, ax, ay) {
@@ -735,7 +823,7 @@ function launch(s, c, i, p, ax, ay) {
   }
   if (areas.includes(p.type)) {
     const moving = p.type === "sphere";
-    const target = moving ? c : aim(c.x, c.y, ax, ay);
+    const target = moving ? c : aim(c.x, c.y, ax, ay, scale);
     effect(
       s,
       target,
@@ -747,8 +835,8 @@ function launch(s, c, i, p, ax, ay) {
     Object.assign(s.effects.at(-1), {
       owner: i,
       angle: c.angle,
-      dx: dx * 0.24,
-      dy: dy * 0.24,
+      dx: dx * 0.28 * scale,
+      dy: dy * 0.28 * scale,
       ids: p.ids,
     });
     c.cd = moving ? 16 : 18;
@@ -775,20 +863,22 @@ function launch(s, c, i, p, ax, ay) {
     c.cd = 28;
     return;
   }
+  const shape = delivery(p, scale);
   if (p.type === "chain") {
     let origin = c;
     const struck = new Set();
     for (let bounce = 0; bounce < 3; bounce++) {
       let target,
-        range = (bounce ? 7 : 16) * scale;
+        range = bounce ? 7 * scale : shape.range;
       for (const t of s.cats) {
-        if (!t.hp || t.team === c.team || struck.has(t)) continue;
+        if (!t.hp || t.team === c.team || t.dodge || struck.has(t)) continue;
         const x = t.x - origin.x,
           y = t.y - origin.y,
           d = Math.hypot(x, y);
         if (
           d > range ||
-          (!bounce && (x * dx + y * dy < 0 || Math.abs(x * dy - y * dx) > 1))
+          (!bounce &&
+            (x * dx + y * dy < 0 || Math.abs(x * dy - y * dx) > shape.width))
         )
           continue;
         let clear = true;
@@ -803,7 +893,8 @@ function launch(s, c, i, p, ax, ay) {
         }
       }
       if (!target) {
-        if (!bounce) effect(s, c, p, "bolt", range);
+        if (!bounce)
+          effect(s, c, p, "bolt", clearDistance(s, c, c.angle, range));
         break;
       }
       effect(
@@ -822,9 +913,9 @@ function launch(s, c, i, p, ax, ay) {
     }
     return;
   }
-  if (["fireball", "orb", "root", "shards"].includes(p.type)) {
+  if (shape.shot) {
     const fan = p.type === "shards";
-    for (const offset of fan ? [-0.19, 0, 0.19] : [0]) {
+    for (const offset of fan ? fanAngles : [0]) {
       const speed = fan ? 0.46 : 0.34;
       s.shots.push({
         ...p,
@@ -834,30 +925,24 @@ function launch(s, c, i, p, ax, ay) {
         dx: Math.sin(c.angle + offset) * speed,
         dy: Math.cos(c.angle + offset) * speed,
         i,
-        life: Math.floor((21 * scale) / speed),
+        remaining: shape.range,
+        life: Math.ceil(shape.range / speed),
       });
     }
     return;
   }
-  const line = ["bolt", "beam"].includes(p.type),
-    cone = ["cone", "steam", "gust"].includes(p.type);
-  let range = (line ? 16 : cone ? p.range * 1.65 : p.range) * scale;
-  if (line || cone)
-    for (let r = 0.2; r < range; r += 0.2)
-      if (blocked(s, c, c.x + dx * r, c.y + dy * r)) {
-        range = r;
-        break;
-      }
+  const range =
+    shape.line || shape.cone
+      ? clearDistance(s, c, c.angle, shape.range)
+      : shape.range;
   effect(s, c, p, p.type, range);
   for (const t of s.cats) {
     const x = t.x - c.x,
       y = t.y - c.y,
       d = Math.hypot(x, y),
       front = x * dx + y * dy;
-    if (!t.hp || d > range) continue;
-    if (line && (front < 0 || Math.abs(x * dy - y * dx) > 0.7 + 0.1 * n))
-      continue;
-    if (cone && front < 0.83 * d) continue;
+    if (!t.hp || !directedHit(shape, front, x * dy - y * dx, range)) continue;
+    if (shape.cone && clearDistance(s, c, Math.atan2(x, y), d) < d) continue;
     if (p.ids.includes(8) && !t.dummy && t.team !== c.team && !t.dodge) {
       t.vx = dx * 0.36;
       t.vy = dy * 0.36;
@@ -865,13 +950,13 @@ function launch(s, c, i, p, ax, ay) {
     }
     if (p.type === "heal") {
       if (t.team === c.team) {
-        t.hp = Math.min(t.max, t.hp + 5 + n * 4 + (c.skin === 2 ? 4 : 0));
-        t.burn = 0;
+        restore(t, 5 + n * 4 + (c.skin === 2 ? 4 : 0));
+        t.burn = t.confuse = 0;
         t.haste = 150;
       }
       c.cd = 33;
     } else if (t.team === c.team && t !== c && p.ids.includes(2))
-      t.hp = Math.min(t.max, t.hp + 10 + (c.skin === 2 ? 4 : 0));
+      restore(t, 10 + (c.skin === 2 ? 4 : 0));
     else hit(c, t, p);
   }
 }
@@ -911,6 +996,9 @@ export function step(s, inputs) {
   s.cats.forEach((c, i) => {
     if (!c.hp) return;
     for (const k of [
+      "moon",
+      "reactionTime",
+      "healTime",
       "ultimate",
       "bubble",
       "bless",
@@ -936,11 +1024,14 @@ export function step(s, inputs) {
     cool(c, s.t);
     collect(s, c);
     if (!c.hp || c.freeze) return;
-    const [x, y, ax, ay, cast] = inputs[i];
+    const [x, y, aimX, aimY, cast] = inputs[i],
+      originX = c.x,
+      originY = c.y;
     const v =
       ((builds[c.skin].speed / 100) *
         (c.confuse ? -1 : 1) *
         (c.haste ? 1.18 : 1) *
+        (c.buff === 4 ? 1.25 : 1) *
         (c.skin === 4 && c.proc ? 1.25 : 1) *
         (c.slow ? 0.088 : 0.17)) /
       Math.max(1, Math.hypot(x, y));
@@ -954,9 +1045,12 @@ export function step(s, inputs) {
       c.x += x * v;
       c.y += y * v;
     }
+    for (const tree of trunks) separate(c, tree);
     const d = Math.max(1, Math.hypot(c.x, c.y) / radius);
     c.x /= d;
     c.y /= d;
+    const ax = aimX - (c.x - originX),
+      ay = aimY - (c.y - originY);
     if (c.moving && !cast && !c.casting) c.angle = Math.atan2(x * v, y * v);
     else if (ax || ay) c.angle = Math.atan2(ax, ay);
     if (cast === 10 && !c.ultimate) {
@@ -978,7 +1072,38 @@ export function step(s, inputs) {
       if (c.buff === 1) c.cd = Math.ceil(c.cd * 0.7);
     }
   });
+  // Living bodies separate; dashes pass through, dummies stay anchored.
+  for (let i = 0; i < s.cats.length; i++) {
+    const a = s.cats[i];
+    if (!a.hp || a.dodge) continue;
+    for (const b of s.cats.slice(i + 1)) {
+      if (!b.hp || b.dodge) continue;
+      const dx = a.x - b.x,
+        dy = a.y - b.y,
+        d = Math.hypot(dx, dy);
+      if (d >= 2 * bodyRadius) continue;
+      const shift = (2 * bodyRadius - d) / (a.dummy || b.dummy ? 1 : 2);
+      for (const [cat, dir] of [
+        [a, 1],
+        [b, -1],
+      ]) {
+        if (cat.dummy) continue;
+        cat.x += dir * shift * (d ? dx / d : 1);
+        cat.y += dir * shift * (d ? dy / d : 0);
+        for (const tree of trunks) separate(cat, tree);
+        const k = Math.max(1, Math.hypot(cat.x, cat.y) / radius);
+        cat.x /= k;
+        cat.y /= k;
+      }
+    }
+  }
   s.shots = s.shots.filter((p) => {
+    const speed = Math.hypot(p.dx, p.dy);
+    if (p.remaining < speed) {
+      p.dx *= p.remaining / speed;
+      p.dy *= p.remaining / speed;
+    }
+    p.remaining -= speed;
     p.x += p.dx;
     p.y += p.dy;
     const c = s.cats[p.i];
@@ -1013,7 +1138,7 @@ export function step(s, inputs) {
       );
       if (
         Math.hypot(x - vx * k, y - vy * k) >
-        (a.size || 0.42) * 0.65 + (b.size || 0.42) * 0.65
+        (a.size || shotRadius(a.type)) + (b.size || shotRadius(b.type))
       )
         continue;
       const vapor =
@@ -1040,14 +1165,14 @@ export function step(s, inputs) {
   s.shots = s.shots.filter((p) => {
     if (spent.has(p)) return false;
     const c = s.cats[p.i];
-    const target = s.cats.find(
-      (t) =>
-        t.hp && t.team !== c.team && Math.hypot(t.x - p.x, t.y - p.y) < 0.89,
-    );
-    if (!target) return --p.life > 0 && Math.hypot(p.x, p.y) < radius + 1;
+    const contact = firstContact(s.cats, c.team, p);
+    if (!contact) return --p.life > 0 && Math.hypot(p.x, p.y) < radius + 1;
+    const { target } = contact;
+    p.x = contact.x;
+    p.y = contact.y;
     if (p.type === "root" || p.type === "fireball") {
       for (const t of s.cats)
-        if (Math.hypot(t.x - p.x, t.y - p.y) < 2.7) hit(c, t, p);
+        if (Math.hypot(t.x - p.x, t.y - p.y) <= 2.7 + bodyRadius) hit(c, t, p);
       effect(s, p, p, "spark", 2.7);
       if (p.type === "fireball") effect(s, p, p, "detonate", 2.7, 22);
     } else {
@@ -1062,6 +1187,13 @@ export function step(s, inputs) {
     if (t.hit === 8) s.last = s.t;
     return;
   }
+  if (s.t > 3600 && s.t % 30 === 0) {
+    for (const c of s.cats)
+      if (c.hp && Math.hypot(c.x, c.y) > safeRadius(s)) {
+        hurt(c, Math.ceil(c.max * (s.t >= 5040 ? 0.12 : 0.055)));
+        c.tint = "#ef7bff";
+      }
+  }
   capture(s);
   const alive = new Set(s.cats.filter((c) => c.hp).map((c) => c.team));
   if (alive.size <= 1 || s.t >= 5400)
@@ -1075,6 +1207,14 @@ export function bot(s, i) {
     .filter((b) => b.team !== c.team && b.hp)
     .sort((a, b) => dist(a) - dist(b))[0];
   if (!b) return idle;
+  if (s.t > 3600 && Math.hypot(c.x, c.y) > safeRadius(s) - 0.8)
+    return [...steer(c, -c.x, -c.y), b.x - c.x, b.y - c.y, 0];
+  if (
+    s.items.some((d) => d.kind === 7) &&
+    Math.hypot(c.x, c.y) > 1.1 &&
+    dist(b) > 6
+  )
+    return [...steer(c, -c.x, -c.y), b.x - c.x, b.y - c.y, 0];
   if (dist(b) > 15 && s.t < 900 && !c.shrines) {
     const a = s.shrines
       .filter((a) => a.owner !== c.team)
@@ -1082,13 +1222,7 @@ export function bot(s, i) {
     if (a && dist(a) < 16)
       return dist(a) < 3
         ? idle
-        : [
-            (a.x - c.x) / dist(a),
-            (a.y - c.y) / dist(a),
-            b.x - c.x,
-            b.y - c.y,
-            0,
-          ];
+        : [...steer(c, a.x - c.x, a.y - c.y), b.x - c.x, b.y - c.y, 0];
   }
   let x = b.x - c.x,
     y = b.y - c.y,
@@ -1096,8 +1230,7 @@ export function bot(s, i) {
     k = d > 6 ? 1 : d < 3 ? -1 : 0,
     r = Math.sin(s.t / 50 + i) * 0.58;
   return [
-    (x * k - y * r) / d,
-    (y * k + x * r) / d,
+    ...(d > 8 ? steer(c, x, y) : [(x * k - y * r) / d, (y * k + x * r) / d]),
     x,
     y,
     s.t > 300 && !c.ultimate && (s.t + 53 * i) % 180 === 0

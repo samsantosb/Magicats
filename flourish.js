@@ -1,6 +1,14 @@
+import {
+  daylight,
+  delivery,
+  clearDistance,
+  fanAngles,
+  halfCone,
+  bodyRadius,
+} from "./geometry.js";
 import { zones } from "./patterns.js";
 import { paintMagic, drawItems, accents } from "./brush";
-import { areas, aim, captureTicks, shrineRadius } from "./sim";
+import { safeRadius, areas, aim, captureTicks, shrineRadius } from "./sim";
 import { screen } from "./art";
 const layer = document.createElement("canvas"),
   ctx = layer.getContext("2d");
@@ -51,72 +59,14 @@ function seal(x, y, r, color, t) {
   }
   ctx.restore();
 }
-function spellFX(e, u) {
-  const [x, y] = screen(e.x, e.y),
-    r = u * e.size,
-    c = e.color,
-    t = (e.total - e.life) / 60;
-  ctx.save();
-  ctx.globalAlpha = Math.min(1, e.life / 11);
-
-  for (let i = 0; i < 35; i++) {
-    const f = (t * 1.95 + i * 0.371) % 1,
-      a = i * 2.4 + t * 0.6,
-      d = r * (Math.sqrt((i * 0.731) % 1) * 0.95);
-    let px = x + d * Math.cos(a),
-      py = y + d * 0.79 * Math.sin(a);
-    if (["blizzard", "rain"].includes(e.type)) {
-      const tail = 21;
-      px += u * 1.5 * (1 - f);
-      py -= u * 5 * (1 - f);
-      const grad = ctx.createLinearGradient(
-        px,
-        py,
-        px + tail * 0.32,
-        py - tail,
-      );
-      grad.addColorStop(0, c);
-      grad.addColorStop(1, c + "00");
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(px, py);
-      ctx.lineTo(px + tail * 0.32, py - tail);
-      ctx.stroke();
-      halo(px, py, 16, c);
-      star(px, py, 4, "#fffafa");
-    } else if (e.type === "garden") {
-      ctx.strokeStyle = "#236657";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(px, py);
-      py -= u * (0.6 + 0.5 * Math.sin(i + t * 6));
-      ctx.lineTo(px + 6, py);
-      ctx.stroke();
-      for (let j = 0; j < 5; j++)
-        disc(
-          px + 6 + 5 * Math.sin(t + j * 1.257),
-          py + 5 * Math.cos(t + j * 1.257),
-          4,
-          i % 2 ? "#ff94bd" : "#fff4cf",
-        );
-      disc(px + 6, py, 3, "#ffd343");
-    } else {
-      if (e.type === "sun") py -= f * 80;
-      halo(px, py, 13, c);
-      star(px, py, 5, "#fff9d0");
-    }
-  }
-  ctx.restore();
-}
 function paintField(e, u, age, preview = false) {
   const nodes = zones(e, age),
     c = e.color;
   ctx.save();
   const pulse = 1 - Math.abs((age % 24) - 18) / 18;
-  ctx.lineWidth = preview ? 1.5 : 2.5;
-  ctx.strokeStyle = c;
-  ctx.fillStyle = c + (preview ? "25" : "48");
+  ctx.lineWidth = preview ? 1.6 : 1.25;
+  ctx.strokeStyle = c + (preview ? "ca" : "80");
+  ctx.fillStyle = c + (preview ? "35" : "44");
   ctx.globalAlpha = preview ? 0.85 : Math.min(1, e.life / 10);
   ctx.beginPath();
   for (const node of nodes) {
@@ -150,6 +100,33 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
   ctx.clearRect(0, 0, innerWidth, innerHeight);
   const u = screen(1, 0)[0] - screen(0, 0)[0];
   if (s) {
+    ctx.save();
+    ctx.fillStyle = "rgba(29,44,115," + daylight(s.t).night * 0.34 + ")";
+    ctx.fillRect(0, 0, innerWidth, innerHeight);
+    ctx.restore();
+    if (!s.practice && s.t >= 3300) {
+      const [x, y] = screen(0, 0),
+        r = u * safeRadius(s);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, innerWidth, innerHeight);
+      ctx.moveTo(x + r, y);
+      ctx.ellipse(x, y, r, r * 0.79, 0, 0, tau);
+      ctx.fillStyle = "#63105278";
+      ctx.fill("evenodd");
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r * 0.79, 0, 0, tau);
+      ctx.shadowColor = "#ff3399";
+      ctx.shadowBlur = 16;
+      ctx.strokeStyle = "#ffcbe7";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.setLineDash([9, 18]);
+      ctx.lineDashOffset = -t * 48;
+      ctx.strokeStyle = "#ff6da1";
+      ctx.stroke();
+      ctx.restore();
+    }
     const color = (team) =>
       team < 0 ? "#ffe39a" : team === s.cats[me].team ? "#45ffde" : "#ff685e";
     for (const a of s.shrines) {
@@ -187,6 +164,25 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
       ctx.ellipse(x, y, u * 0.48, u * 0.24, 0, 0, tau);
       ctx.stroke();
       star(x, y - u * (0.44 + 0.08 * Math.sin(t * 7)), u * 0.23, "#fffada");
+      ctx.restore();
+    }
+    const { night } = daylight(s.t);
+    if (night > 0.04) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = night * 0.45;
+      for (const cat of s.cats)
+        if (cat.hp) halo(...screen(cat.x, cat.y), u * 3.3, "#ffcc77");
+      for (let i = 0; i < 58; i++) {
+        const [x, y] = screen(
+          32 * Math.sin(i * 4.71 + 0.13 * i) + Math.sin(t + i),
+          32 * Math.cos(i * 17.3) + Math.cos(t * 0.6 + i),
+          1,
+        );
+        if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+        halo(x, y, 9 + 5 * Math.sin(t * 3 + i), "#ffe481");
+        disc(x, y, 2, "#ffffd9");
+      }
       ctx.restore();
     }
     drawItems(ctx, s, u);
@@ -241,7 +237,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
         }
         ctx.restore();
       }
-      if (["blizzard", "garden", "sun", "rain"].includes(e.type)) spellFX(e, u);
+
       paintMagic(ctx, s, e, u, sub);
     }
     for (const p of s.shots) {
@@ -270,7 +266,32 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
     accents(ctx, s, u, sub);
     for (const cat of s.cats) {
       if (!cat.hp) continue;
+      const [cx, cy] = screen(cat.x, cat.y);
+      ctx.save();
+      ctx.strokeStyle =
+        cat.team === s.cats[me].team ? "#abffe4cc" : "#ffad8bcc";
+      ctx.lineWidth = 1.65;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, u * bodyRadius, u * bodyRadius * 0.79, 0, 0, tau);
+      ctx.stroke();
+      ctx.restore();
       const [x, y] = screen(cat.x, cat.y, 1);
+      if (cat.reactionTime || cat.healTime) {
+        ctx.save();
+        ctx.font = "bold 15px system-ui";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#142439";
+        ctx.textAlign = "center";
+        const healing = cat.healTime > 0,
+          life = healing ? cat.healTime / 24 : cat.reactionTime / 40;
+        const label = healing ? "+" + cat.healAmount : cat.reaction;
+        ctx.globalAlpha = Math.min(1, life * 3);
+        ctx.fillStyle = healing ? "#8effba" : "#ffef98";
+        const yy = y - u * (3.55 - life);
+        ctx.strokeText(label, x, yy);
+        ctx.fillText(label, x, yy);
+        ctx.restore();
+      }
       if (cat.casting) halo(x, y - u, cat.casting * 1.8, cat.glow);
       if (cat.hit > 0) {
         ctx.save();
@@ -306,81 +327,62 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
     }
     const c = s.cats[me];
     if (mouse && c.hp && !s.end) {
-      const [x, y] = screen(c.x, c.y);
-      if (areas.includes(magic.type) && magic.type !== "sphere") {
-        const dest = aim(
-          c.x,
-          c.y,
-          (mouse[0] - x) / u,
-          ((mouse[1] - y) * 1.274) / u,
-        );
+      const [x, y] = screen(c.x, c.y),
+        ax = mouse.x - c.x,
+        ay = mouse.y - c.y;
+      const angle = Math.atan2(ax, ay),
+        scale = c.buff === 2 ? 1.25 : 1;
+      const ratio = (screen(0, 1)[1] - screen(0, 0)[1]) / u;
+      const shape = delivery(magic, scale);
+      if (areas.includes(magic.type) && !shape.sphere) {
+        const dest = aim(c.x, c.y, ax, ay, scale);
         paintField(
           {
             ...dest,
             type: magic.type,
             color: magic.color,
-            size: 4.2 * (c.buff === 2 ? 1.25 : 1),
-            angle: Math.atan2(dest.x - c.x, dest.y - c.y),
+            size: 4.2 * scale,
+            angle,
           },
           u,
           18,
           true,
         );
+      } else if (magic.type === "wall") {
+        seal(
+          ...screen(c.x + 2.6 * Math.sin(angle), c.y + 2.6 * Math.cos(angle)),
+          u * (1.25 + magic.ids.length * 0.38) * scale,
+          magic.color,
+          t,
+        );
       } else {
-        const cone = ["cone", "gust", "steam"].includes(magic.type),
-          line = [
-            "beam",
-            "bolt",
-            "chain",
-            "sphere",
-            "fireball",
-            "shards",
-            "root",
-            "orb",
-          ].includes(magic.type);
-        if (cone || line) {
-          const angle = Math.atan2((mouse[1] - y) * 1.274, mouse[0] - x);
-          const range =
-            u *
-            (cone
-              ? magic.range * 1.65
-              : ["sphere", "fireball", "shards", "root", "orb"].includes(
-                    magic.type,
-                  )
-                ? 21
-                : 16) *
-            (c.buff === 2 ? 1.25 : 1);
+        for (const offset of magic.type === "shards" ? fanAngles : [0]) {
+          const a = angle + offset;
+          const range = clearDistance(s, c, a, shape.range);
           ctx.save();
           ctx.translate(x, y);
-          ctx.scale(1, 0.79);
-          ctx.rotate(angle);
-          ctx.fillStyle = magic.color + "23";
-          ctx.strokeStyle = magic.color + "ac";
-          ctx.lineWidth = 1.5;
+          ctx.scale(u, u * ratio);
+          ctx.rotate(Math.PI / 2 - a);
+          ctx.fillStyle = magic.color + "1c";
+          ctx.strokeStyle = magic.color + "be";
+          ctx.lineWidth = 1.4 / u;
           ctx.beginPath();
-          if (cone) {
+          if (shape.cone) {
             ctx.moveTo(0, 0);
-            ctx.arc(0, 0, range, -Math.acos(0.83), Math.acos(0.83));
+            for (let j = 0; j <= 48; j++) {
+              const b = (j / 24 - 1) * halfCone;
+              const r = clearDistance(s, c, a - b, range);
+              ctx.lineTo(r * Math.cos(b), r * Math.sin(b));
+            }
             ctx.closePath();
           } else {
-            const w =
-              u *
-              (magic.type === "sphere" ? 1.85 : 0.7 + 0.1 * magic.ids.length) *
-              (magic.type === "sphere" && c.buff === 2 ? 1.25 : 1);
-            if (magic.type === "shards") {
-              for (const a of [-0.19, 0, 0.19]) {
-                ctx.save();
-                ctx.rotate(a);
-                ctx.rect(0, -u * 0.24, range, u * 0.48);
-                ctx.restore();
-              }
-            } else ctx.rect(0, -w, range, 2 * w);
+            ctx.rect(0, -shape.width, range, shape.width * 2);
           }
           ctx.fill();
           ctx.stroke();
           ctx.restore();
         }
-        star(...mouse, 9, magic.color);
+        star(...screen(mouse.x, mouse.y), 8, magic.color);
       }
     }
   }

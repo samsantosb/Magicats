@@ -1,5 +1,15 @@
+import { walkable, steer } from "./geometry.js";
 import { setupAudio, resetSounds, sounds } from "./audio";
-import { builds, passives, ultimates, practice, charms } from "./sim";
+import {
+  affinity,
+  stab,
+  safeRadius,
+  builds,
+  passives,
+  ultimates,
+  practice,
+  charms,
+} from "./sim";
 import { setupMusic } from "./music";
 import { flourish } from "./flourish";
 
@@ -144,6 +154,7 @@ function powers(id) {
         (k + 1) +
         " · " +
         elements[n] +
+        (affinity[id] === n ? " ✦" : "") +
         "</b>",
     )
 
@@ -170,7 +181,9 @@ buttons("skins", classes, (i) => {
     b.speed +
     "% ritmo　" +
     b.power +
-    "% dano</p>";
+    "% dano · ✦ " +
+    elements[affinity[i]] +
+    " +15%</p>";
   $("title").textContent = classes[i][0] + " Mage";
   $("powers").innerHTML = powers(i);
   $("recipes").textContent = [
@@ -355,7 +368,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v7-" + code,
+  let id = "magicats-sam-v8-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -416,7 +429,7 @@ onkeydown = (e) => {
     held = 0;
     if (!game.s.cats[me].ultimate) {
       cast = 10;
-      pendingAim = world();
+      pendingAim = spellTarget();
     }
     e.preventDefault();
   }
@@ -430,17 +443,43 @@ function world() {
     dy = (mouse[1] - y) / (screen(0, 1)[1] - y);
   return { x: dx, y: dy };
 }
-function move() {
-  const { x, y } = world(),
-    d = Math.max(1, Math.hypot(x, y) / radius);
-  destination = { x: x / d, y: y / d };
+// A cursor over a visible model refers to its feet on the ground plane.
+// Movement deliberately ignores this correction.
+function spellTarget() {
+  const ground = world();
+  if (!mouse) return ground;
+  const s = game.s,
+    u = screen(1, 0)[0] - screen(0, 0)[0];
+  let best = 1,
+    point = ground;
+  for (const cat of s.cats) {
+    if (!cat.hp || cat.team === s.cats[me].team) continue;
+    const [x, y] = screen(cat.x, cat.y, 1.25);
+    const score =
+      ((mouse[0] - x) / (0.82 * u)) ** 2 + ((mouse[1] - y) / (1.05 * u)) ** 2;
+    if (score < best) {
+      best = score;
+      point = { x: cat.x, y: cat.y };
+    }
+  }
+  return point;
+}
+function move(onMap = false) {
+  let { x, y } = world();
+  if (onMap) {
+    const rect = $("radar").getBoundingClientRect();
+    x = (((mouse[0] - rect.left) / rect.width - 0.5) * radius) / 0.47;
+    y = (((mouse[1] - rect.top) / rect.height - 0.5) * radius) / 0.47;
+  }
+  const d = Math.max(1, Math.hypot(x, y) / radius);
+  destination = walkable({ x: x / d, y: y / d });
 }
 function requestSpell(sign, source) {
   const c = game.s.cats[me],
     cmd = Number(queue || builds[skin].basic);
   if (c.cd > 10 || c.freeze > 10 || locked(c, cmd) || cast) return;
   cast = sign * cmd;
-  pendingAim = world();
+  pendingAim = spellTarget();
   channel = source;
   held =
     sign > 0 &&
@@ -470,8 +509,9 @@ $("hud").onpointerdown = (e) => {
   if (!running || e.target.closest("button")) return;
   mouse = [e.clientX, e.clientY];
   if (e.button === 2) {
-    steering = true;
-    move();
+    const onMap = !!e.target.closest("#radar");
+    steering = onMap ? false : performance.now() + 120;
+    move(onMap);
   }
   if (e.button === 0) requestSpell(1, "mouse");
 };
@@ -492,16 +532,16 @@ function tick() {
   }
   pendingSince = 0;
   if (!game.frames.get(t)?.[me]) {
-    if (steering) move();
+    const following = steering && performance.now() >= steering;
+    if (following) move();
     const dx = destination ? destination.x - c.x : 0,
       dy = destination ? destination.y - c.y : 0,
       d = Math.hypot(dx, dy);
-    if (d < 0.075) destination = null;
+    if (d < (following ? 0.63 : 0.12)) destination = null;
     const fire = cast && !c.freeze && (cast === 10 || c.cd <= 1);
-    const target = fire ? pendingAim : world();
+    const target = fire ? pendingAim : held ? spellTarget() : world();
     const v = [
-      destination ? dx / Math.max(0.22, d) : 0,
-      destination ? dy / Math.max(0.22, d) : 0,
+      ...(destination ? steer(c, dx, dy, s.cats) : [0, 0]),
       target.x - c.x,
       target.y - c.y,
       fire ? cast : cast ? 0 : held,
@@ -570,6 +610,31 @@ function hud(s, now) {
                   (d.ready > s.t ? " surgindo" : " no mapa"),
               )
               .join(" · ");
+    if (!s.practice) {
+      const moon = s.items.find((d) => d.kind === 7);
+      if (moon)
+        $("notice").textContent =
+          moon.ready > s.t
+            ? "☾ Lua cheia no centro em " +
+              Math.ceil((moon.ready - s.t) / 60) +
+              "s"
+            : "☾ Relíquia no centro · restaura recargas";
+      if (c.moon)
+        $("notice").textContent = "☾ Lua cheia · recargas restauradas";
+      if (s.t >= 3300 && s.t < 3600)
+        $("notice").textContent =
+          "Arena fecha em " + Math.ceil((3600 - s.t) / 60) + "s";
+      if (s.t >= 3600)
+        $("notice").textContent =
+          Math.hypot(c.x, c.y) > safeRadius(s)
+            ? "⚠ Volte para o centro!"
+            : "O círculo está fechando";
+      $("radar").style.setProperty(
+        "--safe",
+        (94 * safeRadius(s)) / radius + "%",
+      );
+      $("radar").classList.toggle("closing", s.t >= 3600);
+    } else $("radar").classList.remove("closing");
     if (s.practice) {
       const t = s.cats[1];
       $("clock").textContent =
@@ -598,7 +663,7 @@ function hud(s, now) {
           (50 + (47 * d.y) / radius) +
           "%;color:" +
           charms[d.kind][2];
-        el.textContent = d.kind === 3 ? "♥" : "◆";
+        el.textContent = ["◆", "◆", "◆", "♥", "➤", "⬟", "✚", "☾"][d.kind];
         $("radar").append(el);
       }
     }
@@ -618,6 +683,18 @@ function hud(s, now) {
       el.textContent = a.contested ? "⚔" : a.progress ? "◔" : "◎";
     });
     if (c.shrines) $("vital").textContent += " · +" + c.shrines * 5 + "% dano";
+    const radar = $("radar");
+    radar.classList.toggle("route", !!destination);
+    if (destination) {
+      radar.style.setProperty(
+        "--goal-x",
+        50 + (47 * destination.x) / radius + "%",
+      );
+      radar.style.setProperty(
+        "--goal-y",
+        50 + (47 * destination.y) / radius + "%",
+      );
+    }
     if (held && locked(c, held)) held = 0;
     queue = [...queue].filter((k) => !locked(c, k)).join("");
     c.slots.forEach(({ lock, uses }, i) => {
@@ -632,9 +709,13 @@ function hud(s, now) {
         : uses.length + "/" + heatLimit;
     });
     const cmd = Number(queue || builds[skin].basic);
-    $("slots").textContent = [0, 1, 2]
-      .map((k) => (queue[k] ? elements[classes[c.skin][3][queue[k] - 1]] : "◇"))
-      .join("  ·  ");
+    $("slots").textContent =
+      [0, 1, 2]
+        .map((k) =>
+          queue[k] ? elements[classes[c.skin][3][queue[k] - 1]] : "◇",
+        )
+        .join("  ·  ") +
+      (stab(c.skin, spell(c.skin, cmd).ids) > 1 ? "　✦ STAB +15%" : "");
     $("combo").textContent = !c.hp
       ? "Espectador"
       : locked(c, cmd)
@@ -747,7 +828,7 @@ function loop(now) {
     view,
     now / 1000,
     me,
-    finished ? null : mouse,
+    !game || finished || !mouse ? null : spellTarget(),
     spell(skin, Number(queue || builds[skin].basic)),
     alpha,
     destination,

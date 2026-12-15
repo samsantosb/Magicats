@@ -21,7 +21,7 @@ O áudio é sintetizado localmente após a primeira interação. O botão de mú
 - Clique esquerdo direciona. Água com gelo cria um leque de estilhaços, água com fogo produz vapor. Raio e feixes atingem em linha. Folha explode ao acertar. A ordem dos ingredientes da mistura não altera a receita.
 - E emite uma onda ao redor do gato. Com luz, cura você e aliados. Com pedra, absorve dano e reduz a potência dos elementos incluídos. Pedra no esquerdo cria uma barreira para disparos e feixes.
 - Em lançamentos separados, molhar antes de usar raio amplifica o dano. Gelo congela alvos molhados. Água apaga fogo, fogo remove frio. Sombra drena vida.
-- O bosque tem raio jogável de 36 unidades. Três santuários dão 5% de dano cada após 2 s de ocupação exclusiva. Uma disputa suspende o bônus. A vegetação é decorativa e fica translúcida perto dos gatos. O minimapa mostra todos os jogadores.
+- O bosque tem raio jogável de 36 unidades. Três santuários dão 5% de dano cada após 2 s de ocupação exclusiva. Uma disputa suspende o bônus. Troncos internos bloqueiam movimento e ataques diretos. As copas ficam translúcidas perto dos gatos. Clique direito também funciona no minimapa. O minimapa mostra todos os jogadores.
 
 ## Arquitetura e limites
 
@@ -41,10 +41,18 @@ O áudio é sintetizado localmente após a primeira interação. O botão de mú
 | Wild | Folha | Luz | Água | Ar | 111 Jardim |
 | Terra | Folha | Fogo | Água | Pedra | 222 Cometas |
 
-Com Q, gelo duplo abre um leque, fogo duplo explode no impacto e raio duplo salta entre até três inimigos. Sombra inverte o movimento por 0,7 s com intervalo mínimo de 3 s. Triplicações e receitas 123 usam a geometria compartilhada em patterns.js para mira, animação e acerto. Cada alvo recebe no máximo um acerto por pulso. Duas diferentes formam uma reação. Por exemplo, 13 dá estilhaços no Blue e vapor no Red. Fogo e gelo se anulam. A mira de área usa as coordenadas do chão, limitada a 15 unidades do mago. Os efeitos de combate são simulados em ticks e os detalhes visuais ficam em flourish.js e brush.js.
+Com Q, gelo duplo abre um leque, fogo duplo explode no impacto e raio duplo salta entre até três inimigos. Sombra inverte o movimento por 0,7 s com intervalo mínimo de 3 s. Triplicações e receitas 123 usam a geometria compartilhada em patterns.js para mira, animação e acerto. Cada alvo recebe no máximo um acerto por pulso. Duas diferentes formam uma reação. Por exemplo, 13 dá estilhaços no Blue e vapor no Red. Fogo e gelo se anulam. A mira de área usa as coordenadas do chão, limitada a 17,5 unidades do mago antes dos bônus. Os efeitos de combate são simulados em ticks e os detalhes visuais ficam em flourish.js e brush.js.
 
 No treino, jogar de novo reinicia a partida. Na sala, cada participante vota uma vez e a partida recomeça quando todos aceitam. Os comandos são separados por rodada. Sair encerra a sala. Todos precisam usar a mesma versão.
 
 Cada um dos quatro elementos recarrega por 3 segundos após 6 usos em uma janela móvel de 4 segundos. Repetições contam por ingrediente lançado. A especial continua independente.
 
 Os campos duram 1,6 s e liberam outra conjuração após 0,3 s. O jogo aceita o próximo comando nos últimos 10 ticks da recarga. Projéteis e esferas de equipes rivais se anulam ao se cruzar. Gelo contra fogo produz vapor visual. Feixes instantâneos e campos persistentes não entram nessa colisão.
+
+## Afinidades e eventos
+
+O símbolo ✦ indica a afinidade do gato. Blue domina gelo, Red fogo, White luz, Dark sombra, Wild ar e Terra pedra. O STAB multiplica o dano base do acerto por 1,15 antes de defesa e arredondamento, uma vez por acerto, mesmo com repetições. Cura e queimadura residual não ganham esse multiplicador.
+
+Campos de luz restauram vida e dissipam confusão dos aliados. Chuva apaga queimaduras. Pedra estilhaça alvos congelados ou causa lama em molhados. Ar intensifica fogo. Jade acelera, ametista reduz o dano recebido e pérola regenera vida.
+
+O ciclo visual dura 90 s. Aos 30 s há um aviso de Lua Cheia. A relíquia surge aos 35 s e expira aos 55 s. A primeira coleta restaura a especial, recarga comum e elementos. Aos 60 s o círculo seguro encolhe, com dano fora dele a cada meio segundo. O treino fica livre da disputa e do fechamento.

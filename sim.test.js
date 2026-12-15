@@ -34,7 +34,7 @@ test("allies immune, enemy takes damage", () => {
   s.cats[1].y = 0;
   for (let i = 0; i < 20; i++)
     step(s, [[0, 0, 13, 0, i ? 0 : 123], idle, idle, idle]);
-  assert.equal(s.cats[2].hp, 154);
+  assert.equal(s.cats[2].hp, s.cats[2].max);
   assert.ok(s.cats[1].hp < s.cats[1].max);
 });
 import { combine, spell, radius } from "./sim.js";
@@ -70,17 +70,17 @@ test("wet then frost freezes, wet then lightning amplifies damage", () => {
     for (let i = 0; i < 12; i++) cast(s, 0);
     assert.equal(t.wet, 0);
     if (k === 1) assert.ok(t.freeze);
-    else assert.equal(t.hp, 103);
+    else assert.equal(t.hp, t.max - 30);
   }
 });
 test("barrier stops enemy beams and expires", () => {
   let s = duel();
   cast(s, 4);
   step(s, [idle, [0, 0, -1, 0, 2]]);
-  assert.equal(s.cats[0].hp, 161);
+  assert.equal(s.cats[0].hp, s.cats[0].max);
   for (let i = 0; i < 135; i++) cast(s, 0);
   step(s, [idle, [0, 0, -1, 0, 2]]);
-  assert.equal(s.cats[0].hp, 146);
+  assert.equal(s.cats[0].hp, s.cats[0].max - 15);
 });
 test("personal shield resists matching element", () => {
   let s = duel();
@@ -100,6 +100,7 @@ test("healing nova affects only friends", () => {
 });
 test("movement stays within expanded clearing", () => {
   let s = duel();
+  s.cats[1].y = 6;
   for (let i = 0; i < 240; i++) step(s, [[1, 0, 1, 0, 0], idle]);
   assert.equal(s.cats[0].x, radius);
 });
@@ -132,9 +133,9 @@ test("six distinct specials and four allowed elements per class", () => {
 test("rain telegraphs before damage, then expires", () => {
   const s = duel();
   step(s, [[0, 0, 3, 0, 333], idle]);
-  assert.equal(s.cats[1].hp, 133);
+  assert.equal(s.cats[1].hp, s.cats[1].max);
   for (let i = 0; i < 97; i++) cast(s, 0);
-  assert.equal(s.cats[1].hp, 113);
+  assert.equal(s.cats[1].hp, s.cats[1].max - 20);
   assert.equal(s.effects.length, 0);
 });
 test("delayed signature casts roll back consistently", () => {
@@ -395,4 +396,117 @@ test("a second spell lands while the first field keeps pulsing", () => {
   assert.equal(t.hits, 2);
   for (let i = 0; i < 24; i++) cast(s, 0);
   assert.equal(t.hits, 3);
+});
+import { safeRadius, affinity, stab } from "./sim.js";
+import {
+  steer,
+  firstContact,
+  trunks,
+  delivery,
+  directedHit,
+} from "./geometry.js";
+test("STAB applies once, including mixed recipes and multi-hit fields", () => {
+  for (const [i, id] of affinity.entries()) {
+    assert.equal(stab(i, [id, id, id]), 1.15);
+    assert.equal(stab(i, [id, (id + 1) % 9]), 1.15);
+    assert.equal(stab(i, [(id + 2) % 9]), 1);
+    assert.ok(classes[i][3].includes(id));
+  }
+  const s = practice(3);
+  cast(s, 1);
+  assert.equal(s.cats[1].taken, Math.round(15 * 1.08 * 1.15));
+});
+test("light heals caster and teammate, hurts enemy on same tick", () => {
+  const s = start(3, [2, 1, 0, 3]);
+  s.cats.forEach((c, i) => Object.assign(c, { hp: 60, x: i - 1, y: 0 }));
+  for (let i = 0; i <= 18; i++)
+    step(s, [[0, 0, 1, 0, i ? 0 : 111], idle, idle, idle]);
+  assert.equal(s.cats[0].hp, 69);
+  assert.equal(s.cats[2].hp, 69);
+  assert.ok(s.cats[1].hp < 60);
+});
+test("rain puts out friendly fire and wets enemies; stone shatters frozen targets", () => {
+  const s = duel();
+  s.cats[0].burn = 70;
+  s.cats[1].x = 1.25;
+  step(s, [[0, 0, 1, 0, 333], idle]);
+  for (let i = 0; i < 18; i++) cast(s, 0);
+  assert.equal(s.cats[0].burn, 0);
+  assert.ok(s.cats[1].wet);
+  s.cats[1].freeze = 40;
+  cast(s, -4);
+  s.cats[0].cd = 0;
+  step(s, [[0, 0, 3, 0, 444], idle]);
+  for (let i = 0; i < 18; i++) cast(s, 0);
+  assert.equal(s.cats[1].reaction, "Estilhaço");
+});
+test("wind fans burning targets and water creates steam", () => {
+  const s = duel();
+  s.cats[0].skin = 1;
+  cast(s, 1);
+  s.cats[0].cd = 0;
+  cast(s, 4);
+  assert.equal(s.cats[1].reaction, "Labareda");
+  s.cats[0].cd = 0;
+  cast(s, 3);
+  assert.equal(s.cats[1].reaction, "Vapor");
+  assert.equal(s.cats[1].burn, 0);
+});
+test("motion does not displace ground cast; beam and shard edges respect width", () => {
+  const s = duel();
+  step(s, [[0, 1, 6, 2, 111], idle]);
+  const e = s.effects[0];
+  assert.ok(Math.hypot(e.x - 6, e.y - 2) < 1e-8);
+  const line = delivery(spell(0, 2));
+  assert.ok(directedHit(line, 18, 0.79, line.range));
+  assert.ok(!directedHit(line, 18, 0.81, line.range));
+  const p = { type: "shards", x: 5, y: 0, dx: 5, dy: 0 },
+    b = { team: 1, hp: 100, x: 2, y: 0.7 };
+  assert.equal(firstContact([{ ...b, x: 4 }, b], 0, p).target, b);
+  assert.equal(firstContact([{ ...b, y: 0.72 }], 0, p), undefined);
+});
+test("tree blocks missiles and beams but allows ground spells behind cover", () => {
+  for (const code of [1, 2, 22, 111]) {
+    const s = duel();
+    Object.assign(s.cats[0], { x: 8, y: 8 });
+    Object.assign(s.cats[1], { x: 16, y: 8 });
+    step(s, [[0, 0, 8, 0, code], idle]);
+    for (let i = 0; i < 40; i++) cast(s, 0);
+    assert.equal(!!s.cats[1].hits, code === 111);
+  }
+});
+test("walk around a trunk and a dummy, stop at destination", () => {
+  const s = practice(0),
+    c = s.cats[0];
+  Object.assign(c, { x: 7, y: 8 });
+  Object.assign(s.cats[1], { x: 16, y: 8 });
+  for (let i = 0; i < 150; i++) {
+    step(s, [[...steer(c, 20 - c.x, 8 - c.y, s.cats), 0, 0, 0], idle]);
+    assert.ok(trunks.every((t) => Math.hypot(c.x - t.x, c.y - t.y) >= 1.449));
+    assert.ok(Math.hypot(c.x - 16, c.y - 8) >= 0.999);
+  }
+  assert.ok(Math.hypot(20 - c.x, 8 - c.y) < 0.12);
+});
+test("relic restores charges, circle closes and hurts only outside of practice", () => {
+  const s = duel(),
+    c = s.cats[0];
+  s.t = 1799;
+  cast(s, 0);
+  assert.ok(s.items.some((d) => d.kind === 7));
+  s.t = 2099;
+  c.ultimate = 900;
+  c.slots[0].lock = 100;
+  cast(s, 0);
+  assert.equal(c.ultimate, 0);
+  assert.equal(c.slots[0].lock, 0);
+  s.t = 4799;
+  c.x = 29;
+  cast(s, 0);
+  assert.ok(safeRadius(s) < 29);
+  assert.ok(c.hp < c.max);
+  const t = practice(1);
+  t.t = 4799;
+  t.cats[0].x = 29;
+  cast(t, 0);
+  assert.equal(t.cats[0].hp, t.cats[0].max);
 });
