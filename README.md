@@ -36,11 +36,13 @@ O áudio é sintetizado localmente após a primeira interação. O botão de mú
 |---|---|---|---|---|---|
 | Blue | Gelo | Raio | Água | Pedra | 111 Nevasca |
 | Red | Fogo | Raio | Água | Ar | 111 Cometas |
-| White | Luz | Gelo | Água | Pedra | 113 Santuário |
+| White | Luz | Gelo | Água | Pedra | 111 Santuário |
 | Dark | Sombra | Raio | Fogo | Gelo | 111 Vórtice |
 | Wild | Folha | Luz | Água | Ar | 111 Jardim |
 | Terra | Folha | Fogo | Água | Pedra | 222 Cometas |
 
-As receitas dependem dos elementos. Por exemplo, 13 dá estilhaços no Blue e vapor no Red. A mira de área usa as coordenadas do chão, limitada a 15 unidades do mago. Os efeitos de combate são simulados em ticks e os detalhes visuais ficam em flourish.js e brush.js.
+No clique esquerdo, duas teclas iguais lançam uma esfera, um par mais uma tecla diferente abre um cone, três teclas diferentes lançam um feixe e três iguais criam uma área. Duas diferentes formam uma reação. Por exemplo, 13 dá estilhaços no Blue e vapor no Red. Fogo e gelo se anulam. A mira de área usa as coordenadas do chão, limitada a 15 unidades do mago. Os efeitos de combate são simulados em ticks e os detalhes visuais ficam em flourish.js e brush.js.
 
 No treino, jogar de novo reinicia a partida. Na sala, cada participante vota uma vez e a partida recomeça quando todos aceitam. Os comandos são separados por rodada. Sair encerra a sala. Todos precisam usar a mesma versão.
+
+Cada um dos quatro elementos recarrega por 3 segundos após 6 usos em uma janela móvel de 4 segundos. Repetições contam por ingrediente lançado. A especial continua independente.

@@ -692,3 +692,34 @@ main {
     font-size: 12px;
   }
 }
+#keys b {
+  position: relative;
+  padding: 6px 8px 9px;
+  overflow: hidden;
+}
+#keys b::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  width: var(--fill);
+  background: #ffbc54;
+  transition: width 0.08s linear;
+}
+#keys b::after {
+  content: attr(data-heat);
+  margin-left: 6px;
+  color: #b9cfcf;
+  font-size: 11px;
+}
+#keys b.locked {
+  background: #482934;
+  color: #ffc2ac !important;
+}
+#keys b.locked::before {
+  background: #ff805e;
+}
+#keys b.locked::after {
+  color: white;
+}

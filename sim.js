@@ -44,7 +44,7 @@ export const builds = [
     speed: 98,
     power: 88,
     basic: 1,
-    rite: 113,
+    rite: 111,
   },
   {
     hp: 100,
@@ -166,7 +166,7 @@ export const modes = ["1v1", "FFA · 3", "FFA · 4", "2v2"];
 export const count = (m) => [2, 3, 4, 4][m];
 export const idle = [0, 0, 0, 0, 0];
 export const radius = 22;
-const opposite = { 0: 3, 3: 0, 2: 4, 4: 2, 6: 6 };
+const opposite = { 0: 3, 3: 0, 2: 4, 4: 2 };
 export function combine(skin, queue, key) {
   if (!/^[1-4]$/.test(key) || !allowed(skin, key)) return queue;
   const ids = classes[skin][3];
@@ -192,6 +192,7 @@ export function start(mode, skins) {
         x: 9 * Math.cos(a),
         y: 9 * Math.sin(a),
         team: mode === 3 ? i % 2 : i,
+        slots: Array.from({ length: 4 }, () => ({ uses: [], lock: 0 })),
         ultimate: 0,
         pickups: 0,
         bubble: 0,
@@ -220,15 +221,18 @@ export function start(mode, skins) {
     }),
   };
 }
-export const signatures = [
-  "Nevasca lunar",
-  "Chuva de cometas",
-  "Santuário solar",
-  "Buraco negro",
-  "Jardim de espinhos",
+export const areas = [
+  "blizzard",
+  "storm",
+  "sun",
+  "meteor",
+  "void",
+  "garden",
+  "crag",
+  "rain",
+  "cyclone",
+  "sphere",
 ];
-const rites = ["blizzard", "meteor", "sun", "void", "garden"];
-export const areas = [...rites, "rain", "sphere"];
 export function aim(x, y, ax, ay) {
   const angle = Math.atan2(ax, ay),
     d = Math.min(15, Math.hypot(ax, ay));
@@ -408,6 +412,9 @@ function pulse(s, e) {
       d = Math.hypot(dx, dy);
     if (d > e.size) continue;
     if (t.team === owner.team) {
+      if (e.type === "sphere" && e.ids.includes(2) && e.life % 12 === 0)
+        t.hp = Math.min(t.max, t.hp + 6);
+
       if (e.type === "sun" && age % 24 === 18)
         t.hp = Math.min(t.max, t.hp + 5 + (owner.skin === 2 ? 4 : 0));
       continue;
@@ -421,111 +428,133 @@ function pulse(s, e) {
       continue;
     }
     if (age % 24 !== 18) continue;
+    if (e.type === "cyclone" && !t.dummy && !t.dodge) {
+      t.push = 8;
+      t.vx = -dx * 0.12;
+      t.vy = -dy * 0.12;
+    }
+    if (e.type === "crag" && !t.dodge) t.slow = 36;
     hit(owner, t, {
       ids: e.ids,
-      damage: { meteor: 10, sun: 5, garden: 7, void: 6, rain: 5, blizzard: 7 }[
-        e.type
-      ],
+      damage: {
+        storm: 8,
+        crag: 7,
+        cyclone: 6,
+        meteor: 10,
+        sun: 5,
+        garden: 7,
+        void: 6,
+        rain: 5,
+        blizzard: 7,
+      }[e.type],
     });
     if (e.type === "garden") t.freeze = 11;
   }
 }
 
+// Shape depends on repetition. Elements control payload, not key order.
+const fields = [
+  ["blizzard", "Nevasca lunar"],
+  ["storm", "Tempestade elétrica"],
+  ["sun", "Santuário solar"],
+  ["meteor", "Chuva de cometas"],
+  ["void", "Buraco negro"],
+  ["garden", "Jardim de espinhos"],
+  ["crag", "Terremoto"],
+  ["rain", "Chuva de marés"],
+  ["cyclone", "Ciclone"],
+];
+const reactions = {
+  "01": ["bolt", "Raio glacial"],
+  "02": ["beam", "Aurora gelada"],
+  "04": ["beam", "Frio espectral"],
+  "06": ["wall", "Muralha de gelo"],
+  "07": ["shards", "Estilhaços"],
+  13: ["bolt", "Plasma"],
+  14: ["bolt", "Raio sombrio"],
+  16: ["wall", "Muralha elétrica"],
+  17: ["bolt", "Descarga"],
+  18: ["gust", "Vendaval elétrico"],
+  25: ["root", "Brotos de luz"],
+  26: ["wall", "Muralha solar"],
+  27: ["beam", "Fonte de luz"],
+  28: ["gust", "Brisa vital"],
+  34: ["beam", "Fogo espectral"],
+  35: ["root", "Sementes de brasa"],
+  36: ["wall", "Muralha de magma"],
+  37: ["steam", "Vapor"],
+  38: ["gust", "Sopro de fogo"],
+  46: ["wall", "Muralha sombria"],
+  47: ["beam", "Maré sombria"],
+  56: ["wall", "Muralha de raízes"],
+  57: ["root", "Raízes da maré"],
+  58: ["gust", "Rajada de folhas"],
+  67: ["wall", "Muralha de lama"],
+  78: ["gust", "Rajada de chuva"],
+};
 export function spell(skin, code) {
   if (!allowed(skin, code)) return null;
-  const self = code < 0,
-    ids = [...String(Math.abs(code))]
-      .map((k) => classes[skin][3][k - 1])
-      .sort((a, b) => a - b);
-  const has = (n) => ids.includes(n),
-    n = ids.length;
-  const steam = has(7) && has(3),
-    ice = has(7) && has(0);
-  // Recipes use sorted element IDs, independent of the keys assigned to a mage.
-  const special =
-    !self &&
-    {
-      "000": [rites[0], signatures[0], "#64edff"],
-      333: [rites[1], signatures[1], "#ff7037"],
-      227: [rites[2], signatures[2], "#fff290"],
-      444: [rites[3], signatures[3], "#b775ff"],
-      555: [rites[4], signatures[4], "#73ff99"],
-      111: ["cone", "Leque astral", colors[ids[0]]],
-      222: ["sphere", "Esfera pulsante", colors[ids[0]]],
-      777: ["rain", "Chuva de marés", "#4dbaff"],
-    }[ids.join("")];
-  if (special)
-    return {
-      ids,
-      type: special[0],
-      name: special[1],
-      color: special[2],
-      damage: 25,
-      range: 6,
-    };
-  const type = has(8)
-    ? self
-      ? "dash"
-      : "gust"
-    : self && has(7) && !has(2) && !has(6)
-      ? "veil"
-      : has(6)
-        ? self
-          ? "ward"
-          : "wall"
-        : self
-          ? has(2)
-            ? "heal"
-            : "nova"
-          : ice
-            ? "shards"
-            : steam
-              ? "steam"
-              : has(1)
-                ? "bolt"
-                : has(4) || has(2)
-                  ? "beam"
-                  : has(5)
-                    ? "root"
-                    : has(3) || has(7)
-                      ? "cone"
-                      : "orb";
-  const name = {
-    ward: "Égide",
-    gust: "Rajada",
-    dash: "Esquiva",
-    veil: "Véu de água",
-    wall: "Muralha",
-    heal: "Cura em área",
-    nova: "Onda",
-    shards: "Estilhaços",
-    steam: "Vapor",
-    bolt: "Relâmpago",
-    beam: has(4) ? "Feixe sombrio" : "Feixe solar",
-    root: "Semente",
-    cone: has(3) ? "Labareda" : "Jato",
-    orb: "Orbe glacial",
-  }[type];
-  const color = steam
-    ? "#ffd6ad"
-    : ice
-      ? "#a2faff"
-      : colors[
-          { bolt: 1, root: 5, heal: 2, dash: 8, gust: 8, veil: 7 }[type] ??
-            ids.find((i) => i !== 6) ??
-            6
-        ];
+  const ids = [...String(Math.abs(code))]
+    .map((k) => classes[skin][3][k - 1])
+    .sort((a, b) => a - b);
+  const n = ids.length,
+    has = (i) => ids.includes(i),
+    unique = new Set(ids).size;
+  const dominant = unique === 2 && n === 3 ? ids[1] : ids[0];
+  const base = [
+    ["orb", "Orbe glacial"],
+    ["bolt", "Relâmpago"],
+    ["beam", "Feixe solar"],
+    ["cone", "Labareda"],
+    ["beam", "Feixe sombrio"],
+    ["root", "Semente"],
+    ["wall", "Muralha"],
+    ["cone", "Jato"],
+    ["gust", "Rajada"],
+  ];
+  let [type, name] = base[dominant];
+  if (code < 0) {
+    [type, name] = has(6)
+      ? ["ward", "Égide"]
+      : has(2)
+        ? ["heal", "Cura em área"]
+        : has(8)
+          ? ["dash", "Esquiva"]
+          : has(7)
+            ? ["veil", "Véu de água"]
+            : ["nova", "Onda"];
+  } else if (n === 2) {
+    [type, name] =
+      unique === 1
+        ? ["sphere", "Esfera de " + elements[dominant]]
+        : reactions[ids.join("")] || base[dominant];
+  } else if (n === 3) {
+    [type, name] =
+      unique === 1
+        ? fields[dominant]
+        : unique === 2
+          ? ["cone", "Cone de " + elements[dominant]]
+          : ["beam", "Feixe prismático"];
+  }
+  const color =
+    type === "steam"
+      ? "#ffd6ad"
+      : type === "heal"
+        ? colors[2]
+        : type === "gust"
+          ? colors[8]
+          : colors[dominant];
   return {
     ids,
+    type,
     name,
     color,
-    type,
+    range: 3 + n * 0.66,
     damage:
       7 +
       n * 5 +
       (has(3) || has(4) || has(1) ? 3 : 0) -
       (type === "gust" || (type === "cone" && has(7)) ? 5 : 0),
-    range: 3 + n * 0.66,
   };
 }
 function effect(s, c, p, type, size, life = 27) {
@@ -574,6 +603,7 @@ function hit(c, t, p) {
     }
     t.slow = t.skin === 0 ? 33 : 65;
   }
+  if (has(6)) t.slow = 40;
   if (has(5)) t.slow = 98;
   if (has(3)) {
     t.freeze = t.slow = 0;
@@ -701,7 +731,7 @@ function launch(s, c, i, p, ax, ay) {
     if (line && (front < 0 || Math.abs(x * dy - y * dx) > 0.7 + 0.1 * n))
       continue;
     if (cone && front < 0.83 * d) continue;
-    if (p.type === "gust" && !t.dummy && t.team !== c.team && !t.dodge) {
+    if (p.ids.includes(8) && !t.dummy && t.team !== c.team && !t.dodge) {
       t.vx = dx * 0.36;
       t.vy = dy * 0.36;
       t.push = 10;
@@ -716,6 +746,30 @@ function launch(s, c, i, p, ax, ay) {
     } else if (t.team === c.team && t !== c && p.ids.includes(2))
       t.hp = Math.min(t.max, t.hp + 10 + (c.skin === 2 ? 4 : 0));
     else hit(c, t, p);
+  }
+}
+export const heatLimit = 6,
+  heatWindow = 4 * 60,
+  lockTicks = 3 * 60;
+export function locked(c, code) {
+  return [...String(Math.abs(code))].some((k) => c.slots[k - 1]?.lock > 0);
+}
+function cool(c, t) {
+  for (const slot of c.slots) {
+    if (slot.lock) slot.lock--;
+    while (slot.uses.length && slot.uses[0] <= t - heatWindow)
+      slot.uses.shift();
+  }
+}
+function charge(c, cast, t) {
+  for (const key of String(Math.abs(cast))) {
+    const slot = c.slots[key - 1];
+    if (slot.lock) continue;
+    slot.uses.push(t);
+    if (slot.uses.length >= heatLimit) {
+      slot.lock = lockTicks;
+      slot.uses.length = 0;
+    }
   }
 }
 export function step(s, inputs) {
@@ -750,6 +804,7 @@ export function step(s, inputs) {
     c.casting = Math.max(0, (c.casting || 0) - 1);
     c.moving = false;
     if (c.dummy) return;
+    cool(c, s.t);
     collect(s, c);
     if (!c.hp || c.freeze) return;
     const [x, y, ax, ay, cast] = inputs[i];
@@ -781,12 +836,14 @@ export function step(s, inputs) {
       cast &&
       !c.cd &&
       allowed(c.skin, cast) &&
+      !locked(c, cast) &&
       [...String(Math.abs(cast))].reduce(
         (q, k) => combine(c.skin, q, k),
         "",
       ) === String(Math.abs(cast))
     ) {
       launch(s, c, i, spell(c.skin, cast), ax, ay);
+      charge(c, cast, s.t);
       if (c.buff === 1) c.cd = Math.ceil(c.cd * 0.7);
     }
   });

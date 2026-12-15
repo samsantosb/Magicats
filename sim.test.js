@@ -33,7 +33,7 @@ test("allies immune, enemy takes damage", () => {
   s.cats[2].x = -3;
   s.cats[1].y = 0;
   for (let i = 0; i < 20; i++)
-    step(s, [[0, 0, 1, 0, i ? 0 : 122], idle, idle, idle]);
+    step(s, [[0, 0, 1, 0, i ? 0 : 123], idle, idle, idle]);
   assert.equal(s.cats[2].hp, 110);
   assert.equal(s.cats[1].hp, 72);
 });
@@ -45,9 +45,9 @@ const duel = () => {
   return s;
 };
 const cast = (s, k) => step(s, [[0, 0, 1, 0, k], idle]);
-test("opposites cancel before slot limit and shield toggles", () => {
+test("opposites cancel before slot limit and stone can stack", () => {
   assert.equal(combine(3, "124", "3"), "12");
-  assert.equal(combine(0, "41", "4"), "1");
+  assert.equal(combine(0, "41", "4"), "414");
   assert.equal(combine(0, "123", "2"), "123");
 });
 test("same ingredients, different delivery", () => {
@@ -259,6 +259,60 @@ test("number keys resolve to the current mage and never accept legacy slots", ()
   }
   assert.equal(spell(5, 222).type, "meteor");
   assert.equal(spell(3, 333).type, "meteor");
-  assert.equal(spell(2, 111).type, "sphere");
+  assert.equal(spell(2, 111).type, "sun");
   assert.equal(spell(0, 333).type, "rain");
+});
+test("all valid queue permutations use the same shape and recipe", () => {
+  for (let id = 0; id < 6; id++) {
+    for (let a = 1; a <= 4; a++) {
+      assert.equal(spell(id, a * 11).type, "sphere");
+      assert.ok(areas.includes(spell(id, a * 111).type));
+      for (let b = 1; b <= 4; b++)
+        for (let c = 1; c <= 4; c++) {
+          const q = [a, b, c].reduce((q, k) => combine(id, q, String(k)), "");
+          if (q.length !== 3) continue;
+          const n = new Set(q).size;
+          const p = spell(id, Number(q));
+          if (n > 1) assert.equal(p.type, n === 2 ? "cone" : "beam");
+          assert.deepEqual(p, spell(id, Number([c, a, b].join(""))));
+        }
+    }
+  }
+});
+import { areas } from "./sim.js";
+test("six uses lock only that element for three seconds, including held casts", () => {
+  const s = practice(0),
+    c = s.cats[0];
+  cast(s, 111);
+  assert.equal(c.slots[0].uses.length, 3);
+  for (let i = 0; i < 100; i++) cast(s, 111);
+  assert.equal(c.slots[0].lock, 180);
+  for (let i = 0; i < 100; i++) cast(s, 1);
+  assert.equal(c.cd, 0);
+  cast(s, -12);
+  assert.equal(c.cd, 0);
+  cast(s, 2);
+  assert.ok(c.cd);
+  cast(s, 10);
+  assert.ok(c.ultimate);
+  while (c.slots[0].lock > 1) cast(s, 0);
+  cast(s, 1);
+  assert.equal(c.slots[0].uses.length, 1);
+});
+test("expired uses, mixed casts and rollback of overheat", () => {
+  const s = practice(0);
+  cast(s, 112);
+  for (let i = 0; i < 240; i++) cast(s, 0);
+  assert.ok(s.cats[0].slots.every((slot) => !slot.uses.length));
+  const a = new Rollback(practice(0), [0]),
+    b = new Rollback(practice(0), [0]);
+  for (let t = 0; t < 120; t++)
+    for (const g of [a, b]) {
+      if (g === a || t !== 101)
+        g.put(t, 0, t === 0 || t === 101 ? [0, 0, 1, 0, 111] : idle);
+      g.advance();
+    }
+  b.put(101, 0, [0, 0, 1, 0, 111]);
+  assert.ok(b.s.cats[0].slots[0].lock);
+  assert.deepEqual(a.s, b.s);
 });

@@ -5,6 +5,9 @@ import { flourish } from "./flourish";
 
 import Peer from "peerjs";
 import {
+  heatLimit,
+  lockTicks,
+  locked,
   classes,
   elements,
   colors,
@@ -168,8 +171,12 @@ buttons("skins", classes, (i) => {
     "% dano</p>";
   $("title").textContent = classes[i][0] + " Mage";
   $("powers").innerHTML = powers(i);
-  $("recipes").textContent = [111, 222, 333, b.rite, 12, 13, 23]
-    .filter((code, k, all) => all.indexOf(code) === k)
+  $("recipes").textContent = [12, 13, 14, 23, 24, 34, 111, 222, 333, 444]
+    .filter(
+      (code) =>
+        [...String(code)].reduce((q, k) => combine(i, q, k), "") ===
+        String(code),
+    )
     .map((code) => code + " " + spell(i, code).name)
     .join(" · ");
   $("spellKeys").textContent = classes[i][3]
@@ -340,7 +347,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v5-" + code,
+  let id = "magicats-sam-v6-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -384,7 +391,7 @@ onkeydown = (e) => {
   keys[e.code] = 1;
   if (/^[1-4]$/.test(e.key)) {
     held = 0;
-    queue = combine(skin, queue, e.key);
+    if (!locked(game.s.cats[me], e.key)) queue = combine(skin, queue, e.key);
   }
   if (e.code === "KeyC") {
     queue = "";
@@ -409,7 +416,7 @@ $("hud").onpointerdown = (e) => {
   if (!running || e.target.tagName === "BUTTON" || ![0, 2].includes(e.button))
     return;
   mouse = [e.clientX, e.clientY];
-  if (!game.s.cats[me].cd) {
+  if (!game.s.cats[me].cd && !locked(game.s.cats[me], queue || 1)) {
     cast = Number(queue || builds[skin].basic) * (e.button === 2 ? -1 : 1);
     held = 0;
     if (
@@ -474,13 +481,7 @@ function hud() {
     (c.ultimate ? Math.ceil(c.ultimate / 60) + " s" : "PRONTA");
   $("ult").style.color = c.ultimate ? "#bdc4c7" : u[3];
   $("quick").textContent =
-    passives[c.skin][0] +
-    "　✦　" +
-    b.rite +
-    " " +
-    spell(c.skin, b.rite).name +
-    "　·　333 " +
-    spell(c.skin, 333).name;
+    passives[c.skin][0] + "　·　11 Esfera　112 Cone　123 Feixe　111 Área";
   const warning = s.effects.some((e) => e.type === "firefall" && e.life > 240);
   $("notice").textContent = warning
     ? "☄ Chuva de fogo!"
@@ -526,17 +527,32 @@ function hud() {
       $("radar").append(el);
     }
   }
+  if (held && locked(c, held)) held = 0;
+  queue = [...queue].filter((k) => !locked(c, k)).join("");
+  c.slots.forEach(({ lock, uses }, i) => {
+    const node = $("keys").children[i];
+    node.classList.toggle("locked", !!lock);
+    node.style.setProperty(
+      "--fill",
+      100 * (lock ? lock / lockTicks : uses.length / heatLimit) + "%",
+    );
+    node.dataset.heat = lock
+      ? (Math.ceil(lock / 6) / 10).toFixed(1) + "s"
+      : uses.length + "/" + heatLimit;
+  });
   const cmd = Number(queue || builds[skin].basic);
   $("slots").textContent = [0, 1, 2]
     .map((k) => (queue[k] ? elements[classes[c.skin][3][queue[k] - 1]] : "◇"))
     .join("  ·  ");
   $("combo").textContent = !c.hp
     ? "Espectador"
-    : "Esq. " +
-      spell(c.skin, cmd).name +
-      "　|　Dir. " +
-      spell(c.skin, -cmd).name +
-      (c.cd ? " • " + (c.cd / 60).toFixed(1) + "s" : "");
+    : locked(c, cmd)
+      ? "Escolha outro elemento"
+      : "Esq. " +
+        spell(c.skin, cmd).name +
+        "　|　Dir. " +
+        spell(c.skin, -cmd).name +
+        (c.cd ? " • " + (c.cd / 60).toFixed(1) + "s" : "");
   s.cats.forEach((b, i) => {
     let bar = $("bars").children[i],
       [x, y] = screen(b.x, b.y, 2.88);

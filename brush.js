@@ -223,6 +223,45 @@ export function paintMagic(ctx, s, e, u, sub) {
   g.globalAlpha = Math.min(1, (1 - f) * 6);
   if (["bolt", "beam", "cone", "steam", "gust"].includes(e.type))
     torrent(e, u, age);
+  if (["storm", "crag", "cyclone"].includes(e.type)) {
+    const phase = (age % 24) / 24;
+    swirl(x, y, r, 0.79, t, 3, c, 6.25);
+    for (let i = 0; i < 9; i++) {
+      const a = (i * tau) / 9 + t * 0.23,
+        px = x + r * cos(a) * 0.76,
+        py = y + r * sin(a) * 0.6;
+      if (e.type === "storm") {
+        if ((i + Math.floor(age / 24)) % 3 === 0) {
+          const arc = curve(12, (k) => [
+            px + u * (0.65 * k + 0.22 * sin(k * 43 + i + Math.floor(age / 3))),
+            py - r * 1.6 * k,
+          ]);
+          stroke(arc, 5, c, 0.55);
+          stroke(arc, 2, paper, 0.5);
+          glow(px, py, 26, c);
+        }
+      } else if (e.type === "crag") {
+        const h = u * (0.4 + Math.sin(phase * pi));
+        const crack = curve(9, (k) => [
+          x + (px - x) * k + u * 0.17 * sin(k * 25),
+          y + (py - y) * k + u * 0.12 * cos(k * 19),
+        ]);
+        stroke(crack, 4, "#783726");
+        stroke(crack, 1.6, "#ffc778");
+        shard(px, py - h * 0.54, h, -pi / 2, "#985940");
+      } else
+        swirl(
+          x,
+          y - i * u * 0.28,
+          r * (0.55 + i * 0.05),
+          0.45,
+          t + i * 0.54,
+          u * 0.085,
+          i % 2 ? c : paper,
+          4,
+        );
+    }
+  }
   if (e.type === "spark") burst(x, y - u * 0.4, r, f, c);
   if (["nova", "heal", "veil", "dash", "blessing"].includes(e.type)) {
     for (let j = 0; j < 5; j++) {

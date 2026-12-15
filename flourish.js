@@ -192,7 +192,40 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
           magic.color,
           -t,
         );
-      } else star(...mouse, 9, magic.color);
+      } else {
+        const cone = ["cone", "gust", "steam"].includes(magic.type),
+          line = ["beam", "bolt", "sphere"].includes(magic.type);
+        if (cone || line) {
+          const angle = Math.atan2((mouse[1] - y) * 1.274, mouse[0] - x);
+          const range =
+            u *
+            (cone ? magic.range * 1.65 : magic.type === "sphere" ? 20 : 16) *
+            (c.buff === 2 ? 1.25 : 1);
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.scale(1, 0.79);
+          ctx.rotate(angle);
+          ctx.fillStyle = magic.color + "23";
+          ctx.strokeStyle = magic.color + "ac";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          if (cone) {
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, range, -Math.acos(0.83), Math.acos(0.83));
+            ctx.closePath();
+          } else {
+            const w =
+              u *
+              (magic.type === "sphere" ? 1.85 : 0.7 + 0.1 * magic.ids.length) *
+              (magic.type === "sphere" && c.buff === 2 ? 1.25 : 1);
+            ctx.rect(0, -w, range, 2 * w);
+          }
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+        star(...mouse, 9, magic.color);
+      }
     }
   }
   // Drifting petals and paired butterfly wings
