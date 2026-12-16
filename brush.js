@@ -4,7 +4,11 @@ import { zones } from "./patterns.js";
 import { screen } from "./art";
 import {
   armingTicks,
+  liftHeight,
   beamTicks,
+  lanceWindup,
+  lanceGap,
+  meteorWarning,
   affinity,
   ultimates,
   meleeHalfAngle,
@@ -642,6 +646,34 @@ function fieldArt(e, age, u) {
     kind = e.type;
   const [cx, cy] = screen(e.x, e.y);
   const span = e.size * u;
+  if (kind === "moons") {
+    for (let i = 2; i >= 0; i--) {
+      const f = (age - i * 24) / 18;
+      if (f > 1) {
+        if (f < 1.33)
+          swirl(cx, cy, span * (f - 1) * 3, 0.62, t, 3, "#e0bcff", tau);
+        continue;
+      }
+      const a = (i * tau) / 3 + t * 0.38,
+        h = 1 - Math.max(0, f) ** 2,
+        x = cx + h * cos(a) * span * 0.65,
+        y = cy - h * (3.9 * u + span * 0.34 * sin(a)),
+        r = u * (0.62 + 0.42 * Math.max(0, f));
+      glow(x, y, r * 2.6, "#b589ff");
+      oval(x, y, r, r, "#412b62");
+      cel(x, y, r, a, () =>
+        wash(
+          "M-56 -83 A100 100 0 1 0 93 37 Q-43 59 -56 -83Z",
+          "#f5e2ff",
+          "#cda3f7",
+          6,
+        ),
+      );
+      swirl(x, y, r * 1.23, 0.46, a, 1.7, "#ffe4b0");
+      starBloom(x + r * 0.75, y - r * 0.56, 0.27 * r);
+    }
+    return;
+  }
   const nodes = zones(e, age).sort((a, b) => a.y - b.y);
   if (kind === "lotus" || kind === "rain") koi(cx, cy, span * 0.73, t);
   if (kind === "halo" || kind === "sun")
@@ -1079,7 +1111,28 @@ export function projectile(ctx, p, u, time) {
         );
       }
     }
-    if (p.type === "fireball") {
+    if (p.type === "boulder") {
+      local(0, 0, t, () => {
+        basalt(0, u * 0.62, u * 0.91, 0.3, "#da9862");
+        swirl(0, 0, u * 0.78, 1, t, u * 0.055, "#ffe1a4");
+      });
+      for (let j = 0; j < 3; j++)
+        basalt(
+          -u * (1 + j * 0.44),
+          u * 0.29 * sin(t + j),
+          u * 0.19,
+          j,
+          "#c68a5a",
+        );
+    } else if (p.type === "orb" && p.blast) {
+      glow(0, 0, u, "#66dafa");
+      oval(0, 0, u * 0.53, u * 0.53, "#4e9fdc");
+      for (let j = 0; j < 6; j++) {
+        const a = (j * pi) / 3 + t * 0.16;
+        shard(u * 0.28 * cos(a), u * 0.28 * sin(a), u * 0.44, a, "#a0ffff");
+      }
+      starBloom(0, 0, u * 0.34);
+    } else if (p.type === "fireball") {
       if (p.infused) {
         for (const side of [-1, 1])
           flameCrest(
@@ -1214,6 +1267,148 @@ function votive(x, y, u, r, t) {
     1,
   );
 }
+function soap(x, y, r, t) {
+  oval(x, y, r, r, "#88e9ff39");
+  for (let j = 0; j < 3; j++)
+    swirl(
+      x,
+      y,
+      r * (1 + 0.015 * sin(t)),
+      1,
+      t * 0.3 + (j * tau) / 3,
+      r * 0.046,
+      ["#fff8de", "#72d6ff", "#ffcddd"][j],
+      2.5,
+    );
+  oval(x - r * 0.37, y - r * 0.64, r * 0.27, r * 0.092, paper, -0.56);
+  starBloom(x + r * 0.63, y + r * 0.5, r * 0.14);
+}
+function barrage(s, e, age, u) {
+  const c = s.cats[e.owner],
+    target = s.cats[e.target],
+    ice = e.ids[0] === 0;
+  if (!e.released && c.channelEnd !== e.release) return;
+  const [x, y] = screen(c.x, c.y),
+    [tx, ty] = screen(target.x, target.y);
+  const tone = ice ? "#74dfff" : "#ff904e";
+  if (age < lanceWindup) {
+    const a = age / lanceWindup;
+    swirl(x, y, u * 1.5, 0.79, -pi / 2, u * 0.09, tone, tau * a);
+    swirl(x, y, u * 1.5, 0.79, -pi / 2, u * 0.032, paper, tau * a);
+    swirl(tx, ty, u * (2 - a), 0.79, age * 0.16, u * 0.08, tone);
+    for (let j = 0; j < 5; j++) {
+      const b = (j - 2) * 0.48;
+      starBloom(
+        x + u * 1.55 * sin(b),
+        y - u * (1.2 + 1.47 * cos(b)),
+        u * (a * 5 > j ? 0.23 : 0.07),
+      );
+    }
+  }
+  for (let j = 0; j < 5; j++) {
+    const dt = age - lanceWindup - j * lanceGap;
+    if (dt < -10 || dt >= 7) continue;
+    const h = Math.max(0, -dt / 10) ** 1.6,
+      side = (j - 2) * 0.25;
+    const px = tx + u * side * (1 + 3 * h),
+      py = ty - u * (0.32 + 8 * h);
+    g.save();
+    g.globalAlpha *= Math.min(1, (10 + dt) / 3, (7 - dt) / 6);
+    cel(px, py, u * 1.04, -side * 0.38, () => {
+      wash(
+        "M0 27L-25 -49L-9 -41L-5 -217L6 -241L10 -41L25 -49Z",
+        tone,
+        ice ? "#497cb4" : "#a23f44",
+        3,
+      );
+      wash("M0 18L-13 -36L-3 -26L2 -217L6 -28L17 -36Z", paper);
+      wash(
+        "M-7 -55Q-47 -84 -28 -128Q-25 -91 0 -84Q27 -90 36 -150Q44 -79 5 -56Z",
+        ice ? "#cffaff" : "#ffb535",
+      );
+    });
+    if (dt >= 0) starBloom(px, py, u * (1 - dt / 7));
+    g.restore();
+  }
+}
+function weatherArt(e, age, x, y, u, r) {
+  const t = age * 0.075,
+    f = age / e.total;
+  if (e.type === "comet" && age < meteorWarning) {
+    const a = age / meteorWarning,
+      h = 1 - a * a;
+    oval(x, y, r, r * 0.79, "#b637343c");
+    swirl(x, y, r, 0.79, t, u * 0.09, "#ff864c", tau);
+    swirl(x, y, r * h, 0.79, -t, u * 0.064, "#fff1aa", tau);
+    const px = x + u * h * 5,
+      py = y - u * h * 11;
+    fire(px, py, u * 0.9, 2, t * 4);
+    local(px, py, t * 2, () => basalt(0, u * 0.53, u * 0.76, 0, "#914443"));
+    swirl(px, py, u * 0.84, 1, t * 3, u * 0.11, "#ffd557");
+  }
+  if (e.type === "whiteout") {
+    const a = ((age + 18) % 42) / 42;
+    oval(x, y, r, r * 0.79, "#85dcff23");
+    for (let j = 0; j < 6; j++) {
+      swirl(x, y, r, 0.79, t * 0.2 + (j * pi) / 3, u * 0.11, "#c2fdff", 1.16);
+      const b = t * 0.2 + (j * pi) / 3;
+      shard(x + r * cos(b), y + r * 0.79 * sin(b), u * 0.57, b, "#83c8ff");
+    }
+    swirl(x, y, r * (1 - a), 0.79, t, u * 0.13, "#e4ffffaa", tau);
+    for (let j = 0; j < 60; j++) {
+      const b = j * 2.4 + t * 0.23,
+        d = r * Math.sqrt((j + 0.5) / 60);
+      const px = x + d * cos(b),
+        py = y + 0.79 * d * sin(b) - u * ((j * 0.37 + t) % 2);
+      shard(px, py, u * (0.1 + 0.17 * (j % 3)), b + pi / 2, "#b3eaff");
+    }
+  }
+  if (e.type === "bubble" || e.type === "fountain") {
+    const well = e.type === "fountain",
+      a = well ? ((age + 15) % 30) / 30 : Math.min(1, age / 27);
+    oval(x, y, r, r * 0.79, well ? "#52ddcb48" : "#54aee362");
+    for (let j = 0; j < 3; j++)
+      swirl(x, y, r, 0.79, t + (j * tau) / 3, u * 0.091, paper, 2.32);
+    swirl(x, y, r * (well ? a : 1 - a), 0.79, -t, u * 0.087, "#87f8ff", tau);
+    if (well) {
+      for (let j = 0; j < 6; j++) {
+        const b = t * 0.36 + (j * pi) / 3;
+        const arc = curve(16, (k) => [
+          x + cos(b) * u * 1.4 * k,
+          y + sin(b) * u * 1.1 * k - u * 2.6 * sin(pi * k),
+        ]);
+        stroke(arc, u * 0.129, "#509ac0");
+        stroke(arc, u * 0.071, "#caffff");
+        const [px, py] = arc[Math.floor(((t + j * 0.33) % 1) * 16)];
+        oval(px, py, 0.1 * u, 0.16 * u, paper);
+      }
+      flower(x, y, u * 0.92, t, "lotus");
+      koi(x + r * 0.72 * cos(t), y + r * 0.57 * sin(t), u, t);
+    } else
+      for (let j = 0; j < 8; j++) {
+        const b = t + (j * pi) / 4;
+        soap(
+          x + cos(b) * r * 0.74,
+          y + sin(b) * r * 0.58 - u * a,
+          u * (0.19 + 0.27 * a),
+          t,
+        );
+      }
+  }
+  if (e.type === "iceburst" || e.type === "tremorArt") {
+    const ice = e.type === "iceburst";
+    for (let j = 0; j < 12; j++) {
+      const b = (j * pi) / 6,
+        d = r * (1 - (1 - f) ** 3);
+      const px = x + cos(b) * d,
+        py = y + 0.79 * sin(b) * d - u * sin(pi * f);
+      if (ice) shard(px, py, u * 0.75 * (1 - f), b, "#78cfff");
+      else basalt(px, py, u * 0.45 * (1 - f), b + t, "#de9e5d");
+    }
+    swirl(x, y, r * f, 0.79, t, u * 0.09, paper, tau);
+  }
+}
+
 export function paintMagic(ctx, s, e, u, sub) {
   g = ctx;
   const age = e.total - e.life + sub,
@@ -1222,6 +1417,13 @@ export function paintMagic(ctx, s, e, u, sub) {
     t = age * 0.13,
     r = u * e.size;
   const [x, y] = screen(e.x, e.y);
+  if (e.type === "lances") {
+    g.save();
+    barrage(s, e, age, u);
+    g.restore();
+    return;
+  }
+  if (e.type === "starfall") return;
   if (
     !["beam", "bolt", "cone", "gust", "steam", "mark"].includes(e.type) &&
     (x < -3 * r ||
@@ -1237,6 +1439,7 @@ export function paintMagic(ctx, s, e, u, sub) {
     torrent(e, u, age);
   if (areas.includes(e.type) && !["sphere", "void"].includes(e.type))
     fieldArt(e, age, u);
+  weatherArt(e, age, x, y, u, r);
   if (armingTicks[e.type]) spellGarden(e, age, x, y, r, u);
   if (e.fork || (e.anchored && !e.refracted)) {
     const phase = (s.t + sub) * 0.08;
@@ -1378,7 +1581,9 @@ export function paintMagic(ctx, s, e, u, sub) {
   }
   if (e.type === "mark") homing(s, e, age, u);
   if (e.type === "crush") {
-    const swing = Math.min(1, age / 13);
+    const swing = Math.min(1, age / (e.charged ? 7 : 11));
+    if (e.charged || e.swing === 3)
+      swirl(x, y, r * swing, 0.79, t, u * 0.14, "#ffdb86", tau);
     for (let j = -3; j <= 3; j++) {
       const a = e.angle + j * 0.31;
       basalt(
@@ -1391,7 +1596,9 @@ export function paintMagic(ctx, s, e, u, sub) {
     }
     for (let j = 0; j < 4; j++) {
       const path = curve(38, (k) => {
-        const a = e.angle + meleeHalfAngle * (2 * k * swing - 1),
+        const a =
+            e.angle +
+            (e.swing === 2 ? -1 : 1) * meleeHalfAngle * (2 * k * swing - 1),
           d = r * (1 - j * 0.09);
         return [x + sin(a) * d, y + cos(a) * d * 0.79 - u * 0.4 * sin(pi * k)];
       });
@@ -2072,6 +2279,28 @@ export function accents(ctx, s, u, sub) {
     }
     if (e.type === "blessing" || e.type === "sun") {
       wings(x, y - u * 1.5, r * 0.88, t * 0.6, false);
+      if (e.type === "sun") {
+        const h = y - u * (1.8 + 0.16 * sin(t));
+        glow(x, h, 2.4 * u, "#ffdd89");
+        cel(x, h, u, 0, () => {
+          wash(
+            "M0 -8 Q30 0 39 48 L76 95 Q0 135 -76 95 Q-41 65 -32 30Z",
+            "#fff4d5",
+            "#d79859",
+            5,
+          );
+          wash(
+            "M-44 -16 L-51 -73 L-18 -52 Q0 -58 18 -52 L51 -73 L44 -16 Q39 27 0 27 Q-39 27 -44 -16Z",
+            "#fff9e6",
+            "#c78754",
+            4,
+          );
+          for (const i of [-1, 1])
+            oval(18 * i, -13, 8, 3, "#754e50", -0.19 * i);
+          swirl(0, -91, 49, 0.28, 0.04, 5, "#ffe99a", tau);
+          starBloom(0, 48, 21);
+        });
+      }
     }
     if (e.type === "veil") {
       koi(x, y - u, r, t * 0.68);
@@ -2142,32 +2371,52 @@ export function accents(ctx, s, u, sub) {
           -pi / 2,
           s.t * 0.3 + j,
         );
-    if (c.parry || c.scent) {
-      const mirror = !!c.parry,
-        time = (s.t + sub) * 0.105;
-      const count = mirror ? 6 : 3;
-      g.save();
-      g.globalAlpha = Math.min(1, (mirror ? c.parry : c.scent) / 7);
-      for (let j = 0; j < count; j++) {
-        const a = time + (tau * j) / count,
-          distance = u * (1.19 + 0.09 * sin(time * 2));
-        const px = x + cos(a) * distance,
-          py = y + sin(a) * distance * 0.59;
-        if (mirror) shard(px, py, u * 0.37, a, "#c9fcff");
-        else petal(px, py, u * 0.48, a + pi / 2, "#ec4564");
-      }
-      g.restore();
-    }
-    if (c.eclipse) nightWings(x, y - u * 1.32, u * 0.36, s.t * 0.14);
-    if (c.rime)
-      for (let j = 0; j < c.rimeCount; j++)
-        shard(
-          x + (j - 0.5) * u * 0.87,
-          y - u * 1.3,
-          u * 0.35,
-          pi / 2,
-          "#bcf5ff",
+    if (c.scent)
+      for (let j = 0; j < 3; j++) {
+        const a = (s.t + sub) * 0.105 + (tau * j) / 3;
+        petal(
+          x + cos(a) * u * 1.19,
+          y + sin(a) * u * 0.69,
+          u * 0.48,
+          a + pi / 2,
+          "#ec4564",
         );
+      }
+    if (c.eclipse) nightWings(x, y - u * 1.32, u * 0.36, s.t * 0.14);
+    if (c.lift) soap(x, y - u * liftHeight(c.lift), u * 1.43, s.t * 0.1);
+    if (c.stun)
+      for (let j = 0; j < 3; j++) {
+        const a = s.t * 0.19 + (tau * j) / 3;
+        starBloom(
+          x + cos(a) * u * 0.77,
+          y - u * (1.35 + 0.22 * sin(a)),
+          u * 0.18,
+        );
+      }
+    if (c.matabi || (c.skin === 5 && c.guard)) {
+      const charge = c.matabi ? Math.min(1, (s.t - c.matabi + sub) / 60) : 0;
+      for (let j = 0; j < 6; j++) {
+        const a = s.t * 0.083 + (j * pi) / 3;
+        basalt(
+          x + cos(a) * u,
+          y + sin(a) * u * 0.57,
+          u * (0.25 + 0.18 * charge),
+          sin(a) * 0.4,
+          "#cf9356",
+        );
+      }
+      if (charge)
+        swirl(
+          x,
+          y + u * 0.52,
+          u * 1.56,
+          0.79,
+          -pi / 2,
+          u * 0.11,
+          "#ffdf86",
+          tau * charge,
+        );
+    }
     if (c.wet) swirl(x, y + u * 0.48, u * 0.74, 0.4, s.t * 0.11, 2, "#50dafa");
     if (c.guard || c.freeze) {
       const t = (s.t + sub) * 0.071;

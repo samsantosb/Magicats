@@ -3,10 +3,12 @@ export const arenaRadius = 36,
   bodyRadius = 0.5,
   halfCone = Math.acos(0.83),
   fanAngles = [-0.19, 0, 0.19];
-export const shotTypes = ["shards", "root", "orb", "fireball"];
+export const shotTypes = ["shards", "root", "orb", "fireball", "boulder"];
 export const cones = ["cone", "steam", "gust"];
 export const shotRadius = (type) =>
-  ({ fireball: 0.42, shards: 0.21, root: 0.33, orb: 0.3 })[type];
+  ({ boulder: 0.74, fireball: 0.62, shards: 0.21, root: 0.33, orb: 0.56 })[
+    type
+  ];
 export function delivery(p, scale = 1) {
   const shot = shotTypes.includes(p.type),
     cone = cones.includes(p.type),
@@ -60,7 +62,7 @@ export function clearDistance(s, c, angle, range) {
       entry(tree.x - c.x, tree.y - c.y, dx, dy, tree.size),
     );
   for (const w of s.effects)
-    if (w.type === "wall" && w.team !== c.team)
+    if ((w.type === "wall" || w.type === "firewall") && w.team !== c.team)
       range = Math.min(range, wallEntry(w, c, dx, dy));
   return range;
 }

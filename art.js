@@ -5,6 +5,7 @@ import * as T from "three";
 import {
   affinity,
   rollTicks,
+  liftHeight,
   seasonAt,
   seasonTicks,
   classes,
@@ -659,10 +660,20 @@ function cat(g, id, kind = 0) {
     }
     ornament(trim, 0, 0.06, 0.04, 0.1, 0.11, 0.08);
   } else if (id === 5) {
-    ornament("#634051", 0, 0.97, 0, 0.44, 0.29, 0.24, "rock");
+    disc(rod, "#9f5b38", 0.53, 0.099, 2.43, 1.28, 9);
+    for (const h of [-0.54, 0.41, 0.86, 1.46])
+      disc(rod, "#ecbd72", h, 0.143, 0.097, 1, 10);
     for (const side of [-1, 1])
-      ornament("#d08a60", side * 0.314, 0.97, 0, 0.17, 0.31, 0.27, "rock");
-    ornament(trim, 0, 0.97, 0.23, 0.18, 0.18, 0.06, "rock");
+      ornament(
+        "#8eb26b",
+        side * 0.117,
+        1.71,
+        0,
+        0.082,
+        0.22,
+        0.054,
+      ).rotation.z = -side * 0.68;
+    ornament("#fab665", 0, 1.77, 0.01, 0.112, 0.137, 0.105, "rock");
   } else if (id === 6) {
     for (let j = 0; j < 5; j++) {
       const a = j * Math.PI * 0.4;
@@ -1612,7 +1623,7 @@ export function draw(s, time) {
       );
       a.children[0].userData.stride =
         (a.children[0].userData.stride || 0) + travel * gaitProfiles[c.skin][0];
-      a.position.set(c.x, 0, c.y);
+      a.position.set(c.x, c.lift ? liftHeight(c.lift) : 0, c.y);
       a.userData.run =
         (a.userData.run || 0) * (1 - blend) + Number(!!c.moving) * blend;
       a.visible = !!c.hp;
@@ -1635,7 +1646,11 @@ export function draw(s, time) {
       }
       const attackTicks =
         c.skill === 0 ? Math.min(19, c.slots[0].total || 19) : 19;
-      const castPose = 19 * Math.max(0, 1 - (19 - c.casting) / attackTicks);
+      const castPose = c.channelEnd
+        ? 12
+        : c.matabi
+          ? 14
+          : 19 * Math.max(0, 1 - (19 - c.casting) / attackTicks);
       body.userData.animate(
         time + i,
         a.userData.run,

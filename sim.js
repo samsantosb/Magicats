@@ -116,13 +116,16 @@ export const passives = [
     "Água reduz a velocidade dos rivais. A chuva de marés cura aliados.",
   ],
   ["Brasa viva", "Acertos em alvos em chamas causam +1 de dano."],
-  ["Aurora", "Toda cura de luz restaura mais 4 HP."],
+  ["Aurora", "O feixe atravessa aliados e restaura 7 HP em cada um."],
   [
     "Pacto lunar",
-    "Acertos reduzem a recarga de M2 e E em 0,5 s uma vez por segundo.",
+    "Acertos reduzem a recarga de M2 e E em 0,35 s uma vez por segundo.",
   ],
   ["Patas leves", "Corre 25% mais rápido por 1 s após usar M2 ou E."],
-  ["Basalto", "Recebe 6 pontos extras de proteção ao criar uma égide."],
+  [
+    "Basalto",
+    "Cada golpe de bastão que acerta durante a Couraça recompõe 4 de escudo.",
+  ],
   [
     "Fotossíntese",
     "Cura 3 HP ao acertar com folha, uma vez por segundo, exceto no feixe solar.",
@@ -131,18 +134,33 @@ export const passives = [
   ["Pelagem polar", "Frio e congelamento duram metade do tempo em você."],
 ];
 export const techniques = [
-  ["Surf", "Mergulhe pela crista do tsunami para ganhar 15 de escudo."],
-  ["Forja", "Atravesse a cortina com o bólido para dobrar seu dano."],
+  [
+    "Maré alta",
+    "Alinhe o tsunami para curar um aliado e empurrar o rival com a mesma onda.",
+  ],
+  [
+    "Forja",
+    "A primeira bola de fogo que atravessa sua barreira ganha 50% de dano.",
+  ],
   [
     "Dueto",
-    "A Lanterna estende a Cura a aliados distantes. As duas áreas não acumulam.",
+    "Atravesse um aliado com o feixe para curar e atingir o rival atrás dele.",
   ],
-  ["Eclipse", "Acerte o feixe até 2 s após a Marca para detoná-la."],
+  [
+    "Eclipse",
+    "Use o Vórtice para reunir inimigos e faça três luas caírem sobre eles.",
+  ],
   ["Asa livre", "Salte pelo ciclone para recuperar o salto uma vez."],
-  ["Fortaleza", "Cada malho que acerta sob a égide recompõe 4 de escudo."],
+  [
+    "Fortaleza",
+    "Cada golpe sob a couraça recompõe 4 de escudo até o máximo inicial.",
+  ],
   ["Florada", "Ao atingir o jardim, o broto cria uma flor que cura aliados."],
   ["Faro", "A presa contra um rival abaixo de meia vida recupera a caçada."],
-  ["Geada", "Dois orbes em 2 s preparam o leque para congelar o rival."],
+  [
+    "Geada",
+    "Cerque o rival com a barreira. Três pulsos da mesma Nevasca congelam por 1,2 s.",
+  ],
 ];
 export const charms = [
   ["Rubi", "Dano direto +30%", "#ff6959"],
@@ -417,6 +435,7 @@ export function start(mode, skins, opening = 0) {
 }
 export const areas = [
   ...Object.values(hybrids).map(([type]) => type),
+  "moons",
   "blizzard",
   "carmine",
   "storm",
@@ -439,32 +458,32 @@ export function aim(x, y, ax, ay, scale = 1) {
 }
 export const ultimates = [
   [
-    "Cortejo das carpas",
+    "Chuva de monção",
     31,
-    "Solta um tsunami e recupera o mergulho. Chuva por 7 s cura 6 HP/s, desacelera rivais e dá +25% à água.",
+    "Por 7 s cura o time em 4 HP/s, desacelera rivais e fortalece água, raio e gelo em 25%.",
     "#82ebff",
     420,
   ],
   [
-    "Festival das brasas",
+    "Chuva de meteoros",
     33,
-    "Cometas caem na mira. Por 6 s, o sol queima os rivais e reduz a defesa deles em 20%.",
+    "Seis ondas de meteoros perseguem todos os rivais por 4 s. Impactos atordoam por 0,25 s.",
     "#ff9948",
-    360,
+    240,
   ],
   [
     "Asas da aurora",
     32,
-    "Cura 18 HP em volta. Por 4 s, drena 20% do dano e reduz novas recargas de M2 e E em 60%. E não reinicia.",
+    "Forma angelical por 4 s. Renova habilidades, acelera recargas e adiciona cura ao feixe, escudo e santuário.",
     "#ffea96",
     240,
   ],
   [
-    "Eclipse duplo",
+    "Asas do abismo",
     29,
-    "Abre um vórtice na mira. Por 2 s, +45% de dano e −75% na recarga das habilidades.",
+    "Forma demoníaca por 4 s. Renova habilidades, acelera recargas e aumenta o dano em 30%.",
     "#eb83ff",
-    120,
+    240,
   ],
   [
     "Dança das garças",
@@ -474,9 +493,9 @@ export const ultimates = [
     360,
   ],
   [
-    "Guardião de âmbar",
+    "Impacto Matabi",
     30,
-    "Ergue uma falha na mira e ganha 65 HP de armadura. Até quebrar, o malho esmaga em arco.",
+    "Carregue por 1 s. O próximo M1 atinge um rival com força brutal e o arremessa longe.",
     "#ffbe61",
     0,
   ],
@@ -495,9 +514,9 @@ export const ultimates = [
     300,
   ],
   [
-    "Inverno de vidro",
+    "Nevasca",
     32,
-    "Congela ao redor por 0,8 s e ganha 30 de escudo. Após 5 s, um segundo anel congela de novo.",
+    "Tempestade de 10 m de raio na mira por 5 s. Cada terceiro pulso acertado congela por 1,2 s.",
     "#bdf7ff",
     300,
   ],
@@ -528,15 +547,7 @@ export const transformed = (c) => !!c.form && (c.skin === 2 || c.skin === 3);
 function special(s, c, i, ax, ay) {
   if (c.fixed) {
     const id = c.skin;
-    const field = [
-      "tsunami",
-      "meteor",
-      "heal",
-      "void",
-      "cyclone",
-      "crag",
-      "garden",
-    ][id];
+    const field = [null, null, null, null, "cyclone", null, "garden"][id];
     if (field) {
       const element = affinity[id];
       launch(
@@ -555,7 +566,23 @@ function special(s, c, i, ax, ay) {
         id === 6 ? 0 : ay,
       );
     }
-    if (id === 0) c.slots[2].lock = 0;
+    if (id === 1 || id === 8) {
+      const ice = id === 8,
+        center = ice ? aim(c.x, c.y, ax, ay) : c;
+      effect(
+        s,
+        center,
+        { color: colors[affinity[id]], ids: [affinity[id]] },
+        ice ? "whiteout" : "starfall",
+        ice ? 10 : radius,
+        ice ? 300 : 240,
+      );
+      const field = s.effects.at(-1);
+      field.owner = i;
+      field.angle = c.angle;
+      if (!ice) meteorWave(s, field, 0);
+    }
+
     if (id === 4) c.rollCD = 0;
   }
   const [, seconds, , color, duration] = ultimates[c.skin];
@@ -566,8 +593,11 @@ function special(s, c, i, ax, ay) {
   c.casting = 19;
   c.glow = color;
   c.action = specialTypes[c.skin];
-  if (c.skin === 5) {
-    if (c.fixed) c.slots[0].lock = 0;
+  if (c.skin === 5 && c.fixed) {
+    c.matabi = s.t;
+    c.chain = 0;
+    c.slots[0].lock = 0;
+  } else if (c.skin === 5) {
     c.armor = 65;
     c.hp += 65;
     c.max += 65;
@@ -576,7 +606,6 @@ function special(s, c, i, ax, ay) {
   if (transformed(c)) {
     c.cd = 0;
     for (const slot of c.slots) {
-      if (c.fixed && c.skin === 2 && slot === c.slots[2]) continue;
       slot.lock = 0;
       slot.uses = [];
     }
@@ -585,7 +614,7 @@ function special(s, c, i, ax, ay) {
     c.haste = duration;
     c.slots[2].lock = 0;
   }
-  if (c.skin === 8) {
+  if (!c.fixed && c.skin === 8) {
     c.guard = 30;
     c.ward = duration;
     c.resist = [0, 7];
@@ -622,29 +651,28 @@ const instinctDefense = {
 function climate(s) {
   let mask = 0;
   for (const c of s.cats) {
-    if (c.fixed && c.skin === 8 && c.form === 1 && c.hp) frostPulse(s, c, true);
     if (c.form && !--c.form && c.skin === 3)
       c.slots[0].uses = c.slots[0].uses.slice(-(heatLimit - 1));
     if (!c.hp) c.form = 0;
-    if (c.form && [0, 1, 4].includes(c.skin)) mask |= 1 << c.skin;
+    if (c.form && (!c.fixed || c.skin !== 1) && [0, 1, 4].includes(c.skin))
+      mask |= 1 << c.skin;
   }
   for (const c of s.cats) {
     c.season = seasonAt(s.t, s.opening);
     // In teams, adverse weather only comes from opposing mages.
-    const hostile =
-      c.fixed && s.mode === 3
-        ? s.cats.reduce(
-            (m, r) =>
-              r.team !== c.team && r.form && [0, 1, 4].includes(r.skin)
-                ? m | (1 << r.skin)
-                : m,
-            0,
-          )
-        : mask;
+    const hostile = c.fixed
+      ? s.cats.reduce(
+          (m, r) =>
+            r.team !== c.team && r.form && [0, 4].includes(r.skin)
+              ? m | (1 << r.skin)
+              : m,
+          0,
+        )
+      : mask;
     c.weather = mask;
     c.stormDrag = !!(hostile & 16) && c.skin !== 4;
     c.scorched = !!(hostile & 2) && !(c.skin === 1 && c.form);
-    c.drizzle = !!(hostile & 1) && !(c.skin === 0 && c.form);
+    c.drizzle = !!(hostile & 1) && (c.fixed || !(c.skin === 0 && c.form));
     // Frontliners can close a gap when two independent opponents surround them.
     if (
       c.fixed &&
@@ -662,9 +690,18 @@ function climate(s) {
         c.slots[2].lock--;
     }
     if (!c.hp) continue;
-    if (c.skin === 8 && c.form && c.form % 60 === 0) frostPulse(s, c, false);
+    if (!c.fixed && c.skin === 8 && c.form && c.form % 60 === 0)
+      frostPulse(s, c, false);
     if (c.drizzle) c.slow = Math.max(c.slow, 2);
-    if (c.skin === 0 && c.form && c.form % 60 === 59) restore(c, 6);
+    if (c.fixed && mask & 1) {
+      if (
+        s.cats.some(
+          (a) =>
+            a.team === c.team && a.skin === 0 && a.form && a.form % 60 === 59,
+        )
+      )
+        restore(c, 4);
+    } else if (c.skin === 0 && c.form && c.form % 60 === 59) restore(c, 6);
     if (c.scorched) {
       c.burn = Math.max(c.burn, 3);
       if (s.t % 30 === 0) {
@@ -751,31 +788,7 @@ function pounce(s, c, i, ax, ay) {
   s.effects.at(-1).owner = i;
   return true;
 }
-function strikeWall(s, c) {
-  if (!c.fixed || c.skin !== 5) return;
-  const dx = Math.sin(c.angle),
-    dy = Math.cos(c.angle);
-  const reach = clearDistance(s, c, c.angle, meleeReach);
-  for (const w of s.effects) {
-    if (w.type !== "wall" || w.builder !== c.seat || w.resonated) continue;
-    const d = wallEntry(w, c, dx, dy);
-    if (d > reach) continue;
-    w.resonated = true;
-    effect(
-      s,
-      { x: c.x + dx * d, y: c.y + dy * d, angle: c.angle },
-      w,
-      "tremor",
-      3.2,
-      32,
-    );
-    s.effects.at(-1).owner = c.seat;
-    signal(c, "Ressonância");
-    break;
-  }
-}
 function crush(s, c) {
-  strikeWall(s, c);
   c.action = "crush";
   c.castTick = s.t;
   c.casting = 19;
@@ -846,7 +859,10 @@ function pulse(s, e) {
         restore(t, e.anchored ? 4 : 6);
 
       if (e.type !== "sphere" && age % 24 === 18) {
-        if (e.ids.includes(2)) {
+        if (owner.fixed && e.type === "sun") {
+          t.blessing = 181;
+          if (owner.form) restore(t, 4);
+        } else if (e.ids.includes(2)) {
           restore(t, e.sky ? 4 : 5 + (owner.skin === 2 ? 4 : 0));
           t.confuse = 0;
         }
@@ -860,8 +876,8 @@ function pulse(s, e) {
       continue;
     }
     if (!t.dummy && !t.dodge && e.type === "void" && d > 0.25) {
-      t.x += (dx * 0.088) / d;
-      t.y += (dy * 0.088) / d;
+      t.x += (dx * 0.064) / d;
+      t.y += (dy * 0.064) / d;
     }
     if (e.type === "sphere") {
       if (intercept(s, owner.team, e, -dx, -dy)) continue;
@@ -891,7 +907,8 @@ function pulse(s, e) {
           meteor: e.sky ? 7 : 10,
           sun: 5,
           garden: 7,
-          void: 6,
+          moons: 9,
+          void: owner.fixed ? 4 : 6,
           rain: 5,
           blizzard: 7,
         }[e.type] ?? 9,
@@ -986,64 +1003,64 @@ export const kits = [
   [
     [
       3,
-      "Maré",
-      0.7,
+      "Tsunami",
+      0.8,
       7,
-      "Desacelera. Mire na crista para virar o Tsunami uma vez",
+      "Onda longa que empurra, molha e cura aliados em 4 HP.",
     ],
-    [23, "Tsunami", 5, 7, "Onda larga que empurra e molha cada rival uma vez"],
+    [
+      23,
+      "Bolha",
+      6,
+      7,
+      "Suspende rivais por 0,95 s após um aviso de 0,45 s. Raio de 4,2 m.",
+    ],
     [
       -3,
-      "Mergulho",
-      6,
+      "Fonte",
+      8,
       7,
-      "Guie a curva com WASD. Apaga fogo e remove lentidão",
+      "Cria uma fonte aos seus pés por 4 s. Cura o time em 4 HP por pulso.",
     ],
   ],
   [
-    [1, "Chama", 0.65, 3, "Incendeia em cone. Empurra sua Cortina para frente"],
+    [1, "Bola de fogo", 0.7, 3, "Explode em 3,2 m e queima por 1,5 s."],
     [
       11,
-      "Bólido",
-      3.5,
+      "Lanças de fogo",
+      5,
       3,
-      "Explode no impacto. Segure para trás ao disparar para recuar",
+      "Canalize por 0,75 s para atingir um alvo com 5 lanças. Dano direto ou rolagem interrompe.",
     ],
-    [111, "Cortina", 8, 3, "Parede de fogo que repele e queima quem encostar"],
+    [
+      111,
+      "Barreira de fogo",
+      8,
+      3,
+      "Repele, queima e absorve 45 de dano mágico por até 3 s.",
+    ],
   ],
   [
+    [1, "Luz", 0.7, 2, "Feixe que cura aliados e fere inimigos."],
     [
-      1,
-      "Luz",
-      0.7,
+      11,
+      "Aurora",
+      7,
       2,
-      "Mire na Lanterna parada. A luz desvia até outro rival ou dá escudo ao acertar",
+      "Por 4 s, concede 16 de escudo e 3 HP/s a você, 10 de escudo e 2 HP/s aos aliados.",
     ],
-    [11, "Lanterna", 4.5, 2, "Para na mira, pulsa luz e retransmite a Cura"],
     [
       -1,
-      "Cura",
-      7.5,
+      "Santuário",
+      8,
       2,
-      "Cura e acelera. Ande em direção à Lanterna parada para voar até ela (até 5 m)",
+      "O anjo fere inimigos e dá +15 de defesa aos aliados por 3 s.",
     ],
   ],
   [
-    [
-      1,
-      "Sombra",
-      0.8,
-      4,
-      "Sua sombra repete o feixe na mira uma vez. Cada alvo só sofre um acerto",
-    ],
-    [11, "Espectro", 3.8, 4, "Esfera de sombra em movimento"],
-    [
-      12,
-      "Marca",
-      6,
-      4,
-      "Avança e deixa sombra por 2 s. Espaço sem WASD volta até 6,6 m",
-    ],
+    [1, "Raio sombrio", 0.8, 4, "Feixe de alto dano que confunde."],
+    [11, "Luas negras", 5, 4, "Três luas atingem a área em sequência."],
+    [12, "Vórtice", 7, 4, "Atrai rivais e causa dano em quatro pulsos."],
   ],
   [
     [
@@ -1059,13 +1076,25 @@ export const kits = [
   [
     [
       40,
-      "Malho",
-      0.85,
+      "Bastão Matabi",
+      0.7,
       6,
-      "Arco de 4,7 m. Bote até 8,5 m a cada 4 s. Bata no Muro para causar um abalo",
+      "Arco de 4,7 m e bote até 8,5 m. Três golpes com breve atordoamento.",
     ],
-    [4, "Muro", 5.5, 6, "Repele e bloqueia inimigos e disparos"],
-    [-4, "Égide", 7, 6, "Avança com armadura e empurra o primeiro rival"],
+    [
+      4,
+      "Rochedo",
+      5.5,
+      6,
+      "Ergue e lança uma rocha que empurra o primeiro rival atingido.",
+    ],
+    [
+      -4,
+      "Couraça",
+      7,
+      6,
+      "Avança 5,4 m com 25 de escudo por 2,5 s e empurra o primeiro rival.",
+    ],
   ],
   [
     [
@@ -1102,14 +1131,20 @@ export const kits = [
     ],
   ],
   [
-    [1, "Orbe", 0.7, 0, "Projétil que desacelera"],
-    [11, "Leque", 3.5, 0, "Dispara agulhas em arco"],
+    [1, "Bola de gelo", 0.7, 0, "Explode em 3,2 m e desacelera."],
+    [
+      11,
+      "Lanças de gelo",
+      5,
+      0,
+      "Canalize por 0,75 s para atingir um alvo com 5 lanças geladas. Dano direto ou rolagem interrompe.",
+    ],
     [
       -4,
-      "Miragem",
+      "Barreira de gelo",
       7,
       0,
-      "Recua e planta uma flor. Bloqueie nos primeiros 0,4 s para preparar Geada",
+      "Bloqueia passagem e disparos. O contato desacelera rivais por 1,5 s.",
     ],
   ],
 ].map((row) =>
@@ -1125,22 +1160,22 @@ export const kits = [
 
 // Held E uses the same resource and recovery as a tap. One wire command
 // carries the release; aiming is local and never predicts another cast.
-const waveSpeed = 0.215,
-  waveLife = 92;
+const waveSpeed = 0.5,
+  waveLife = 145;
 export const waveReach = (waveLife - 1) * waveSpeed;
-export const waveWidth = 3.2;
+export const waveWidth = 2.2;
 export const bandMargin = bodyRadius + 0.16;
 export const skyCode = 50;
 export const skies = [
   ["rain", "Chuva", "Cura aliados e desacelera em arco", 7],
   ["meteor", "Chuva de brasas", "Cometas queimam em uma espiral", 8],
-  ["sun", "Santuário", "Cura e purifica aliados, fere rivais", 8],
+  ["sun", "Santuário", "Anjo concede defesa e fere rivais", 8],
   ["void", "Vórtice", "Atrai rivais para o centro", 7],
   ["cyclone", "Ciclone", "Rajadas giratórias empurram rivais", 7],
-  ["crag", "Abalo", "Fratura em linha, ativa seu Muro", 7],
+  ["crag", "Abalo", "Fissuras de pedra em linha", 7],
   ["garden", "Jardim", "Pétalas curam e raízes prendem", 7],
   ["carmine", "Lua rubra", "Gotas drenam vida em um anel que se fecha", 7],
-  ["blizzard", "Nevasca", "Cristais resfriam numa estrela de gelo", 7],
+  ["blizzard", "Granizo", "Cristais resfriam numa estrela de gelo", 7],
 ].map(([type, name, description, seconds], i) => ({
   type,
   name,
@@ -1164,8 +1199,40 @@ export function arenaSpell(id, code) {
     ids: base.ids.map(() => element),
     color: colors[element],
   };
+  if (id === 0) {
+    if (index === 0)
+      return {
+        ...p,
+        type: "tsunami",
+        basic: true,
+        damage: 10,
+        range: waveReach,
+      };
+    if (index === 1) return { ...p, type: "bubble", range: 17.5, damage: 13 };
+    return { ...p, type: "fountain" };
+  }
+  if (id === 1 || id === 8) {
+    const ice = id === 8;
+    if (index === 0)
+      return {
+        ...p,
+        type: ice ? "orb" : "fireball",
+        basic: true,
+        damage: ice ? 11 : 10,
+        blast: 3.2,
+      };
+    if (index === 1)
+      return {
+        ...p,
+        type: "mark",
+        lances: true,
+        range: 16,
+        damage: 8,
+      };
+    if (ice) return { ...p, type: "wall", ids: [0, 0, 0] };
+  }
   if (index === 0) {
-    const damage = [8, 8, 9, 8, 9, 16, 9, 10, 8][id];
+    const damage = [8, 8, 10, 12, 9, 16, 9, 10, 8][id];
     return {
       ...p,
       basic: true,
@@ -1173,12 +1240,9 @@ export function arenaSpell(id, code) {
       ...(id === 5 ? { type: "crush", range: meleeReach } : {}),
     };
   }
-  if (id === 2 && index === 1) return { ...p, lantern: true };
-
-  if (id === 3 && index === 2) return { ...p, damage: 14 };
-  if (id === 0 && index === 1)
-    return { ...p, type: "tsunami", damage: 18, range: waveReach };
-  if (id === 0 && index === 2) return { ...p, type: "dash" };
+  if (id === 5 && index === 1) return { ...p, type: "boulder", damage: 19 };
+  if (id === 2) return { ...p, type: index === 1 ? "aurora" : "sun" };
+  if (id === 3) return { ...p, type: index === 1 ? "moons" : "void" };
   if (id === 1 && index === 2) return { ...p, type: "firewall", damage: 10 };
   if (id === 4 && index === 1)
     return { ...p, type: "shards", damage: 13, returnAfter: 24 };
@@ -1339,26 +1403,18 @@ function hit(c, t, p) {
       (((damage *
         stab(c.skin, p.ids) *
         seasonBoost(c.season, p.ids) *
-        (c.form && c.skin === 3 ? 1.45 : 1) *
-        (c.weather & 1 && (has(7) || has(1)) ? 1.25 : 1) *
+        (c.form && c.skin === 3 ? (c.fixed ? 1.3 : 1.45) : 1) *
+        (c.weather & 1 && (has(7) || has(1) || has(0)) ? 1.25 : 1) *
         (c.weather & 16 && (has(8) || has(1)) ? 1.25 : 1) *
         builds[c.skin].power) /
         100) *
-        (100 - t.def * (t.scorched ? 0.8 : 1) - (t.instinct || 0))) /
+        (100 -
+          t.def * (t.scorched ? 0.8 : 1) -
+          (t.instinct || 0) -
+          (t.blessing ? 15 : 0))) /
         100,
     ),
   );
-  if (
-    c.fixed &&
-    c.skin === 3 &&
-    p.basic &&
-    t.eclipse &&
-    t.markedBy === c.seat
-  ) {
-    damage += 5;
-    t.eclipse = 0;
-    signal(t, "Eclipse");
-  }
   if (t.guard && t.resist.some(has)) damage = Math.ceil(damage / 2);
   const reaction =
     t.freeze && has(6)
@@ -1378,14 +1434,6 @@ function hit(c, t, p) {
   if (t.guard) {
     const blocked = Math.min(t.guard, damage);
     t.guard -= blocked;
-    if (t.parry && blocked && c.hp) {
-      t.parry = 0;
-      c.rimeCount = 2;
-      c.rime = 120;
-      c.chilledBy = t.seat;
-      signal(c, "Geada pronta");
-      signal(t, "Espelho");
-    }
     c.absorbed += blocked;
     impact(t, "shield", blocked, c);
     damage -= blocked;
@@ -1448,17 +1496,13 @@ function hit(c, t, p) {
   ) {
     if (c.fixed && c.skin === 3) {
       for (const slot of c.slots.slice(1))
-        slot.lock = Math.max(0, slot.lock - 30);
+        slot.lock = Math.max(0, slot.lock - 21);
     } else c.hp = Math.min(c.max, c.hp + 3);
     c.proc = 60;
   }
   if (c.fixed) {
-    if (c.skin === 3 && p.type === "mark") {
-      t.eclipse = 120;
-      t.markedBy = c.seat;
-    }
     if (c.skin === 5 && p.basic && c.guard) {
-      c.guard = Math.min(20, c.guard + 4);
+      c.guard = Math.min(c.guardCap ?? 20, c.guard + 4);
       signal(c, "Fortaleza");
     }
     if (c.skin === 7 && p.type === "mark") {
@@ -1481,24 +1525,6 @@ function hit(c, t, p) {
       c.slots[2].lock = 0;
       signal(c, "Faro");
     }
-    if (c.skin === 8) {
-      if (p.basic) {
-        t.rimeCount =
-          t.rime && t.chilledBy === c.seat ? Math.min(2, t.rimeCount + 1) : 1;
-        t.rime = 120;
-        t.chilledBy = c.seat;
-      }
-      if (
-        p.type === "shards" &&
-        t.rime &&
-        t.chilledBy === c.seat &&
-        t.rimeCount === 2
-      ) {
-        t.freeze = t.skin === 8 ? 13 : 26;
-        t.rime = 0;
-        signal(t, "Geada");
-      }
-    }
   }
   if (
     c.echo &&
@@ -1515,10 +1541,13 @@ function hit(c, t, p) {
     signal(c, "Revanche");
   }
   const dealt = hurt(t, damage, c);
+  if (dealt && t.channelEnd) interruptLances(t);
+  if (dealt && p.blast && has(0))
+    t.slow = Math.max(t.slow, t.skin === 8 ? 18 : 36);
   if (c.fixed && c.skin === 7 && c.form && p.type === "claw" && dealt)
     c.slots[2].lock = Math.max(0, c.slots[2].lock - 30);
   if (c.skin === 7) restore(c, Math.round(dealt * (c.form ? 0.55 : 0.25)));
-  if ((c.form && c.skin === 2) || p.beam)
+  if ((c.form && c.skin === 2 && (!c.fixed || p.basic)) || p.beam)
     restore(c, Math.round(dealt * (p.beam ? 0.3 : c.fixed ? 0.2 : 0.35)));
   t.tint = p.color || colors[p.ids[0]];
 }
@@ -1527,7 +1556,8 @@ function hit(c, t, p) {
 function intercept(s, team, from, dx, dy, limit = 1) {
   let found;
   for (const w of s.effects) {
-    if (w.type !== "wall" || w.team === team) continue;
+    if ((w.type !== "wall" && w.type !== "firewall") || w.team === team)
+      continue;
     const time = wallEntry(w, from, dx, dy);
     if (time > limit) continue;
     limit = time;
@@ -1542,7 +1572,8 @@ function absorb(s, contact, damage) {
   effect(s, contact, w, "spark", w.hp ? 0.79 : 1.7, 16);
   if (!w.hp) {
     plantBriar(s, w);
-    s.effects.splice(s.effects.indexOf(w), 1);
+    const index = s.effects.indexOf(w);
+    if (index >= 0) s.effects.splice(index, 1);
   }
 }
 function stopMissile(s, c, p) {
@@ -1601,43 +1632,15 @@ function reposition(s, c, i, index, range, x, y) {
   let direction = c.angle,
     distance = 0;
   if (index === 1) {
-    if (c.skin === 1 && dot < -0.55) distance = -2.65;
     if (c.skin === 6) {
       const side = input ? (x * across - y * forward) / input : 0;
       direction +=
         Math.PI - (Math.abs(side) > 0.58 ? Math.sign(side) * 1.22 : 0);
       distance = 3.4;
     }
-  } else if (c.skin === 2 && input) {
-    const lamp = s.effects.find(
-      (e) => e.type === "sphere" && e.owner === i && e.anchored,
-    );
-    if (lamp) {
-      const dx = lamp.x - c.x,
-        dy = lamp.y - c.y,
-        d = Math.hypot(dx, dy);
-      if (d > 1 && dx * x + dy * y > 0.78 * d * input) {
-        direction = Math.atan2(dx, dy);
-        distance = Math.min(5, d);
-      }
-    }
-  } else if (c.skin === 3) {
-    distance = Math.min(4, Math.max(0, range - 2));
-    if (distance) {
-      c.copied = false;
-      c.shade = 120;
-      c.shadeX = c.x;
-      c.shadeY = c.y;
-    }
   } else if (c.skin === 5) {
-    distance = 4.5;
+    distance = 5.4;
     c.bash = true;
-  } else if (c.skin === 8) {
-    distance = -3.2;
-    if (input && Math.abs(dot) < 0.65) {
-      direction = Math.atan2(x, y);
-      distance = 4.2;
-    }
   }
   if (!distance) return;
   c.glide = 10;
@@ -1656,67 +1659,6 @@ function reposition(s, c, i, index, range, x, y) {
 // The bright core persists briefly. One contact per seat (including a
 // successful dodge), with cover checked again if a wall rises mid-cast.
 export const beamTicks = 8;
-// A fork shares its parent's hit mask, including during rollback replay.
-function forkBeam(s, c, ray, ax, ay) {
-  let origin, angle, range;
-  if (c.skin === 3 && c.shade && !c.copied) {
-    origin = { x: c.shadeX, y: c.shadeY };
-    angle = Math.atan2(c.x + ax - origin.x, c.y + ay - origin.y);
-    range = radius * 2;
-    c.copied = true;
-    signal(c, "Duplo");
-  } else if (c.skin === 2) {
-    const dx = Math.sin(ray.angle),
-      dy = Math.cos(ray.angle);
-    origin = s.effects.find((e) => {
-      if (e.owner !== c.seat || !e.anchored || e.refracted) return false;
-      const x = e.x - c.x,
-        y = e.y - c.y;
-      return directedHit(
-        { ...ray, width: 1.35 },
-        x * dx + y * dy,
-        x * dy - y * dx,
-        ray.size,
-      );
-    });
-    if (!origin) return;
-    range = 8;
-    for (const t of s.cats) {
-      if (
-        ray.touched & (1 << t.seat) ||
-        !canMark(s, { ...origin, team: c.team }, t, range)
-      )
-        continue;
-      angle = Math.atan2(t.x - origin.x, t.y - origin.y);
-      range = Math.hypot(t.x - origin.x, t.y - origin.y);
-    }
-    if (angle == null) {
-      if (ray.touched && !c.guard) {
-        origin.refracted = true;
-        c.guard = 5;
-        c.ward = 90;
-        c.wardColor = colors[2];
-        c.resist = [];
-        signal(c, "Halo");
-      }
-      return;
-    }
-    origin.refracted = true;
-    signal(c, "Prisma");
-    range += 0.1;
-  } else return;
-  const fork = {
-    ...ray,
-    x: origin.x,
-    y: origin.y,
-    angle,
-    size: range,
-    damage: Math.ceil(ray.damage * 0.8),
-    fork: true,
-  };
-  s.effects.push(fork);
-  traceBeam(s, fork);
-}
 // Both the ground reticle and live rays test the same target footprint.
 export function beamContact(s, ray, target) {
   const x = target.x - ray.x,
@@ -1725,7 +1667,7 @@ export function beamContact(s, ray, target) {
     dy = Math.cos(ray.angle);
   return (
     !!target.hp &&
-    target.team !== ray.team &&
+    (target.team !== ray.team || (ray.heals && target.seat !== ray.owner)) &&
     directedHit(ray, x * dx + y * dy, x * dy - y * dx, ray.size) &&
     !intercept(s, ray.team, ray, x, y)
   );
@@ -1736,20 +1678,20 @@ function traceBeam(s, e) {
   for (const t of s.cats) {
     const bit = 1 << t.seat;
     if (e.touched & bit || !beamContact(s, e, t)) continue;
-    for (const other of s.effects)
-      if (
-        other.type === "beam" &&
-        other.owner === e.owner &&
-        other.born === e.born
-      )
-        other.touched |= bit;
-    hit(caster, t, e);
+    e.touched |= bit;
+    if (t.team === caster.team) restore(t, caster.form ? 11 : 7);
+    else hit(caster, t, e);
   }
 }
 function missileSpeed(c, p) {
   return (
-    (c.fixed && c.skin === 8 ? 0.92 : p.type === "shards" ? 0.53 : 0.42) *
-    (c.buff === 2 ? 1.25 : 1)
+    (p.type === "boulder"
+      ? 0.52
+      : p.blast
+        ? 0.62
+        : p.type === "shards"
+          ? 0.53
+          : 0.42) * (c.buff === 2 ? 1.25 : 1)
   );
 }
 export function assistBasic(s, c, ground) {
@@ -1812,29 +1754,6 @@ function redirect(s, c, shape, range, dx, dy) {
     }
     return;
   }
-  if (c.skin !== 0 && c.skin !== 1) return;
-  for (const e of s.effects) {
-    if (
-      e.owner !== c.seat ||
-      e.redirected ||
-      e.type !== (c.skin ? "firewall" : "tsunami") ||
-      !inside(e)
-    )
-      continue;
-    e.redirected = true;
-    if (c.skin === 0) {
-      const speed = Math.hypot(e.dx, e.dy);
-      e.dx = dx * speed;
-      e.dy = dy * speed;
-      e.angle = c.angle;
-      signal(c, "Curva");
-    } else {
-      e.march = Math.min(24, e.life - 1);
-      signal(c, "Incêndio");
-    }
-    effect(s, e, e, "spark", 1.4, 16);
-    break;
-  }
 }
 function launch(s, c, i, p, ax, ay) {
   const dx = Math.sin(c.angle),
@@ -1847,26 +1766,88 @@ function launch(s, c, i, p, ax, ay) {
   if (c.skin === 4 && (!c.fixed || !p.basic)) c.proc = 60;
   const scale = c.buff === 2 ? 1.25 : 1;
   if (p.type === "crush" || p.type === "claw") {
-    strikeWall(s, c);
-    effect(s, c, p, p.type, meleeReach, p.basic && c.skin === 7 ? 12 : 20);
+    const earth = c.skin === 5,
+      charged = !!c.matabi,
+      swing = earth ? (c.chain || 0) + 1 : 0;
+    if (charged) c.matabi = 0;
+    const reach = charged ? 6 : meleeReach;
+    effect(s, c, p, p.type, reach, p.basic && c.skin === 7 ? 12 : 20);
+    Object.assign(s.effects.at(-1), { swing, charged });
+    let best = Infinity,
+      victim;
     for (const t of s.cats) {
+      if (!t.hp || t.team === c.team) continue;
       const x = t.x - c.x,
         y = t.y - c.y,
         d = Math.hypot(x, y);
       if (
-        d <= meleeReach &&
-        x * dx + y * dy >= Math.cos(meleeHalfAngle) * d &&
-        clearDistance(s, c, Math.atan2(x, y), d) >= d &&
-        !intercept(s, c.team, c, x, y)
+        d > reach ||
+        x * dx + y * dy < Math.cos(meleeHalfAngle) * d ||
+        clearDistance(s, c, Math.atan2(x, y), d) < d ||
+        intercept(s, c.team, c, x, y)
       )
-        hit(
-          c,
-          t,
-          c.fixed && d > meleeCore
-            ? { ...p, damage: Math.round(p.damage * 0.6) }
-            : p,
-        );
+        continue;
+      if (charged) {
+        const score = Math.hypot(x - ax, y - ay);
+        if (!t.dodge && score < best) {
+          best = score;
+          victim = t;
+        }
+        continue;
+      }
+      const before = t.hits;
+      const damage = earth ? [0, 10, 12, 17][swing] : p.damage;
+      hit(c, t, {
+        ...p,
+        damage: c.fixed && d > meleeCore ? Math.round(damage * 0.6) : damage,
+      });
+      if (earth && t.hits > before)
+        t.stun = Math.max(t.stun || 0, swing === 3 ? 11 : 5);
     }
+    if (victim) {
+      const d = Math.hypot(victim.x - c.x, victim.y - c.y) || 1;
+      hit(c, victim, { ...p, damage: 58 });
+      if (!victim.dummy) {
+        victim.glide = victim.stun = 0;
+        victim.push = 18;
+        victim.vx = ((victim.x - c.x) * 0.63) / d;
+        victim.vy = ((victim.y - c.y) * 0.63) / d;
+      }
+      effect(s, victim, p, "tremorArt", 3.4, 23);
+      signal(victim, "Matabi!");
+    }
+    return;
+  }
+  if (p.type === "aurora") {
+    for (const t of s.cats) {
+      if (!t.hp || t.team !== c.team) continue;
+      const shield = t === c ? 16 : 10;
+      if (t.guard <= shield) {
+        t.guard = shield;
+        t.guardCap = shield;
+        t.wardColor = p.color;
+        t.resist = [];
+      }
+      t.ward = Math.max(t.ward, 240);
+      t.aurora = 240;
+      t.auroraHeal = t === c ? 3 : 2;
+      if (c.form) restore(t, 6);
+      effect(s, t, p, "blessing", 1.6, 30);
+    }
+    return;
+  }
+  if (p.type === "bubble" || p.type === "fountain") {
+    const bubble = p.type === "bubble",
+      center = bubble ? aim(c.x, c.y, ax, ay, scale) : c;
+    effect(
+      s,
+      center,
+      p,
+      p.type,
+      (bubble ? 4.2 : 4.6) * scale,
+      bubble ? 44 : 241,
+    );
+    Object.assign(s.effects.at(-1), { owner: i, damage: p.damage });
     return;
   }
   if (p.type === "tsunami" || p.type === "firewall") {
@@ -1884,6 +1865,7 @@ function launch(s, c, i, p, ax, ay) {
       owner: i,
       team: c.team,
       lastPulse: {},
+      ...(!wave ? { hp: 45, maxHP: 45 } : { basic: true }),
       damage: p.damage,
       dx: dx * waveSpeed * scale,
       dy: dy * waveSpeed * scale,
@@ -1891,7 +1873,6 @@ function launch(s, c, i, p, ax, ay) {
     return;
   }
   if (p.type === "dash") {
-    if (c.fixed && c.skin === 0) c.slow = c.burn = 0;
     if (c.fixed && c.skin === 7) {
       c.haste = Math.max(c.haste, 75);
       c.slow = 0;
@@ -1918,15 +1899,6 @@ function launch(s, c, i, p, ax, ay) {
     return;
   }
   if (areas.includes(p.type)) {
-    if (c.fixed && c.skin === 5 && p.type === "crag") {
-      for (const wall of s.effects.filter(
-        (w) => w.type === "wall" && w.builder === i && !w.resonated,
-      )) {
-        wall.resonated = true;
-        effect(s, wall, p, "tremor", 3.2, 32);
-        s.effects.at(-1).owner = i;
-      }
-    }
     const moving = p.type === "sphere";
     const target = moving ? c : aim(c.x, c.y, ax, ay, scale);
     effect(
@@ -1935,7 +1907,11 @@ function launch(s, c, i, p, ax, ay) {
       p,
       p.type,
       (moving ? 1.85 : 4.2) * scale,
-      moving ? 1 + Math.ceil((2 * radius) / (0.28 * scale)) : 96,
+      moving
+        ? 1 + Math.ceil((2 * radius) / (0.28 * scale))
+        : p.type === "moons"
+          ? 72
+          : 96,
     );
     Object.assign(s.effects.at(-1), {
       owner: i,
@@ -1943,14 +1919,6 @@ function launch(s, c, i, p, ax, ay) {
       angle: c.angle,
       dx: dx * 0.28 * scale,
       dy: dy * 0.28 * scale,
-      anchorTick: p.lantern
-        ? Math.max(
-            1,
-            Math.round(
-              Math.min(Math.hypot(ax, ay), 17.5 * scale) / (0.28 * scale),
-            ),
-          )
-        : undefined,
       ids: p.ids,
     });
     c.cd = moving ? 16 : 18;
@@ -1959,13 +1927,9 @@ function launch(s, c, i, p, ax, ay) {
   c.cd = 9 + 3 * n;
   if (p.type === "ward") {
     c.resist = p.ids.filter((n) => n !== 6);
-    c.guard = 8 + 6 * n + (c.skin === 5 ? 6 : 0);
+    c.guard = c.fixed && c.skin === 5 ? 25 : 8 + 6 * n + (c.skin === 5 ? 6 : 0);
+    c.guardCap = c.guard;
     if (c.skin === 8) {
-      if (c.fixed) {
-        c.parry = 24;
-        effect(s, c, p, "icebud", 1.85 * scale, 136);
-        s.effects.at(-1).owner = i;
-      }
       if (!c.fixed) c.guard += 6;
       c.slow = 0;
     }
@@ -1981,23 +1945,6 @@ function launch(s, c, i, p, ax, ay) {
     return;
   }
   const shape = delivery(p, scale);
-  if (c.fixed && c.skin === 2 && p.type === "heal" && !p.healing) {
-    const lights = s.effects.filter(
-      (e) => e.type === "sphere" && e.owner === i,
-    );
-    for (const sun of lights) effect(s, sun, p, "heal", 3.5, 24);
-    for (const ally of s.cats) {
-      if (!ally.hp || ally.team !== c.team || ally === c) continue;
-      const x = ally.x - c.x,
-        y = ally.y - c.y;
-      if (directedHit(shape, x * dx + y * dy, x * dy - y * dx, shape.range))
-        continue;
-      if (
-        lights.some((sun) => Math.hypot(sun.x - ally.x, sun.y - ally.y) <= 3.5)
-      )
-        restore(ally, 10);
-    }
-  }
   if (p.type === "chain") {
     let origin = c;
     const struck = new Set();
@@ -2088,20 +2035,20 @@ function launch(s, c, i, p, ax, ay) {
       owner: i,
       touched: 0,
       line: true,
+      heals: c.skin === 2,
       width: shape.width,
       basic: true,
       damage: p.damage,
       born: s.t,
     });
     traceBeam(s, ray);
-    forkBeam(s, c, ray, ax, ay);
   }
   for (const t of s.cats) {
     const x = t.x - c.x,
       y = t.y - c.y,
       d = Math.hypot(x, y),
       front = x * dx + y * dy;
-    if (beam && t.team !== c.team) continue;
+    if (beam) continue;
     if (!t.hp || !directedHit(shape, front, x * dy - y * dx, range)) continue;
     if (shape.cone && clearDistance(s, c, Math.atan2(x, y), d) < d) continue;
     if (t.team !== c.team && intercept(s, c.team, c, x, y)) continue;
@@ -2173,8 +2120,7 @@ function charge(c, cast, t) {
 function sweep(s, e) {
   const wave = e.type === "tsunami",
     owner = s.cats[e.owner];
-  if (wave || e.march) {
-    if (e.march) e.march--;
+  if (wave) {
     if (stopMissile(s, owner, { ...e, x: e.x + e.dx, y: e.y + e.dy })) {
       e.life = 1;
       return;
@@ -2185,7 +2131,7 @@ function sweep(s, e) {
   for (const [i, t] of s.cats.entries()) {
     if (
       !t.hp ||
-      t.team === e.team ||
+      (t.team === e.team && (!wave || t === owner)) ||
       t.dodge ||
       s.t - (e.lastPulse[i] ?? -1000) < (wave ? e.total : 36)
     )
@@ -2204,11 +2150,15 @@ function sweep(s, e) {
     )
       continue;
     e.lastPulse[i] = s.t;
+    if (t.team === e.team) {
+      restore(t, 4);
+      continue;
+    }
     hit(owner, t, e);
     if (!t.dummy) {
-      t.push = wave ? 12 : 8;
-      t.vx = wave ? e.dx : contact.nx * 0.36;
-      t.vy = wave ? e.dy : contact.ny * 0.36;
+      t.push = wave ? 6 : 8;
+      t.vx = wave ? e.dx * 0.45 : Math.sin(e.angle) * 0.39;
+      t.vy = wave ? e.dy * 0.45 : Math.cos(e.angle) * 0.39;
     }
   }
 }
@@ -2261,16 +2211,6 @@ export const echoReady = (s, c) =>
 function startRoll(s, c, x, y, ax, ay) {
   let angle = ax || ay ? Math.atan2(ax, ay) : c.angle,
     distance = rollDistance;
-  if (c.shade && !x && !y) {
-    const dx = c.shadeX - c.x,
-      dy = c.shadeY - c.y;
-    if (Math.hypot(dx, dy) > 0.5) {
-      angle = Math.atan2(dx, dy);
-      distance = Math.min(distance, Math.hypot(dx, dy));
-      signal(c, "Retorno");
-    }
-  }
-  c.shade = 0;
   if (echoReady(s, c)) {
     c.echoUsed = true;
     c.echoStart = s.t;
@@ -2332,8 +2272,13 @@ function contactMove(s, c) {
   }
   if (c.bash) {
     for (const t of s.cats) {
-      if (t.dummy || !canMark(s, c, t, 1.9)) continue;
+      if (!canMark(s, c, t, 1.9)) continue;
       if ((t.x - c.x) * c.glideX + (t.y - c.y) * c.glideY <= 0) continue;
+      if (t.dummy) {
+        c.glide = 0;
+        c.bash = false;
+        break;
+      }
       t.push = 6;
       t.vx = c.glideX * 0.8;
       t.vy = c.glideY * 0.8;
@@ -2341,6 +2286,122 @@ function contactMove(s, c) {
       c.bash = false;
       effect(s, t, { color: colors[6], ids: [6] }, "spark", 1.1, 16);
       break;
+    }
+  }
+}
+export const liftHeight = (t) => 1.55 * Math.min(1, t / 10, (58 - t) / 10);
+export const lanceWindup = 45,
+  lanceGap = 7,
+  meteorWarning = 31;
+function interruptLances(c) {
+  c.channelEnd = 0;
+  c.casting = 0;
+  c.cd = c.recovery = 12;
+  signal(c, "Interrompido");
+}
+function meteorWave(s, field, wave) {
+  const caster = s.cats[field.owner];
+  const enemies = s.cats.filter((t) => t.hp && t.team !== caster.team).length;
+  const damage = Math.round(13 / Math.max(1, enemies ** 0.8));
+  for (const t of s.cats) {
+    if (!t.hp || t.team === caster.team) continue;
+    // Snapshot a landing point and a second, offset one. Neither follows the dodge.
+    const dx = t.x - (t.observedX ?? t.x),
+      dy = t.y - (t.observedY ?? t.y);
+    const angle =
+      Math.hypot(dx, dy) > 0.2 ? Math.atan2(dx, dy) : wave * 2.4 + t.seat;
+    for (const d of [0, 4.65]) {
+      const a = angle + Math.sin(wave * 2.4 + t.seat) * 0.58;
+      const pos = {
+        x: t.x + Math.sin(a) * d,
+        y: t.y + Math.cos(a) * d,
+        angle: a,
+      };
+      if (Math.hypot(pos.x, pos.y) > radius) continue;
+      effect(s, pos, field, "comet", 3, meteorWarning + 16);
+      Object.assign(s.effects.at(-1), { owner: caster.seat, damage });
+    }
+  }
+}
+function elementalTick(s, e) {
+  const age = e.total - e.life,
+    c = s.cats[e.owner];
+  if (e.type === "bubble" || e.type === "fountain") {
+    const bubble = e.type === "bubble";
+    if (bubble ? age !== 27 : age % 30 !== 15) return;
+    for (const t of s.cats) {
+      if (
+        !t.hp ||
+        Math.hypot(t.x - e.x, t.y - e.y) > e.size + (bubble ? bodyRadius : 0)
+      )
+        continue;
+      if (!bubble) {
+        if (t.team === c.team) restore(t, 4);
+      } else if (t.team !== c.team && !t.dodge) {
+        hit(c, t, e);
+        t.lift = 58;
+        t.push = t.glide = 0;
+        signal(t, "Suspenso");
+      }
+    }
+    return;
+  }
+  if (e.type === "lances") {
+    const t = s.cats[e.target];
+    if (!t.hp || (!e.released && (!c.hp || c.channelEnd !== e.release))) {
+      e.life = 1;
+      if (!e.released && c.channelEnd === e.release) interruptLances(c);
+      return;
+    }
+    if (age < lanceWindup) return;
+    if (!e.released) {
+      e.released = true;
+      c.channelEnd = 0;
+      e.x = c.x;
+      e.y = c.y;
+    }
+    if ((age - lanceWindup) % lanceGap || age >= lanceWindup + 5 * lanceGap)
+      return;
+    const cover = intercept(s, c.team, e, t.x - e.x, t.y - e.y);
+    if (cover) {
+      absorb(s, cover, e.damage);
+      return;
+    }
+    hit(c, t, e);
+    if (!t.dodge) effect(s, t, e, "spark", 1.25, 12);
+    return;
+  }
+  if (e.type === "starfall") {
+    if (age % 40 === 0) meteorWave(s, e, age / 40);
+    return;
+  }
+  const ice = e.type === "whiteout";
+  if (ice ? age % 42 !== 24 : age !== meteorWarning) return;
+  if (!ice) effect(s, e, e, "detonate", e.size, 22);
+  for (const t of s.cats) {
+    if (
+      !t.hp ||
+      t.team === c.team ||
+      t.dodge ||
+      Math.hypot(t.x - e.x, t.y - e.y) > e.size + bodyRadius
+    )
+      continue;
+    // Overlapping impacts of the same volley only count once per opponent.
+    const key = "hit" + t.seat;
+    if (!ice && t["meteor" + e.owner] === s.t) continue;
+    const before = t.hits;
+    hit(c, t, { ...e, damage: ice ? 10 : e.damage });
+    if (t.hits === before) continue;
+    if (!ice) {
+      t["meteor" + e.owner] = s.t;
+      t.stun = Math.max(t.stun || 0, 16);
+      signal(t, "Atordoado");
+    } else {
+      e[key] = ((e[key] || 0) + 1) % 3;
+      if (!e[key]) {
+        t.freeze = 73;
+        signal(t, "Congelado");
+      } else signal(t, "Nevasca " + e[key] + "/3");
     }
   }
 }
@@ -2369,7 +2430,25 @@ export function step(s, inputs) {
       if (age === beamTicks && !e.fork && !e.touched)
         s.cats[e.owner].missAt = s.t;
     }
-    if (e.type === "tsunami" || e.type === "firewall") sweep(s, e);
+    if (
+      e.type === "bubble" ||
+      e.type === "fountain" ||
+      e.type === "lances" ||
+      e.type === "starfall" ||
+      e.type === "whiteout" ||
+      e.type === "comet"
+    )
+      elementalTick(s, e);
+    if (e.type === "wall" && e.ids?.includes(0))
+      for (const t of s.cats)
+        if (
+          t.hp &&
+          t.team !== e.team &&
+          !t.dodge &&
+          wallOverlap(e, t, bodyRadius + 0.21)
+        )
+          t.slow = Math.max(t.slow, t.skin === 8 ? 46 : 91);
+    if (e.type === "tsunami" || (e.type === "firewall" && e.hp)) sweep(s, e);
     if (armingTicks[e.type]) trigger(s, e);
     if (areas.includes(e.type)) pulse(s, e);
     if (e.type === "mark" && e.life === 12) {
@@ -2403,14 +2482,14 @@ export function step(s, inputs) {
       "moon",
       "reactionTime",
       "healTime",
-      "eclipse",
-      "rime",
+      "blessing",
+      "lift",
       "scent",
-      "parry",
+      "stun",
       "ultimate",
       "rollCD",
       "pounceCD",
-      "shade",
+      "aurora",
       "echo",
       "flare",
       "shatter",
@@ -2428,6 +2507,7 @@ export function step(s, inputs) {
     ])
       if (c[k]) c[k]--;
 
+    if (c.aurora && c.aurora % 60 === 1) restore(c, c.auroraHeal);
     if (!c.ward) c.guard = 0;
     if (c.burn && c.burn % 22 === 0) hurt(c, 1, s.cats[c.burnOwner]);
     c.casting = Math.max(0, (c.casting || 0) - 1);
@@ -2443,7 +2523,9 @@ export function step(s, inputs) {
       c.glide = 0;
       c.pouncing = false;
     }
-    if (!c.hp || c.freeze) return;
+    if (c.channelEnd && (c.freeze || c.stun || c.lift || c.push))
+      interruptLances(c);
+    if (!c.hp || c.freeze || c.stun || c.lift) return;
     const [x, y, aimX, aimY, input] = inputs[i];
     const command =
         c.pouncing && input !== rollCode
@@ -2460,6 +2542,7 @@ export function step(s, inputs) {
     // Roll is a single input, just like a cast. Store the direction so a
     // late correction or a change in cursor position cannot bend the arc.
     if (cast === rollCode && !c.rollCD && !c.snare && !c.push && !c.dodge) {
+      if (c.channelEnd) interruptLances(c);
       startRoll(s, c, x, y, aimX, aimY);
       c.rollCD = c.fixed && c.skin === 4 && c.form ? 30 : rollCooldown;
       c.rolling = rollTicks;
@@ -2480,6 +2563,7 @@ export function step(s, inputs) {
     }
     const v =
       ((builds[c.skin].speed / 100) *
+        (c.channelEnd ? 0.25 : 1) *
         (c.snare ? 0 : 1) *
         (c.stormDrag ? 0.82 : 1) *
         (c.confuse ? -1 : 1) *
@@ -2520,18 +2604,9 @@ export function step(s, inputs) {
     contactMove(s, c);
     if (!c.glide) c.bash = false;
     recoverEcho(s, c);
-    if (c.fixed && c.dodge && !c.rolling && (c.skin === 0 || c.skin === 4)) {
+    if (c.fixed && c.dodge && !c.rolling && c.skin === 4) {
       for (const e of s.effects) {
         if (e.owner !== i || e.ridden) continue;
-        if (e.type === "tsunami" && wallOverlap(e, c)) {
-          e.ridden = true;
-          c.guard = Math.max(c.guard, 15);
-          c.ward = 150;
-          c.resist = [3];
-          c.wardColor = colors[7];
-          c.waterVeil = true;
-          signal(c, "Surf");
-        }
         if (
           e.type === "cyclone" &&
           Math.hypot(e.x - c.x, e.y - c.y) <= e.size
@@ -2556,6 +2631,7 @@ export function step(s, inputs) {
       c.fixed &&
       !c.cd &&
       !c.slots[0].lock &&
+      !c.matabi &&
       command === (c.armor ? meleeCode : kits[c.skin][0].code) &&
       pounce(s, c, i, ax, ay)
     )
@@ -2588,7 +2664,7 @@ export function step(s, inputs) {
     ) {
       special(s, c, i, ax, ay);
       if (c.fixed) {
-        c.cd = c.recovery = 23;
+        c.cd = c.recovery = c.skin === 5 ? 60 : 23;
         if (!c.slots[0].lock) c.chain = 0;
       }
       return;
@@ -2615,7 +2691,22 @@ export function step(s, inputs) {
       )
         return;
       if (magic.type === "dash" && (c.snare || c.push || c.dodge)) return;
-      if (magic.type === "mark") {
+      if (magic.lances) {
+        const t = s.cats[target];
+        c.angle = Math.atan2(t.x - c.x, t.y - c.y);
+        c.channelEnd = s.t + lanceWindup;
+        c.casting = 19;
+        c.castTick = s.t;
+        c.glow = magic.color;
+        c.action = "lances";
+        effect(s, c, magic, "lances", 2, lanceWindup + 5 * lanceGap + 1);
+        Object.assign(s.effects.at(-1), {
+          owner: i,
+          target,
+          damage: magic.damage,
+          release: c.channelEnd,
+        });
+      } else if (magic.type === "mark") {
         const t = s.cats[target];
         c.angle = Math.atan2(t.x - c.x, t.y - c.y);
         c.casting = 19;
@@ -2652,8 +2743,8 @@ export function step(s, inputs) {
             ? index === 0
               ? 0.72
               : c.skin === 3
-                ? 0.25
-                : 0.4
+                ? 0.45
+                : 0.5
             : 1);
         // Recovery is shared across the kit. Haste never removes the response window.
         slot.lock = slot.total = Math.max(
@@ -2664,6 +2755,7 @@ export function step(s, inputs) {
         );
         c.cd = c.recovery =
           index === 0 ? (c.skin === 5 ? 24 : 20) : transformed(c) ? 20 : 23;
+        if (magic.lances) c.cd = c.recovery = lanceWindup;
         if (index === 0) basicRhythm(c, s.t);
         return;
       }
@@ -2757,10 +2849,12 @@ export function step(s, inputs) {
         if (
           p.type === "fireball" &&
           e.type === "firewall" &&
+          !e.forged &&
           wallOverlap(e, p)
         ) {
           p.infused = true;
-          p.damage *= 2;
+          e.forged = true;
+          p.damage = Math.round(p.damage * 1.5);
           signal(c, "Forja");
           break;
         }
@@ -2854,17 +2948,28 @@ export function step(s, inputs) {
     const { target } = contact;
     p.x = contact.x;
     p.y = contact.y;
-    if (p.type === "root" || p.type === "fireball") {
+    if (p.blast || p.type === "root" || p.type === "fireball") {
+      const blast = p.blast ?? 2.7;
       for (const t of s.cats)
         if (
-          Math.hypot(t.x - p.x, t.y - p.y) <= 2.7 + bodyRadius &&
+          Math.hypot(t.x - p.x, t.y - p.y) <= blast + bodyRadius &&
           !intercept(s, c.team, p, t.x - p.x, t.y - p.y)
         )
           hit(c, t, p);
-      effect(s, p, p, "spark", 2.7);
-      if (p.type === "fireball") effect(s, p, p, "detonate", 2.7, 22);
+      effect(s, p, p, "spark", blast);
+      if (p.type === "fireball") effect(s, p, p, "detonate", blast, 22);
+      if (p.type === "orb") effect(s, p, p, "iceburst", blast, 22);
     } else {
       hit(c, target, p);
+      if (p.type === "boulder") {
+        if (!target.dummy) {
+          const speed = Math.hypot(p.dx, p.dy) || 1;
+          target.push = 9;
+          target.vx = (p.dx * 0.38) / speed;
+          target.vy = (p.dy * 0.38) / speed;
+        }
+        effect(s, target, p, "tremorArt", 2, 18);
+      }
       effect(s, p, p, "spark", 1);
     }
     return false;
@@ -2926,8 +3031,11 @@ export function bot(s, i) {
     d = dist(b) || 1;
   const command = (key = 0, move = movement) => {
     if (c.fixed && (key === kits[c.skin][0].code || key === meleeCode)) {
-      const dx = (b.observedX ?? b.x) - c.x,
-        dy = (b.observedY ?? b.y) - c.y;
+      const projectile = [0, 1, 8].includes(c.skin);
+      const lead = projectile ? 0.8 : 0;
+      const dx =
+          (b.observedX ?? b.x) + lead * (b.x - (b.observedX ?? b.x)) - c.x,
+        dy = (b.observedY ?? b.y) + lead * (b.y - (b.observedY ?? b.y)) - c.y;
       // Small, repeatable hand drift. Neither rolls nor jukes retarget the shot.
       const drift = 0.065 * Math.sin(s.t * 0.13 + i * 17 + s.seed);
       return [
@@ -2942,7 +3050,9 @@ export function bot(s, i) {
       x,
       y,
       key,
-      ...([12, 24].includes(key) ? [s.cats.indexOf(b)] : []),
+      ...([12, 24].includes(key) || (key === 11 && [1, 8].includes(c.skin))
+        ? [s.cats.indexOf(b)]
+        : []),
     ];
   };
   const angle = Math.atan2(x, y),
@@ -2987,7 +3097,8 @@ export function bot(s, i) {
     (s.t + 53 * i) % 90 < (c.fixed ? 18 : 1)
   )
     return command(10);
-  if (c.cd || c.freeze || c.dodge) return command();
+  if (c.cd || c.freeze || c.stun || c.lift || c.dodge) return command();
+  if (c.matabi && d < 6 && !blockedLane) return command(stoneCode);
   if (
     c.fixed &&
     c.skin === 7 &&
@@ -3016,6 +3127,7 @@ export function bot(s, i) {
       c.fixed &&
       !blockedLane &&
       beat % 6 === 0 &&
+      !c.matabi &&
       !c.slots[0].lock &&
       !c.armor &&
       (d < meleeReach ||
@@ -3038,12 +3150,17 @@ export function bot(s, i) {
       return command(skyCode);
     for (const index of [2, 1, 0]) {
       const { code } = kit[index];
-      if (locked(c, code)) continue;
-      if ([12, 24].includes(code) && !canMark(s, c, b, code === 12 ? 16 : 12))
+      if (locked(c, code) || (c.matabi && index === 0)) continue;
+      if (code === 11 && [1, 8].includes(c.skin) && !canMark(s, c, b, 16))
         continue;
-      if (code === -1 && c.max - c.hp < 12) continue;
-      if (code === -3 && c.skin === 0 && d < 6)
-        return [...movement, -x, -y, code];
+      if (
+        c.skin !== 3 &&
+        [12, 24].includes(code) &&
+        !canMark(s, c, b, code === 12 ? 16 : 12)
+      )
+        continue;
+      if (code === -1 && c.skin !== 2 && c.max - c.hp < 12) continue;
+      if (code === -3 && c.skin === 0 && c.max - c.hp < 10) continue;
       if (code === -4 && c.skin === 4) {
         if (d > 4) continue;
         return [...movement, -x, -y, code];
@@ -3068,7 +3185,11 @@ export function bot(s, i) {
   for (let j = 0; j < pattern.length; j++) {
     const code = pattern[(n + j) % pattern.length];
     if (locked(c, code)) continue;
-    if ([12, 24].includes(code) && !canMark(s, c, b, code === 12 ? 16 : 12))
+    if (
+      c.skin !== 3 &&
+      [12, 24].includes(code) &&
+      !canMark(s, c, b, code === 12 ? 16 : 12)
+    )
       continue;
     if (code < 0 && c.hp === c.max) continue;
     return command(code);

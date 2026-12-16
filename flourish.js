@@ -395,7 +395,13 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
         ctx.scale(1, ratio);
         ctx.rotate(Math.PI / 2 - angle);
         ctx.beginPath();
-        ctx.arc(0, 0, meleeReach * u, -meleeHalfAngle, meleeHalfAngle);
+        ctx.arc(
+          0,
+          0,
+          (c.matabi ? 6 : meleeReach) * u,
+          -meleeHalfAngle,
+          meleeHalfAngle,
+        );
         ctx.strokeStyle = magic.type === "claw" ? "#ff6485aa" : "#ffd268af";
         ctx.lineWidth = 3;
         ctx.stroke();
@@ -404,7 +410,14 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
         ctx.beginPath();
         ctx.arc(0, 0, meleeCore * u, -meleeHalfAngle, meleeHalfAngle);
         ctx.stroke();
-        if (!c.pounceCD && !c.snare && !c.dodge && !c.glide && !c.push) {
+        if (
+          !c.matabi &&
+          !c.pounceCD &&
+          !c.snare &&
+          !c.dodge &&
+          !c.glide &&
+          !c.push
+        ) {
           const reach = clearDistance(s, c, angle, pounceRange[c.skin]);
           if (reach > meleeReach) {
             const tone = magic.type === "claw" ? "#ff96ad" : "#ffda87";
@@ -414,6 +427,21 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
             }
           }
         }
+        ctx.restore();
+      } else if (magic.type === "bubble" || magic.type === "fountain") {
+        const well = magic.type === "fountain",
+          point = well ? c : aim(c.x, c.y, ax, ay, scale);
+        const [px, py] = screen(point.x, point.y),
+          r = (well ? 4.6 : 4.2) * scale * u;
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(px, py, r, r * ratio, 0, 0, tau);
+        ctx.fillStyle = "#55dcff2a";
+        ctx.fill();
+        ctx.strokeStyle = "#bcf3ff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        star(px, py, 7, "#e6ffff");
         ctx.restore();
       } else if (magic.type === "mark") {
         const target = s.cats[mouse.id];
@@ -434,31 +462,12 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
           star(px, py - u * (3.4 + 0.1 * Math.sin(t * 5)), u * 0.28, tone);
           ctx.restore();
         }
-      } else if (magic.lantern) {
-        const d = clearDistance(
-          s,
-          c,
-          angle,
-          Math.min(Math.hypot(ax, ay), 17.5 * scale),
-        );
-        const [lx, ly] = screen(
-          c.x + Math.sin(angle) * d,
-          c.y + Math.cos(angle) * d,
-        );
-        ctx.strokeStyle = "#ffeabaac";
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.ellipse(
-          lx,
-          ly,
-          u * shape.width,
-          u * shape.width * ratio,
-          0,
-          0,
-          tau,
-        );
-        ctx.stroke();
-        star(lx, ly, 0.21 * u, magic.color);
+      } else if (magic.type === "aurora") {
+        for (const ally of s.cats)
+          if (ally.hp && ally.team === c.team) {
+            const [px, py] = screen(ally.x, ally.y);
+            star(px, py - u * 2.8, u * 0.25, "#ffe699");
+          }
       } else if (areas.includes(magic.type) && !shape.sphere) {
         const dest = aim(c.x, c.y, ax, ay, scale);
         paintField(
@@ -585,15 +594,20 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
               angle: a,
               size: range,
               team: c.team,
+              heals: c.skin === 2,
+              owner: c.seat,
             };
             for (const target of s.cats) {
               if (!beamContact(s, ray, target)) continue;
               const [px, py] = screen(target.x, target.y);
-              const ink = target.dodge
-                ? "#aaa6b4"
-                : target.guard
-                  ? "#92efff"
-                  : "#ffe583";
+              const ink =
+                target.team === c.team
+                  ? "#8bffca"
+                  : target.dodge
+                    ? "#aaa6b4"
+                    : target.guard
+                      ? "#92efff"
+                      : "#ffe583";
               ctx.save();
               ctx.translate(px, py);
               ctx.scale(1, ratio);

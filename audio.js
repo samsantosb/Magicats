@@ -94,9 +94,26 @@ function cast(kind, pan) {
     voice(a, b, d, g, w, offset, pan);
   v(550, 95, 0.26, 0.18, "noise");
   if (
-    ["heal", "sun", "angel", "veil", "monsoon", "ward", "bloom"].includes(kind)
+    [
+      "aurora",
+      "heal",
+      "sun",
+      "angel",
+      "veil",
+      "monsoon",
+      "ward",
+      "bloom",
+    ].includes(kind)
   ) {
     notes([659, 988, 1318, 1568]);
+    return;
+  }
+  if (kind === "lances") {
+    v(235, 940, 0.75, 0.09, "triangle");
+    return;
+  }
+  if (kind === "fountain" || kind === "bubble") {
+    notes([370, 554, 740, 1108], 0.1, 0.06);
     return;
   }
   if (kind === "claw" || kind === "crimson") {
@@ -110,13 +127,15 @@ function cast(kind, pan) {
     v(3000, 590, 0.84, 0.2, "noise");
     return;
   }
-  if (["demon", "void", "beam", "sphere"].includes(kind)) {
+  if (["moons", "demon", "void", "beam", "sphere"].includes(kind)) {
     v(290, 39, 0.84, 0.22, "triangle");
     v(96, 430, 0.48, 0.115);
     v(2200, 240, 0.52, 0.21, "noise");
     return;
   }
-  if (["crush", "colossus", "wall", "root", "garden"].includes(kind)) {
+  if (
+    ["crush", "colossus", "wall", "boulder", "root", "garden"].includes(kind)
+  ) {
     for (let i = 0; i < 5; i++) {
       v(134, 37, 0.25, 0.19, "triangle", i * 0.078);
       v(870, 130, 0.25, 0.4, "noise", i * 0.078);
@@ -155,6 +174,12 @@ export function sounds(s, me, finished) {
     notes([1318, 988, 392], 0.11, 0.045);
     cast("gust", 0);
   }
+  if (
+    s.effects.some(
+      (e) => e.type === "detonate" && s.t - e.total + e.life > lastTick,
+    )
+  )
+    voice(154, 48, 0.27, 0.14, "triangle");
   lastTick = s.t;
   s.cats.forEach((c, i) => {
     const old = seen[i] ?? { cast: -1, hits: 0, pickups: 0 };
