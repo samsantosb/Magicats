@@ -1816,3 +1816,39 @@ test("Ice turns only a timely shield block into two frost marks", () => {
     assert.equal(t.rimeCount || 0, delay === 3 ? 2 : 0);
   }
 });
+
+test("diagonal beam grazing the training dummy deals one hit at 14 HP and counts lethal damage", () => {
+  for (const id of [2, 3]) {
+    const s = equip(practice(id)),
+      [c, t] = s.cats;
+    // Reconstructed screen delta at 36px/unit and the arena camera pitch.
+    Object.assign(c, { x: t.x - 490 / 36, y: 290 / 36 / 0.79 });
+    t.hp = 14;
+    fireSlot(s, 0, 490 / 36, -327 / 36 / 0.79);
+    advanceDuel(s, beamTicks);
+    assert.equal(t.hits, 1);
+    assert.ok(t.hp > 0 && t.hp < 14);
+    assert.equal(14 - t.hp, c.dealt);
+    assert.equal(t.numbers[0].amount, c.dealt);
+    assert.equal(c.missAt, undefined);
+    advanceDuel(s, 50);
+    fireSlot(s, 0, t.x - c.x, t.y - c.y);
+    assert.equal(t.hits, 2);
+    assert.equal(t.taken, c.dealt);
+    assert.equal(t.hp, t.max);
+    assert.equal(t.reaction, "HP reiniciado");
+  }
+});
+test("a beam just outside the footprint reports a miss after its last live frame", () => {
+  for (const id of [2, 3]) {
+    const s = arenaDuel(id),
+      [c, t] = s.cats;
+    t.y = 1.16;
+    fireSlot(s, 0);
+    advanceDuel(s, beamTicks - 1);
+    assert.equal(c.missAt, undefined);
+    advanceDuel(s, 1);
+    assert.equal(c.missAt, s.t);
+    assert.equal(t.hp, t.max);
+  }
+});

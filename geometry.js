@@ -25,9 +25,11 @@ export function delivery(p, scale = 1) {
       ? 1.85 * scale + bodyRadius
       : shot
         ? shotRadius(p.type) + bodyRadius
-        : p.type === "chain"
-          ? 1
-          : 0.7 + 0.1 * p.ids.length,
+        : p.basic && p.type === "beam"
+          ? 0.65 + bodyRadius
+          : p.type === "chain"
+            ? 1
+            : 0.7 + 0.1 * p.ids.length,
   };
 }
 // First point of entry, measured along a unit direction.

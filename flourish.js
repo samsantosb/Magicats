@@ -19,6 +19,7 @@ import {
 } from "./brush";
 import {
   canMark,
+  beamContact,
   waveWidth,
   bandMargin,
   meleeCore,
@@ -368,6 +369,18 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
         }
     }
     const c = s.cats[me];
+    if (c.hp && s.t - c.missAt < 30) {
+      const [mx, my] = screen(c.x, c.y, 2);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (30 - s.t + c.missAt) / 10);
+      ctx.font = "bold 16px system-ui";
+      ctx.strokeStyle = "#362337";
+      ctx.lineWidth = 4;
+      ctx.fillStyle = "#ffefd0";
+      ctx.strokeText("Errou", mx + u, my);
+      ctx.fillText("Errou", mx + u, my);
+      ctx.restore();
+    }
     if (mouse && c.hp && !s.end) {
       const [x, y] = screen(c.x, c.y),
         ax = mouse.x - c.x,
@@ -544,7 +557,11 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
             ctx.fill();
             ctx.stroke();
           } else {
-            const w = shape.width;
+            // Draw the spell core. The target contributes the remaining radius.
+            const w =
+              magic.basic && magic.type === "beam"
+                ? shape.width - bodyRadius
+                : shape.width;
             ctx.rect(0, -w, range, 2 * w);
             ctx.save();
             ctx.globalAlpha = 0.38;
@@ -560,6 +577,46 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
             }
           }
           ctx.restore();
+          if (magic.basic && magic.type === "beam") {
+            const ray = {
+              ...shape,
+              x: c.x,
+              y: c.y,
+              angle: a,
+              size: range,
+              team: c.team,
+            };
+            for (const target of s.cats) {
+              if (!beamContact(s, ray, target)) continue;
+              const [px, py] = screen(target.x, target.y);
+              const ink = target.dodge
+                ? "#aaa6b4"
+                : target.guard
+                  ? "#92efff"
+                  : "#ffe583";
+              ctx.save();
+              ctx.translate(px, py);
+              ctx.scale(1, ratio);
+              for (let j = 0; j < 4; j++) {
+                const start = (j * tau) / 4 + t * 0.7;
+                ctx.beginPath();
+                ctx.arc(0, 0, u * 1.04, start, start + 1.04);
+                ctx.strokeStyle = "#57354b99";
+                ctx.lineWidth = 5;
+                ctx.stroke();
+                ctx.strokeStyle = ink;
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+                star(
+                  u * 1.04 * Math.cos(start),
+                  u * 1.04 * Math.sin(start),
+                  4,
+                  ink,
+                );
+              }
+              ctx.restore();
+            }
+          }
         }
         star(...screen(mouse.x, mouse.y), 8, magic.color);
       }

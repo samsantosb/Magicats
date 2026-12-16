@@ -203,7 +203,10 @@ function hurt(t, damage, source) {
       t.shatter = 28;
     }
   }
-  if (t.dummy && t.hp === 0) t.hp = 100;
+  if (t.dummy && t.hp === 0) {
+    t.hp = t.max;
+    signal(t, "HP reiniciado");
+  }
   t.taken += dealt;
   if (dealt) {
     impact(t, "damage", dealt, source);
@@ -1714,22 +1717,25 @@ function forkBeam(s, c, ray, ax, ay) {
   s.effects.push(fork);
   traceBeam(s, fork);
 }
+// Both the ground reticle and live rays test the same target footprint.
+export function beamContact(s, ray, target) {
+  const x = target.x - ray.x,
+    y = target.y - ray.y;
+  const dx = Math.sin(ray.angle),
+    dy = Math.cos(ray.angle);
+  return (
+    !!target.hp &&
+    target.team !== ray.team &&
+    directedHit(ray, x * dx + y * dy, x * dy - y * dx, ray.size) &&
+    !intercept(s, ray.team, ray, x, y)
+  );
+}
 function traceBeam(s, e) {
-  const caster = s.cats[e.owner],
-    dx = Math.sin(e.angle),
-    dy = Math.cos(e.angle);
-  const range = clearDistance(s, e, e.angle, e.size);
-  e.size = range;
+  const caster = s.cats[e.owner];
+  e.size = clearDistance(s, e, e.angle, e.size);
   for (const t of s.cats) {
     const bit = 1 << t.seat;
-    if (!t.hp || t.team === caster.team || e.touched & bit) continue;
-    const x = t.x - e.x,
-      y = t.y - e.y;
-    if (
-      !directedHit(e, x * dx + y * dy, x * dy - y * dx, range) ||
-      intercept(s, caster.team, e, x, y)
-    )
-      continue;
+    if (e.touched & bit || !beamContact(s, e, t)) continue;
     for (const other of s.effects)
       if (
         other.type === "beam" &&
@@ -2328,8 +2334,12 @@ export function step(s, inputs) {
   for (const e of s.effects) if (e.life === 1) plantBriar(s, e);
   s.effects = s.effects.filter((e) => --e.life > 0);
   for (const e of [...s.effects]) {
-    if (e.type === "beam" && e.line && s.t - e.born < beamTicks)
-      traceBeam(s, e);
+    if (e.type === "beam" && e.line) {
+      const age = s.t - e.born;
+      if (age < beamTicks) traceBeam(s, e);
+      if (age === beamTicks && !e.fork && !e.touched)
+        s.cats[e.owner].missAt = s.t;
+    }
     if (e.type === "tsunami" || e.type === "firewall") sweep(s, e);
     if (armingTicks[e.type]) trigger(s, e);
     if (areas.includes(e.type)) pulse(s, e);
