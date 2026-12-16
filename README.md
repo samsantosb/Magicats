@@ -16,7 +16,7 @@ No placar online, **Revanche** reinicia com os mesmos gatos se todos votarem em 
 
 ## Controles e habilidades
 
-Use WASD para andar e o mouse para mirar. Segure M1 para repetir o básico. M2 e E lançam as outras habilidades. R ativa a ultimate. C cancela a seleção de um ícone. Espaço rola e cancela o ataque na fila.
+Use WASD para andar e o mouse para mirar. Segure M1, M2 ou R para repetir a habilidade assim que a recarga permitir. A última habilidade pressionada assume a repetição. Solte o botão, aperte C ou role para parar. Ao escolher um ícone, segure o clique na arena para repetir a habilidade escolhida.
 
 Cada ataque básico acende uma pétala, mesmo quando erra. O terceiro acrescenta 0,75 s à recarga do básico e ocupa 0,5 s antes de poder usar outra habilidade. Para interromper a sequência antes disso, espere 0,35 s após M1 ficar disponível. A linha dourada sob o HP indica a recuperação. Você pode andar e rolar durante esse intervalo.
 
@@ -34,7 +34,7 @@ Cada ataque básico acende uma pétala, mesmo quando erra. O terceiro acrescenta
 
 ### E e movimento
 
-Toque E para a técnica da tabela acima. Segure por 0,22 s para mirar uma área e solte para lançar. C cancela. As duas opções dividem a recarga de E. A borda mostra onde o centro dos pés do rival precisa estar no primeiro impacto. As formas móveis continuam mudando a cada pulso.
+Toque E para a técnica da tabela acima. Segure por 0,22 s para mirar uma área e solte para lançar. Aos 0,65 s o lançamento vira automático e se repete na posição atual do cursor a cada recarga. Para repetir a técnica curta, selecione o ícone de E e mantenha M1 pressionado na arena. C cancela. As duas opções dividem a recarga de E. A borda mostra onde o centro dos pés do rival precisa estar no primeiro impacto. As formas móveis continuam mudando a cada pulso.
 
 | Mago | E segurado | Efeito | Movimento da técnica curta ou do M2 |
 | --- | --- | --- | --- |

@@ -187,6 +187,7 @@ $("again").onclick = () => {
   else $("play").click();
 };
 function results(s) {
+  repeat = null;
   eDown = null;
   running = false;
   finished = true;
@@ -250,7 +251,8 @@ function buttons(id, data, select) {
 }
 setupAudio($("audio"));
 setupMusic($);
-let held = 0;
+// Only the most recent button repeats. Replays receive ordinary one-tick casts.
+let repeat = null;
 function glyph(id) {
   const d = [
     "M20 3V37M5 12L35 28M5 28L35 12M14 7L20 12L26 7M14 33L20 28L26 33M6 18L12 16L11 10M29 30L28 24L34 22M6 22L12 24L11 30M29 10L28 16L34 18",
@@ -428,6 +430,7 @@ function leave(reason = "") {
   looks = [];
   $("catPicker").disabled = false;
   game = null;
+  repeat = null;
   eDown = null;
   running = false;
   finished = false;
@@ -464,7 +467,7 @@ function launch(skins, humans, index, training = false) {
   eDown = null;
   directions.clear();
   rollAim = null;
-  held = 0;
+  repeat = null;
   armed = null;
   $("reset").hidden = !training;
   selected = 0;
@@ -789,8 +792,10 @@ const direction = () => [
   Number(directions.has("KeyD")) - Number(directions.has("KeyA")),
   Number(directions.has("KeyS")) - Number(directions.has("KeyW")),
 ];
+const skyRepeatMs = 650;
 const skyAiming = () => eDown !== null && performance.now() - eDown >= 220;
-const activeSkill = () => (skyAiming() ? skies[skin] : kits[skin][selected]);
+const activeSkill = () =>
+  skyAiming() || repeat?.source === "KeyE" ? skies[skin] : kits[skin][selected];
 onkeydown = (e) => {
   if (document.querySelector("dialog[open]")) return;
   if (finished && e.code === "Escape")
@@ -816,8 +821,8 @@ onkeydown = (e) => {
 
   if (e.code === "KeyE") {
     e.preventDefault();
-    if (!cast && !game.s.cats[me].slots[2].lock) {
-      cancelBasic();
+    cancelBasic();
+    if (!cast) {
       armed = null;
       selected = 2;
       eDown = performance.now();
@@ -836,14 +841,13 @@ onkeydown = (e) => {
     cast = 0;
     pendingAim = null;
     selected = 0;
-    held = 0;
+    repeat = null;
   }
   if (e.code === "Escape") leave();
 };
-let channel,
-  armed = null;
+let armed = null;
 function cancelBasic() {
-  held = 0;
+  repeat = null;
   if (cast === kits[skin][0].code || cast === meleeCode) {
     cast = 0;
     pendingAim = null;
@@ -853,16 +857,10 @@ function castAbility(slot, source) {
   eDown = null;
   armed = null;
   cancelBasic();
-  if (slot === 3) requestUltimate();
-  else requestSpell(slot, source);
-}
-function requestUltimate() {
-  const c = game.s.cats[me];
-  if (c.ultimate || c.armor || c.form) return;
-  selected = 0;
-  held = 0;
-  cast = 10;
-  pendingAim = spellTarget();
+  if (cast) return;
+  selected = slot === 3 ? 0 : slot;
+  repeat = source ? { slot, source } : null;
+  requestSpell(slot);
 }
 function world() {
   if (!mouse) return { x: 0, y: 0 };
@@ -874,7 +872,7 @@ function world() {
 // A cursor over a visible model refers to its feet on the ground plane.
 function spellTarget() {
   const ground = world();
-  if (skyAiming()) return ground;
+  if (skyAiming() || repeat?.source === "KeyE") return ground;
   if (!mouse) return ground;
   const s = game.s,
     u = screen(1, 0)[0] - screen(0, 0)[0];
@@ -906,31 +904,19 @@ function aimedAt(s, point, skill) {
   const { x, y } = leadTarget(s.cats[me], t, prev, skill);
   return { x, y, id: point.id };
 }
-function requestSpell(index, source) {
-  const c = game.s.cats[me],
-    cmd = kits[skin][index].code;
-  if (cast) return;
-  selected = index;
-  if (c.armor && source === "mouse" && !c.slots[0].lock) {
-    if (!cast) {
-      cast = held = meleeCode;
-      pendingAim = spellTarget();
-      channel = source;
-    }
+function requestSpell(index, automatic = false) {
+  const c = game.s.cats[me];
+  if (cast || !c.hp || c.freeze > 13) return;
+  if (index === 3) {
+    if (c.ultimate > (automatic ? 1 : 0) || c.armor || c.form) return;
+    cast = 10;
+    pendingAim = spellTarget();
     return;
   }
-  if (c.freeze > 13) return;
-  if (index === 0 && locked(c, cmd)) {
-    held = c.armor ? meleeCode : cmd;
-    // Preserve a tap in the last 150ms without queuing a whole sequence.
-    if (c.slots[0].lock <= 9) {
-      cast = held;
-      pendingAim = spellTarget();
-    }
-    channel = source;
-    return;
-  }
-  if (locked(c, cmd)) return;
+  const cmd = kits[skin][index].code;
+  // Preserve a basic tap in the last 150ms of recovery.
+  const buffer = automatic ? 1 : index === 0 ? 9 : 0;
+  if (c.slots[index].lock > buffer) return;
   const magic = spell(skin, cmd);
   if (magic.type === "dash" && (c.snare || c.dodge || c.push)) return;
   const point = spellTarget();
@@ -939,37 +925,61 @@ function requestSpell(index, source) {
     !canMark(game.s, c, game.s.cats[point.id], magic.range)
   )
     return;
-  cast = cmd;
+  cast = index === 0 && c.armor ? meleeCode : cmd;
   pendingAim = point;
-  channel = source;
-  held = index === 0 ? cast : 0;
+}
+function repeatReady(c) {
+  if (
+    !repeat ||
+    cast ||
+    !c.hp ||
+    c.rolling ||
+    c.pouncing ||
+    c.freeze ||
+    c.cd > 1
+  )
+    return;
+  const { slot, source } = repeat;
+  // Simulation ticks down cooldowns before applying the command.
+  if (slot !== 3 && c.slots[slot].lock > 1) return;
+  if (source === "KeyE") {
+    cast = skyCode;
+    pendingAim = world();
+  } else requestSpell(slot, true);
 }
 onkeyup = (e) => {
+  directions.delete(e.code);
+  if (repeat?.source === e.code) {
+    repeat = null;
+    if (e.code === "KeyE") eDown = null;
+    return;
+  }
   if (e.code === "KeyE" && eDown !== null) {
     const sky = skyAiming();
     eDown = null;
     if (!running || finished || !game || rollAim || cast) return;
-    if (!sky) return castAbility(2, e.code);
+    if (!sky) return castAbility(2, null);
     const c = game.s.cats[me];
     if (!c.hp || c.freeze > 13 || c.slots[2].lock) return;
     cast = skyCode;
     pendingAim = world();
-    channel = e.code;
-    return;
   }
-  directions.delete(e.code);
-  if (channel === e.code) held = 0;
 };
 onblur = () => {
   armed = null;
   eDown = null;
+  repeat = null;
   directions.clear();
   rollAim = null;
   pendingAim = null;
-  held = cast = 0;
+  cast = 0;
 };
 onmouseup = (e) => {
-  if (e.button === 0 && channel === "mouse") held = 0;
+  if (
+    (e.button === 0 && repeat?.source === "mouse") ||
+    (e.button === 2 && repeat?.source === "secondary")
+  )
+    repeat = null;
 };
 onpointermove = (e) => {
   mouse = [e.clientX, e.clientY];
@@ -985,7 +995,7 @@ $("hud").onmousedown = (e) => {
   }
   const rune = e.target.closest(".rune");
   if (e.target.closest("footer")) {
-    held = 0;
+    repeat = null;
     if (e.button === 0 && (rune || e.target.closest("#special"))) {
       const i = rune ? [...$("keys").children].indexOf(rune) : 3;
       cancelBasic();
@@ -998,13 +1008,12 @@ $("hud").onmousedown = (e) => {
   if (e.button === 0 && armed !== null) {
     const i = armed;
     armed = null;
-    if (i === 3) requestUltimate();
-    else requestSpell(i, i === 0 ? "mouse" : "bar");
+    castAbility(i, "mouse");
     return;
   }
   if (e.button === 2 && !e.target.closest("#radar"))
     castAbility(1, "secondary");
-  if (e.button === 0 && !e.target.closest("#radar")) requestSpell(0, "mouse");
+  if (e.button === 0 && !e.target.closest("#radar")) castAbility(0, "mouse");
 };
 // Send all ticks produced by this frame together. No extra frame of delay.
 const outbound = [];
@@ -1029,14 +1038,19 @@ function tick() {
   }
   pendingSince = 0;
   if (!game.frames.get(t)?.[me]) {
-    if (held === meleeCode && !c.armor) held = 0;
+    if (eDown !== null && performance.now() - eDown >= skyRepeatMs) {
+      repeat = { slot: 2, source: "KeyE" };
+      eDown = null;
+    }
     // Buffer one aim through recovery, including R. A roll cancels queued
     // attacks so a stale click cannot fire from the landing position.
     if (rollAim) {
-      cast = held = 0;
+      cast = 0;
+      repeat = null;
       pendingAim = null;
       armed = null;
     }
+    repeatReady(c);
     const basic = cast === meleeCode || cast === kits[skin][0].code;
     const fire =
       !rollAim &&
@@ -1047,24 +1061,15 @@ function tick() {
       c.cd <= 1 &&
       (!basic || c.slots[0].lock <= 1);
     const target = fire
-      ? basic && held && !selected
+      ? repeat && cast !== 10
         ? spellTarget()
         : basic && pendingAim?.id !== undefined
           ? aimedAt(s, pendingAim, spell(skin, kits[skin][0].code))
           : pendingAim
-      : held || (c.skin === 6 && c.form)
+      : c.skin === 6 && c.form
         ? spellTarget()
         : world();
-    const v = [
-      ...direction(),
-      target.x - c.x,
-      target.y - c.y,
-      fire
-        ? cast
-        : cast || (held && held !== meleeCode && locked(c, held))
-          ? 0
-          : held,
-    ];
+    const v = [...direction(), target.x - c.x, target.y - c.y, fire ? cast : 0];
     if (rollAim) {
       v[2] = rollAim[0];
       v[3] = rollAim[1];
@@ -1386,12 +1391,13 @@ function hud(s, now) {
     const eButton = $("keys").lastElementChild;
     eButton.classList.toggle("aiming", skyAiming());
     eButton.querySelector("label").textContent =
-      skyAiming() || (c.skyCast && c.slots[2].lock)
+      skyAiming() || repeat?.source === "KeyE" || (c.skyCast && c.slots[2].lock)
         ? skies[skin].name
         : kits[skin][2].name;
-    if (skyAiming()) $("quick").textContent = skies[skin].description;
+    if (skyAiming() || repeat?.source === "KeyE")
+      $("quick").textContent = skies[skin].description;
     $("combo").textContent = skyAiming()
-      ? "Solte E · C cancela"
+      ? "Solte E ou segure para repetir · C cancela"
       : armed !== null
         ? "Clique para lançar · C cancela"
         : !c.hp
@@ -1404,6 +1410,17 @@ function hud(s, now) {
                 "s"
               : ["Clique esquerdo", "Clique direito", "Tecla E"][selected] +
                 " · Pronta";
+    if (repeat) {
+      const remaining =
+        repeat.slot === 3 ? c.ultimate : c.slots[repeat.slot].lock;
+      const key = repeat.slot === 3 ? "R" : keyLabel[repeat.slot];
+      $("combo").textContent =
+        "↻ Auto · " +
+        key +
+        (remaining
+          ? " · " + (Math.ceil(remaining / 6) / 10).toFixed(1) + "s"
+          : "");
+    }
   }
   s.cats.forEach((b, i) => {
     let bar = $("bars").children[i],
