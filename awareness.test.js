@@ -181,3 +181,29 @@ test("incoming warnings ignore outgoing, friendly, short and occluded missiles",
   p.y = c.y = 16;
   assert.equal(incomingShot(s, 0, p), false);
 });
+
+test("compact plates clear bodies and remain readable when six cats converge", () => {
+  const points = [
+    [400, 260],
+    [402, 261],
+    [398, 265],
+    [401, 264],
+    [404, 263],
+    [399, 262],
+  ];
+  const bodies = points.map(([x, y]) => [x, y + 28]);
+  const plates = placePlates(points, 0, 800, bodies);
+  for (const [i, [x, y]] of plates.entries()) {
+    assert.ok(
+      bodies.every(
+        ([bx, by]) => Math.abs(x - bx) >= 76 || y <= by - 34 || y >= by + 68,
+      ),
+    );
+    assert.ok(
+      plates.every(
+        ([px, py], j) =>
+          i === j || Math.abs(x - px) >= 99 || Math.abs(y - py) >= 42,
+      ),
+    );
+  }
+});

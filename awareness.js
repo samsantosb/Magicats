@@ -17,7 +17,9 @@ export const rollWait = (c) =>
   );
 
 // Anchor local HP first. Move nearby plates sideways before adding another row.
-export function placePlates(points, me, width) {
+export function placePlates(points, me, width, bodies = null) {
+  const gap = bodies ? 102 : 142,
+    row = bodies ? 44 : 76;
   const placed = [];
   const order = points.map((p, i) => i).filter((i) => points[i]);
   order.sort((a, b) => Number(b === me) - Number(a === me) || a - b);
@@ -26,22 +28,38 @@ export function placePlates(points, me, width) {
     const side = x < points[me]?.[0] ? -1 : 1;
     const options = [
       [0, 0],
-      [side * 142, 0],
-      [-side * 142, 0],
-      [0, -76],
-      [side * 142, -76],
-      [-side * 142, -76],
-      [0, -152],
+      [side * gap, 0],
+      [-side * gap, 0],
+      [0, -row],
+      [side * gap, -row],
+      [-side * gap, -row],
+      [0, -2 * row],
+      ...(bodies
+        ? [
+            [2 * side * gap, 0],
+            [-2 * side * gap, 0],
+            [side * gap, -2 * row],
+            [-side * gap, -2 * row],
+          ]
+        : []),
     ];
     let best = Infinity;
     for (const [dx, dy] of options) {
-      const tx = Math.min(width - 80, Math.max(80, x + dx)),
-        ty = Math.max(54, y + dy);
+      const tx = Math.min(width - gap / 2, Math.max(gap / 2, x + dx)),
+        ty = Math.max(bodies ? 41 : 54, y + dy);
       const overlap = placed.some(
-        (p) => p && Math.abs(tx - p[0]) < 138 && Math.abs(ty - p[1]) < 74,
+        (p) =>
+          p && Math.abs(tx - p[0]) < gap - 3 && Math.abs(ty - p[1]) < row - 2,
+      );
+      const covers = bodies?.some(
+        (p) =>
+          p && Math.abs(p[0] - tx) < 76 && ty > p[1] - 34 && ty < p[1] + 68,
       );
       const cost =
-        (overlap ? 500 : 0) + Math.abs(tx - x) + Math.abs(ty - y) * 2;
+        (covers ? 750 : 0) +
+        (overlap ? 500 : 0) +
+        Math.abs(tx - x) +
+        Math.abs(ty - y) * 2;
       if (cost < best) {
         best = cost;
         placed[i] = [tx, ty];

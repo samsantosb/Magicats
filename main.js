@@ -613,6 +613,7 @@ function launch(skins, humans, index, training = false) {
   score("corrida");
   last = performance.now();
   acc = 0;
+  showDetails(false);
   $("hud").hidden = false;
   $("lobby").hidden = true;
   $("keys").innerHTML = kits[skin]
@@ -948,7 +949,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v46-" + code,
+  let id = "magicats-sam-v47-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1010,11 +1011,20 @@ function setLab(open) {
   $("frameData").hidden = !open;
 }
 $("inspect").onclick = () => setLab($("frameData").hidden);
+function showDetails(open) {
+  $("hud").classList.toggle("detailed", open);
+  lastHud = null;
+}
 onkeydown = (e) => {
   if (document.querySelector("dialog[open]")) return;
   if (finished && e.code === "Escape")
     return peer ? chooseResult(false) : leave();
   if (!running || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === "Tab" && !e.shiftKey) {
+    e.preventDefault();
+    if (!e.repeat) showDetails(true);
+    return;
+  }
   if (e.code === "Space") e.preventDefault();
   if (e.repeat) return;
   if (game.s.practice) {
@@ -1218,6 +1228,7 @@ function repeatReady(c) {
   } else requestSpell(slot, true);
 }
 onkeyup = (e) => {
+  if (e.code === "Tab") showDetails(false);
   directions.delete(e.code);
   if (repeat?.source === e.code) {
     repeat = null;
@@ -1236,6 +1247,7 @@ onkeyup = (e) => {
   }
 };
 onblur = () => {
+  showDetails(false);
   armed = null;
   eDown = null;
   heldBasic = false;
@@ -1432,6 +1444,7 @@ let lastHud,
   lastSelected,
   hudTime = 0;
 function hud(s, now) {
+  const detailed = $("hud").classList.contains("detailed");
   const update =
     lastHud !== game ||
     lastSelected !== selected ||
@@ -1557,13 +1570,15 @@ function hud(s, now) {
         ? charms[c.buff][1] + " · " + Math.ceil(c.buffTime / 60) + " s"
         : c.haste
           ? "Velocidade ↑"
-          : s.items
-              .map(
-                (d) =>
-                  charms[d.kind][0] +
-                  (d.ready > s.t ? " surgindo" : " no mapa"),
-              )
-              .join(" · ");
+          : !detailed
+            ? ""
+            : s.items
+                .map(
+                  (d) =>
+                    charms[d.kind][0] +
+                    (d.ready > s.t ? " surgindo" : " no mapa"),
+                )
+                .join(" · ");
     if (!s.practice) {
       const moon = s.items.find((d) => d.kind === 7);
       if (moon)
@@ -1610,7 +1625,7 @@ function hud(s, now) {
         ) +
         " DPS";
     }
-    if (!s.practice) {
+    if (!s.practice && detailed) {
       const dps = (c.dealt * 60) / Math.max(60, s.t - (c.damageSince ?? s.t));
       $("clock").textContent +=
         " · " +
@@ -1876,7 +1891,42 @@ function hud(s, now) {
       return;
     return pos;
   });
-  const plates = placePlates(anchors, me, innerWidth);
+  // Compare projected bodies against the HUD without forcing a DOM layout.
+  const bodies = s.cats.map((cat) => {
+    if (!cat.hp) return null;
+    return screen(
+      cat.x,
+      cat.y,
+      1.45 +
+        grabHeight(cat) +
+        leapHeight(cat.leap) +
+        (cat.lift ? liftHeight(cat.lift, cat.twister) : 0),
+    );
+  });
+  const w = innerWidth,
+    h = innerHeight;
+  const near = (id, check) =>
+    $(id).classList.toggle(
+      "yielding",
+      !detailed && bodies.some((p) => p && check(...p)),
+    );
+  near("belt", (x, y) => Math.abs(x - w / 2) < 215 && y > h - 132);
+  near("radar", (x, y) => x < 140 && y < 150);
+  near("exchange", (x, y) => x > w - 195 && y > h - (w <= 925 ? 283 : 133));
+  near("clock", (x, y) => Math.abs(x - w / 2) < 145 && y < 98);
+  $("hud").classList.toggle(
+    "cue",
+    !!(
+      armed !== null ||
+      skyAiming() ||
+      castState(c) ||
+      c.form ||
+      c.cuirassUntil > s.t ||
+      mobilityE(skin, cast) ||
+      !c.hp
+    ),
+  );
+  const plates = placePlates(anchors, me, innerWidth, detailed ? null : bodies);
   s.cats.forEach((b, i) => {
     const bar = $("bars").children[i];
     const dot = $("radar").children[i];
@@ -1948,9 +1998,11 @@ function hud(s, now) {
         " · " +
         (Math.ceil(warning.remaining / 6) / 10).toFixed(1) +
         "s"
-      : timers.slice(0, 2).join(" · ");
+      : detailed
+        ? timers.slice(0, 2).join(" · ")
+        : castState(b) || timers[0] || "";
     const readiness = bar.querySelector("em");
-    readiness.hidden = b.dummy || i === me;
+    readiness.hidden = !detailed || b.dummy || i === me;
     if (!readiness.hidden) {
       const display = (key, ticks) =>
         key + (ticks ? " " + Math.ceil(ticks / 60) : " ✓");
@@ -1966,7 +2018,7 @@ function hud(s, now) {
       Math.min(100, (b.guard / Math.max(1, b.max)) * 100) + "%",
     );
     bar.querySelector("span").textContent =
-      (teamMode(mode) && !s.practice
+      (detailed && teamMode(mode) && !s.practice
         ? roleIcon[builds[b.skin].role] + " "
         : "") +
       (b.dummy ? "Espantalho" : i === me ? "Você" : classes[b.skin][0]) +

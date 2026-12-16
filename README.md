@@ -26,7 +26,7 @@ Rode `node trios.mjs` para comparar 36 composições em 1.260 partidas espelhand
 
 ## Controles e habilidades
 
-Ande com WASD, mire com o mouse e role 10,5 m em 15 frames com Espaço, com recarga de 1,3 s. No x1, a autocura das habilidades de Água, Luz e Floresta recebe uma redução de 12% com arredondamento acumulado. Treino, equipes e itens mantêm a cura integral. Segure M1 para atacar enquanto usa M2, E e R. O básico volta assim que a recuperação permite. White pode manter o feixe durante outras habilidades. Golpes diretos causam uma breve interrupção, com proteção contra interrupções em cadeia. Depois de atacar, há um intervalo curto antes de poder rolar.
+Segure Tab para ver recargas dos outros gatos, estatísticas e detalhes das habilidades. A interface compacta reduz a opacidade dos painéis quando um gato passa atrás deles. Ande com WASD, mire com o mouse e role 10,5 m em 15 frames com Espaço, com recarga de 1,7 s. No x1, a autocura das habilidades de Água, Luz e Floresta recebe uma redução de 12% com arredondamento acumulado. Treino, equipes e itens mantêm a cura integral. Segure M1 para atacar enquanto usa M2, E e R. O básico volta assim que a recuperação permite. White pode manter o feixe durante outras habilidades. Golpes diretos causam uma breve interrupção, com proteção contra interrupções em cadeia. Depois de atacar, há um intervalo curto antes de poder rolar.
 
 | Mago | M1 | M2 | E | R |
 | --- | --- | --- | --- | --- |

@@ -1559,3 +1559,65 @@ main {
 #exchange b{grid-column:2;grid-row:1/3;font:bold 23px Georgia}
 #exchange span{color:#fff5dc;font:12px system-ui}
 @media(max-width:925px){#exchange{bottom:165px;right:6px;transform:scale(.85);transform-origin:right bottom}}
+
+/* Compact combat view. Hold Tab to see the illustrated grimoire. */
+#commands > * + * {margin-left:12px}
+#hud.detailed #detailsHint {display:none}
+#hud:not(.detailed) footer {
+  width:366px; max-width:none; height:91px; bottom:7px;
+  grid-template:68px 22px / 1fr;
+  padding:0!important; transform-origin:bottom center;
+  transform:translateX(-50%) scale(min(1,calc(96vw / 366px)));
+  pointer-events:none;
+}
+#hud:not(.detailed) footer::before,
+#hud:not(.detailed) :is(#recipe,#quick,.rune label,#seasonEffect),
+#hud:not(.detailed):not(.cue) #combo,
+#hud:not(.detailed) #commands > :not(#roll,#detailsHint) {display:none}
+#hud:not(.detailed) #belt {
+  grid-area:1/1; gap:15px; justify-self:center;
+  padding:0 5px; border-radius:48px;
+  background:linear-gradient(#18383999,#142930be);
+  border:1px solid #ead39e88;
+  box-shadow:0 3px 12px #10263755;
+}
+#hud:not(.detailed) .globe {width:57px;height:57px;transform:none;font-size:12px;background:#162d36bc}
+#hud:not(.detailed) .globe::before {inset:-5px;border-block-width:2px}
+#hud:not(.detailed) .globe em {bottom:-5px;font-size:10px}
+#hud:not(.detailed) .ready #timer {font-size:23px}
+#hud:not(.detailed) #keys {grid-template-columns:repeat(3,57px);gap:4px}
+#hud:not(.detailed) .rune {width:57px;grid-template-rows:46px}
+#hud:not(.detailed) .jewel {width:44px;height:44px}
+#hud:not(.detailed) .jewel kbd {font-size:11px;padding:0 4px;bottom:-6px}
+#hud:not(.detailed) .rhythm.energy {width:51px}
+#hud:not(.detailed) .rhythm {top:-5px}
+#hud:not(.detailed) :is(.rune,#special) {pointer-events:auto}
+#hud:not(.detailed) #commands {grid-area:2/1;line-height:1;letter-spacing:0}
+#hud:not(.detailed) #roll,#detailsHint {padding:2px 8px;border-radius:12px;border:1px solid #e3ca8e70;color:#fff3ce;background-color:#10252dc9}
+#hud:not(.detailed) #combo {position:absolute;bottom:100%;justify-self:center;max-width:100%;padding:3px 9px;background:#112631bf;border-radius:10px;font:600 12px system-ui}
+#hud:not(.detailed) #bars .bar {min-width:78px;max-width:108px;font-size:11px}
+#hud:not(.detailed) #bars .bar span {background:#102331ad;padding:1px 5px}
+#hud:not(.detailed) #bars .bar div {width:78px;border-width:1px}
+#hud:not(.detailed) #bars .bar i {height:5px}
+#hud:not(.detailed) #bars .bar small:not(:empty) {max-width:108px;letter-spacing:0;font-size:10px;background:#142638b8;padding:1px 4px}
+#hud:not(.detailed) #bars .bar small.threat {background:#93253c}
+#hud:not(.detailed) #radar {width:clamp(66px,7vw,94px);top:13px;left:13px;opacity:.84}
+#hud:not(.detailed) #calendar {top:calc(22px + clamp(66px,7vw,94px));left:8px;font-size:11px;padding:3px 7px;background:#142d38a8}
+#hud:not(.detailed) #boons {top:calc(48px + clamp(66px,7vw,94px));left:8px;font-size:10px}
+#hud:not(.detailed) #clock,#hud:not(.detailed) #notice {font:600 12px system-ui;background:#122838b8;padding:4px 12px;border:1px solid #efd99966;box-shadow:none}
+#hud:not(.detailed) #notice {top:41px;max-width:52vw}
+#hud:not(.detailed) #reset {top:75px}
+#hud:not(.detailed) #exchange {transform:scale(.83);transform-origin:bottom right;right:10px;opacity:.85}
+#hud:not([hidden]) ~ :is(#audio,#tune),#hud :is(.exit,#reset,#inspect){font:600 11px system-ui;padding:5px 9px;background:#132d38ae;border:1px solid #ebdaab66;box-shadow:none}
+#hud:not([hidden]) ~ #audio {top:10px;right:131px;bottom:auto}
+#hud:not([hidden]) ~ #tune {top:10px;right:58px;bottom:auto}
+#hud .exit {top:10px;right:10px}
+#hud :is(#clock,#notice,#belt,#exchange,#radar,#calendar,#boons) {transition:opacity 110ms}
+#hud:not(.detailed) :is(#belt,#clock,#exchange,#radar).yielding:not(:hover),
+#hud:not(.detailed) #radar.yielding ~ :is(#calendar,#boons),
+#hud:not(.detailed) #clock.yielding + #notice {opacity:.24}
+@media(max-width:660px){
+  #hud:not([hidden]) ~ :is(#audio,#tune){right:8px;top:44px}
+  #hud:not([hidden]) ~ #audio{top:76px}
+  #hud:not(.detailed) #clock {max-width:48vw}
+}
