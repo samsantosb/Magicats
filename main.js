@@ -8,12 +8,11 @@ import {
 } from "./netplay.js";
 import {
   breeds,
-  appearance,
-  botBreeds,
+  identities,
+  mageLooks,
   portrait,
   signatureCats,
   magePortrait,
-  validBreed,
 } from "./breeds.js";
 import { delivery, clearDistance, bodyRadius } from "./geometry.js";
 import { imminent, rollWait, placePlates } from "./awareness.js";
@@ -24,9 +23,12 @@ import {
   seasonTicks,
   sanctuaries,
   canMark,
+  canAutoClaw,
   meleeCode,
-  meleeReach,
+  reachFor,
   leapHeight,
+  grabHeight,
+  castState,
   liftHeight,
   mobilityE,
   pounceRange,
@@ -73,24 +75,23 @@ import {
 } from "./sim";
 import { preview, arena, draw, screen, track } from "./art";
 const $ = (id) => document.getElementById(id);
-const catsByMage = signatureCats.map((fallback, id) => {
-  try {
-    const value =
-      localStorage.getItem("magicats.breed." + id) ??
-      (id === 0 ? localStorage.getItem("magicats.breed") : null);
-    if (value !== null && validBreed(Number(value))) return Number(value);
-  } catch {}
-  return fallback;
-});
-let breed = catsByMage[0],
-  looks = [];
+const catsByMage = signatureCats;
+let breed = catsByMage[0];
 const roleIcon = { DPS: "✦", Support: "✚", Tank: "◆" };
 function paintMage(button, id) {
   const [name, coat, fur] = classes[id],
     kind = catsByMage[id];
   const { role, style } = builds[id];
   button.title =
-    name + " Mage · " + role + " · " + style + " · " + breeds[kind].name;
+    identities[id][0] +
+    " · " +
+    name +
+    " Mage · " +
+    role +
+    " · " +
+    style +
+    " · " +
+    breeds[kind].name;
   button.dataset.role = role;
   button.dataset.icon = roleIcon[role];
   button.setAttribute("aria-label", button.title);
@@ -98,31 +99,12 @@ function paintMage(button, id) {
 }
 function showCat() {
   breed = catsByMage[skin];
-  $("breedName").textContent = breeds[breed].name;
-  for (const [j, button] of [...$("breeds").children].entries())
-    button.setAttribute("aria-pressed", String(breed === j));
+  const [name, trait] = identities[skin];
+  $("catPicker").querySelector("legend").textContent =
+    name + " · " + breeds[breed].name;
+  $("breedName").textContent = trait;
   preview(skin, breed);
 }
-function chooseBreed(i) {
-  if (game || breed === i || (peer && !players.length)) return;
-  catsByMage[skin] = i;
-  paintMage($("skins").children[skin], skin);
-  showCat();
-  if (peer) chooseInRoom(false);
-  try {
-    localStorage.setItem("magicats.breed." + skin, String(i));
-  } catch {}
-}
-for (const [i, { name }] of breeds.entries()) {
-  const button = document.createElement("button");
-  button.title = name;
-  button.setAttribute("aria-label", name);
-  button.setAttribute("aria-pressed", String(i === breed));
-  button.innerHTML = portrait(i);
-  button.onclick = () => chooseBreed(i);
-  $("breeds").append(button);
-}
-$("breedName").textContent = breeds[breed].name;
 let skin = 0,
   mode = 0,
   game,
@@ -163,7 +145,6 @@ function nextRound() {
       go: c.slot,
       round: round + 1,
       roster: players,
-      appearances: looks,
       mode,
     }),
   );
@@ -232,6 +213,7 @@ function results(s) {
   repeat = null;
   eDown = null;
   running = false;
+  score("alvorada");
   finished = true;
   drain(links);
   const win = s.end === s.cats[me].team + 1;
@@ -306,8 +288,7 @@ function buttons(id, data, select) {
     if (!i) b.click();
   });
 }
-setupAudio($("audio"));
-setupMusic($);
+const score = setupMusic($, setupAudio($("audio")));
 // Only the most recent button repeats. Replays receive ordinary one-tick casts.
 let repeat = null,
   heldBasic = false;
@@ -345,7 +326,8 @@ function emblem(id) {
   return `<svg viewBox="0 0 40 40" aria-hidden="true" stroke="#ffeec2" stroke-width=".82" stroke-linecap="round" stroke-linejoin="round">${drawing}<path fill="#fff9cf" stroke="none" d="M8 4L9 8L12 9L9 10L8 14L7 10L4 9L7 8Z"/></svg>`;
 }
 const aimedE = (id) => mobilityE(id, kits[id][2].code);
-const altKey = (id) => ([5, 7].includes(id) || aimedE(id) ? "Shift+E" : "Segure E");
+const altKey = (id) =>
+  [5, 7].includes(id) || aimedE(id) ? "Shift+E" : "Segure E";
 const keyLabel = ["M1", "M2", "E"];
 // Painted element on the primary, silhouettes of the actual actions on M2 and E.
 const signs = {
@@ -403,7 +385,7 @@ const signsByMage = [
   "whirl dash",
   "rock shield",
   "mark tree",
-  "orbBlood frenzy",
+  "fang frenzy",
   "lances wall",
   "shield leap",
 ].map((row) => row.split(" "));
@@ -559,14 +541,13 @@ function leave(reason = "") {
   ready = [];
   $("modes").hidden = false;
   $("lobby").classList.remove("inRoom");
-  looks = [];
-  $("catPicker").disabled = false;
   labPaused = false;
   game = null;
   heldBasic = false;
   repeat = null;
   eDown = null;
   running = false;
+  score("alvorada");
   finished = false;
   host = false;
   me = 0;
@@ -598,7 +579,7 @@ function launch(skins, humans, index, training = false) {
     !peer,
     24,
   );
-  arena(game.s, me, peer ? looks : botBreeds(breed, skins.length));
+  arena(game.s, me, mageLooks(skins));
   track(game.s);
   $("radar").dataset.pickups = "";
   $("radar").innerHTML = skins.map(() => "<i></i>").join("");
@@ -617,6 +598,7 @@ function launch(skins, humans, index, training = false) {
   pendingAim = null;
   finished = false;
   running = true;
+  score("corrida");
   last = performance.now();
   acc = 0;
   $("hud").hidden = false;
@@ -631,9 +613,10 @@ function launch(skins, humans, index, training = false) {
   primary.insertAdjacentHTML(
     "beforeend",
     '<span class="rhythm" aria-hidden="true">' +
-      "<i></i>".repeat(skin === 9 ? 4 : 3) +
+      "<i></i>".repeat(skin === 7 ? 0 : skin === 9 ? 4 : 3) +
       "</span>",
   );
+
   if (skin === 2) primary.querySelector(".rhythm").classList.add("energy");
   $("moveHint").textContent =
     skin === 5
@@ -681,7 +664,6 @@ function allReady() {
 function room() {
   $("lobby").classList.add("inRoom");
   $("training").hidden = $("online").hidden = $("modes").hidden = true;
-  $("catPicker").disabled = false;
   $("room").hidden = false;
   $("begin").hidden = !host;
   $("code").textContent =
@@ -725,8 +707,8 @@ function room() {
       const team = teamMode(mode) ? (i % 2 ? "B · " : "A · ") : "";
       row.classList.toggle("ready", ready[i]);
       row.innerHTML =
-        portrait(looks[i]) +
-        `<span><b>${team}${classes[players[i]][0]}${i === me ? " · você" : ""}</b><small data-role="${builds[players[i]].role}">${roleIcon[builds[players[i]].role]} ${builds[players[i]].role} · ${breeds[looks[i]].name}</small></span><em>${ready[i] ? "✓ Pronto" : "Escolhendo"}</em>`;
+        portrait(signatureCats[players[i]]) +
+        `<span><b>${team}${identities[players[i]][0]} · ${classes[players[i]][0]}${i === me ? " · você" : ""}</b><small data-role="${builds[players[i]].role}">${roleIcon[builds[players[i]].role]} ${builds[players[i]].role} · ${breeds[signatureCats[players[i]]].name}</small></span><em>${ready[i] ? "✓ Pronto" : "Escolhendo"}</em>`;
     } else
       row.textContent =
         (teamMode(mode) ? (i % 2 ? "B · " : "A · ") : "") +
@@ -756,16 +738,15 @@ function publishRoom() {
   room();
   for (const link of links)
     if (link.open && link.slot)
-      link.send({ players, looks, ready, mode, round, slot: link.slot });
+      link.send({ players, ready, mode, round, slot: link.slot });
 }
 function chooseInRoom(ok) {
   if (!peer || game || !players.length) return;
   if (!host) {
-    send({ skin, breed, ready: ok, round });
+    send({ skin, ready: ok, round });
     return;
   }
   players[0] = skin;
-  looks[0] = breed;
   ready[0] = ok;
   publishRoom();
 }
@@ -780,7 +761,7 @@ function removePlayer(c, p) {
     room();
     return;
   }
-  for (const list of [players, looks, ready]) list.splice(c.slot, 1);
+  for (const list of [players, ready]) list.splice(c.slot, 1);
   for (const link of links) if (link.slot > c.slot) link.slot--;
   if (teamMode(mode)) ready.fill(false);
   publishRoom();
@@ -808,7 +789,7 @@ function listen(c, p) {
       status("Conectado. Aguardando confirmação da sala…");
       const announce = () => {
         if (p !== peer || !c.open || players.length || game) return;
-        c.send({ skin, breed });
+        c.send({ skin });
         setTimeout(announce, 800);
       };
       announce();
@@ -864,8 +845,7 @@ function listen(c, p) {
       (!game || finished) &&
       (m.round === round || !c.slot) &&
       Number.isInteger(m.skin) &&
-      classes[m.skin] &&
-      validBreed(m.breed)
+      classes[m.skin]
     ) {
       if (c.slot && m.ready === undefined) {
         publishRoom();
@@ -873,9 +853,8 @@ function listen(c, p) {
       }
       if (!c.slot) c.slot = players.length;
       const id = c.slot;
-      const changed = players[id] !== m.skin || looks[id] !== m.breed;
+      const changed = players[id] !== m.skin;
       players[id] = m.skin;
-      looks[id] = m.breed;
       ready[id] = !changed && m.ready === true;
       publishRoom();
     } else if (!host && m.full) leave("Sala cheia ou em jogo.");
@@ -888,7 +867,6 @@ function listen(c, p) {
       if (!players.length) round = m.round;
       roomRound = m.round;
       players = m.players;
-      looks = m.looks;
       ready = m.ready;
       mode = m.mode;
       me = m.slot;
@@ -904,16 +882,12 @@ function listen(c, p) {
       m.round === round + 1
     ) {
       // An edit can cross the start message. Use the last confirmed roster.
-      if (
-        m.roster?.length === count(m.mode) &&
-        m.appearances?.length === m.roster.length
-      ) {
+      if (m.roster?.length === count(m.mode)) {
         players = m.roster;
-        looks = m.appearances;
         mode = m.mode;
       }
       skin = players[me];
-      breed = looks[me];
+      breed = signatureCats[skin];
       launch(
         players,
         players.map((_, i) => i),
@@ -959,10 +933,9 @@ function connect(create) {
   if (!/^[A-Z0-9]{6}$/.test(code))
     return status("Use o código de seis caracteres.");
   host = create;
-  $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v43-" + code,
+  let id = "magicats-sam-v44-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -976,7 +949,6 @@ function connect(create) {
     if (peer !== p) return;
     if (create) {
       players = [skin];
-      looks = [breed];
       ready = [false];
       room();
     } else {
@@ -1129,34 +1101,42 @@ function world() {
 function spellTarget() {
   const ground = world();
   if (skin !== 9 && (skyAiming() || repeat?.source === "KeyE")) return ground;
-  if (!mouse) return ground;
+
   const s = game.s,
     u = screen(1, 0)[0] - screen(0, 0)[0];
   const skill = spell(skin, activeSkill().code);
   let best = 1,
     point = ground;
-  for (const cat of s.cats) {
-    if (
-      !cat.hp ||
-      cat === s.cats[me] ||
-      (cat.team === s.cats[me].team && !(skin === 2 && skill.basic))
-    )
-      continue;
-    const [x, y] = screen(cat.x, cat.y, 1.34);
-    const score =
-      ((mouse[0] - x) / (0.98 * u)) ** 2 + ((mouse[1] - y) / (1.23 * u)) ** 2;
-    if (score < best) {
-      best = score;
-      point = { x: cat.x, y: cat.y, id: s.cats.indexOf(cat) };
+  if (mouse)
+    for (const cat of s.cats) {
+      if (
+        !cat.hp ||
+        cat === s.cats[me] ||
+        (cat.team === s.cats[me].team && !(skin === 2 && skill.basic))
+      )
+        continue;
+      const [x, y] = screen(cat.x, cat.y, 1.34);
+      const score =
+        ((mouse[0] - x) / (0.98 * u)) ** 2 + ((mouse[1] - y) / (1.23 * u)) ** 2;
+      if (score < best) {
+        best = score;
+        point = { x: cat.x, y: cat.y, id: s.cats.indexOf(cat) };
+      }
     }
-  }
 
-  if (skill.basic && point.id === undefined && !armed && !skyAiming())
+  if (mouse && skill.basic && point.id === undefined && !armed && !skyAiming())
     point = assistBasic(s, s.cats[me], ground);
   if (point.id !== undefined && skill.type !== "mark")
     return aimedAt(s, point, skill);
   return skill.type === "mark"
-    ? selectTarget(s, s.cats[me], point, skill.range)
+    ? selectTarget(s, s.cats[me], point, skill.range, (t) => {
+        const [px, py] = screen(
+          t.x,
+          t.y,
+          1.34 + (t.lift ? liftHeight(t.lift, t.twister) : 0),
+        );
+        return px >= 0 && px < innerWidth && py >= 0 && py < innerHeight;
+      })
     : point;
 }
 function aimedAt(s, point, skill) {
@@ -1168,7 +1148,8 @@ function aimedAt(s, point, skill) {
 }
 function requestSpell(index, automatic = false) {
   const c = game.s.cats[me];
-  if (cast || !c.hp || c.freeze > 13) return;
+  if (c.captive != null || c.grabbing != null || cast || !c.hp || c.freeze > 13)
+    return;
   if (index === 3) {
     if (c.ultimate > (automatic ? 1 : 0) || c.armor || c.form) return;
     cast = 10;
@@ -1186,6 +1167,13 @@ function requestSpell(index, automatic = false) {
   )
     return;
   const point = spellTarget();
+  if (
+    automatic &&
+    index === 0 &&
+    skin === 7 &&
+    !canAutoClaw(game.s, c, point.x - c.x, point.y - c.y)
+  )
+    return;
   if (
     magic.type === "mark" &&
     !canMark(game.s, c, game.s.cats[point.id], magic.range)
@@ -1521,13 +1509,13 @@ function hud(s, now) {
       $("quick").textContent = [
         "Time +4 HP/s · Água, raio e gelo +25%",
         "Seis ondas · Saia dos círculos",
-        "Cura ampliada · Recarga −50%",
-        "Luas 1 s · Raio sem custo · Dano +10%",
+        "Cura ampliada · Recarga aliada +50%",
+        "Luas 1 s · Mísseis rápidos · Dano +10%",
         "Seis ondas · Desvie dos raios",
-        "Clique esquerdo · Esmagar",
+        "Queda da Montanha",
         "Cerejeiras · Pétalas curam e ferem",
         "Frenesi · Seis cortes com dreno",
-        "Três acertos congelam por 1,2 s",
+        "Três acertos congelam por 1,5 s",
         "Espada mágica · Sangramento até ×8",
       ][c.skin];
     }
@@ -1739,11 +1727,9 @@ function hud(s, now) {
           d = Math.hypot(dx, dy);
         const melee = !!pounceRange[c.skin];
         const reach = melee
-          ? c.matabi
-            ? 6
-            : c.pounceCD || c.snare
-              ? meleeReach
-              : pounceRange[c.skin]
+          ? c.pounceCD || c.snare
+            ? reachFor(c.skin)
+            : pounceRange[c.skin]
           : focus.guided
             ? focus.range * (c.buff === 2 ? 1.25 : 1)
             : delivery(focus, c.buff === 2 ? 1.25 : 1).range +
@@ -1831,12 +1817,7 @@ function hud(s, now) {
       " · " +
       tag;
   }
-  if (c.matabi) {
-    $("combo").textContent =
-      s.t - c.matabi < 60
-        ? "Carregando · " + Math.floor((100 * (s.t - c.matabi)) / 60) + "%"
-        : "M1 · Impacto Matabi pronto";
-  }
+  if (castState(c)) $("combo").textContent = castState(c);
   if (armed === skyCode || (armed === 2 && aimedE(skin))) {
     $("combo").textContent = "M1 confirma · M2 ou C cancela";
     $("quick").textContent =
@@ -1847,15 +1828,16 @@ function hud(s, now) {
     $("combo").textContent = "Movimento na fila";
   if (c.channelEnd)
     $("combo").textContent =
-      (c.skin === 1 ? "Conjuração protegida · " : "Conjurando · ") +
-      ((c.channelEnd - s.t) / 60).toFixed(1) +
-      "s";
+      castState(c) + " · " + ((c.channelEnd - s.t) / 60).toFixed(1) + "s";
   const anchors = s.cats.map((b) => {
     if (!b.hp) return;
     const pos = screen(
       b.x,
       b.y,
-      3.19 + leapHeight(b.leap) + (b.lift ? liftHeight(b.lift) : 0),
+      3.19 +
+        grabHeight(b) +
+        leapHeight(b.leap) +
+        (b.lift ? liftHeight(b.lift, b.twister) : 0),
     );
     if (
       pos[0] < -30 ||
@@ -1908,6 +1890,7 @@ function hud(s, now) {
       );
     if (b.bleed) timers.push("Sangramento ×" + b.bleed);
     if (b.wind) timers.push("Ventania " + (b.wind / 60).toFixed(1) + "s");
+    if (b.blessed) timers.push("Aurora · recarga +50%");
     if (b.mirror) timers.push("Reflexão " + (b.mirror / 60).toFixed(1) + "s");
     if (b.fury) timers.push("Caçada " + (b.fury / 60).toFixed(1) + "s");
     if (b.echo) timers.push("☾ Eco " + (b.echo / 60).toFixed(1) + "s");
@@ -1917,12 +1900,7 @@ function hud(s, now) {
     if (b.aurora)
       timers.push("Regeneração · " + (b.aurora / 60).toFixed(1) + "s");
     if (b.scent) timers.push("Presa " + (b.scent / 60).toFixed(1) + "s");
-    if (b.channelEnd)
-      timers.push(
-        "Lanças " + (Math.max(0, b.channelEnd - s.t) / 60).toFixed(1) + "s",
-      );
-    if (b.matabi)
-      timers.push(s.t - b.matabi < 60 ? "Carregando" : "Matabi pronto");
+    if (castState(b)) timers.push(castState(b));
     for (const field of s.effects)
       if (field.type === "whiteout" && field["hit" + i])
         timers.push("❄ " + field["hit" + i] + "/3");
@@ -2010,8 +1988,8 @@ function interpolate({ s, history }, alpha) {
           old.form && c.beamAngle != null
             ? mix(old.beamAngle, c.beamAngle)
             : c.beamAngle,
-        x: mix(old.x, c.x),
-        y: mix(old.y, c.y),
+        x: c.blinkAt === s.t ? c.x : mix(old.x, c.x),
+        y: c.blinkAt === s.t ? c.y : mix(old.y, c.y),
         casting:
           c.casting && old.casting > c.casting
             ? mix(old.casting, c.casting)

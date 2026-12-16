@@ -1153,11 +1153,7 @@ function wave(e, x, y, r, u, f, t, actor) {
 }
 export function projectile(ctx, p, u, time) {
   g = ctx;
-  if (p.type === "boulder") {
-    const [sx, sy] = screen(p.x, p.y);
-    oval(sx, sy, u * 1.57, u * 0.69, "#3e273859");
-  }
-  const [x, y] = screen(p.x, p.y, p.type === "boulder" ? 1.6 : 0.72),
+  const [x, y] = screen(p.x, p.y, 0.72),
     angle = Math.atan2(p.dy * 0.79, p.dx);
   local(x, y, angle, () => {
     const t = time * (p.type === "orb" ? 15 : 11);
@@ -1213,15 +1209,14 @@ export function projectile(ctx, p, u, time) {
       return;
     }
 
-    if (p.type === "moon" || p.type === "bloodball") {
-      const moon = p.type === "moon",
-        r = u * (moon ? 1.16 : 0.74);
-      glow(0, 0, r * 2.4, moon ? "#be80ff" : "#ff4665");
-      oval(0, 0, r, r, moon ? "#45235d" : "#a71946");
+    if (p.type === "moon") {
+      const r = u * 1.16;
+      glow(0, 0, r * 2.4, "#be80ff");
+      oval(0, 0, r, r, "#45235d");
       cel(0, 0, r, 0.34 * sin(t), () =>
         wash(
           "M-56 -83 A100 100 0 1 0 93 37 Q-43 59 -56 -83Z",
-          moon ? "#f7dfff" : "#ff567c",
+          "#f7dfff",
           paper,
           4,
         ),
@@ -1251,25 +1246,7 @@ export function projectile(ctx, p, u, time) {
         );
       }
     }
-    if (p.type === "boulder") {
-      const r = u * shotRadius(p.type);
-      for (let j = 0; j < 7; j++) {
-        const z = (j * 0.38 + time * 2) % 1;
-        basalt(
-          -r * (0.8 + z * 1.5),
-          r * (0.2 + 0.67 * sin(j * 3.8 + t * 0.45)),
-          r * (0.31 - z * 0.23),
-          j - t * 0.5,
-          "#efb760",
-        );
-      }
-      local(0, 0, t * 0.44, () => {
-        oval(0, 0, r * 0.95, r * 0.94, "#513440");
-        g.scale(1.14, 0.88);
-        basalt(0, r * 0.88, r * 1.27, 0, "#ffd174");
-      });
-      swirl(0, 0, r * 1.07, 0.94, t * 0.4, u * 0.065, "#ffe1a4", 4.3);
-    } else if (p.type === "orb" && p.blast) {
+    if (p.type === "orb" && p.blast) {
       glow(0, 0, u, "#66dafa");
       oval(0, 0, u * 0.53, u * 0.53, "#4e9fdc");
       for (let j = 0; j < 6; j++) {
@@ -1440,7 +1417,7 @@ function barrage(s, e, age, u) {
   if (!e.released && c.channelEnd !== e.release) return;
   const [x, y] = screen(c.x, c.y),
     [tx, ty] = screen(target.x, target.y);
-  const tone = ice ? "#74dfff" : "#ff904e";
+  const tone = e.stones ? "#ffcb72" : ice ? "#74dfff" : "#ff904e";
   if (age < lanceWindup) {
     const a = age / lanceWindup;
     swirl(x, y, u * 1.5, 0.79, -pi / 2, u * 0.09, tone, tau * a);
@@ -1464,19 +1441,33 @@ function barrage(s, e, age, u) {
       py = ty - u * (0.32 + 8 * h);
     g.save();
     g.globalAlpha *= Math.min(1, (10 + dt) / 3, (7 - dt) / 6);
-    cel(px, py, u * 1.04, -side * 0.38, () => {
-      wash(
-        "M0 27L-25 -49L-9 -41L-5 -217L6 -241L10 -41L25 -49Z",
-        tone,
-        ice ? "#497cb4" : "#a23f44",
-        3,
-      );
-      wash("M0 18L-13 -36L-3 -26L2 -217L6 -28L17 -36Z", paper);
-      wash(
-        "M-7 -55Q-47 -84 -28 -128Q-25 -91 0 -84Q27 -90 36 -150Q44 -79 5 -56Z",
-        ice ? "#cffaff" : "#ffb535",
-      );
-    });
+    if (e.stones) {
+      glow(px, py - u * 0.7, u * 1.5, "#ffce7c");
+      basalt(px, py, u * 0.95, 0.35 * sin(j + age * 0.24), "#ffd174");
+      for (const dir of [-1, 1])
+        basalt(
+          px + dir * u * 0.61,
+          py - u * 1.2,
+          u * 0.23,
+          dir * age * 0.12,
+          "#f1b472",
+        );
+      if (dt >= 0)
+        swirl(px, py, u * (0.6 + dt * 0.23), 0.55, (tau * dt) / 7, 3, paper, 4);
+    } else
+      cel(px, py, u * 1.04, -side * 0.38, () => {
+        wash(
+          "M0 27L-25 -49L-9 -41L-5 -217L6 -241L10 -41L25 -49Z",
+          tone,
+          ice ? "#497cb4" : "#a23f44",
+          3,
+        );
+        wash("M0 18L-13 -36L-3 -26L2 -217L6 -28L17 -36Z", paper);
+        wash(
+          "M-7 -55Q-47 -84 -28 -128Q-25 -91 0 -84Q27 -90 36 -150Q44 -79 5 -56Z",
+          ice ? "#cffaff" : "#ffb535",
+        );
+      });
     if (dt >= 0) starBloom(px, py, u * (1 - dt / 7));
     g.restore();
   }
@@ -1586,7 +1577,7 @@ export function paintMagic(ctx, s, e, u, sub) {
   if (
     e.type === "sword" ||
     e.type === "rake" ||
-    (e.type === "crush" && e.swing === 3 && !e.charged)
+    (e.type === "crush" && e.swing === 3)
   ) {
     const rake = e.type === "rake",
       slam = e.type === "crush",
@@ -1808,8 +1799,8 @@ export function paintMagic(ctx, s, e, u, sub) {
   }
   if (e.type === "mark") homing(s, e, age, u);
   if (e.type === "crush") {
-    const swing = Math.min(1, age / (e.charged ? 7 : 11));
-    if (e.charged || e.swing === 3)
+    const swing = Math.min(1, age / 11);
+    if (e.swing === 3)
       swirl(x, y, r * swing, 0.79, t, u * 0.14, "#ffdb86", tau);
     for (let j = -3; j <= 3; j++) {
       const a = e.angle + j * 0.31;
@@ -2622,12 +2613,12 @@ export function accents(ctx, s, u, sub) {
       }
       if (c.mirror) {
         const path = curve(34, (k) => {
-          const a = c.mirrorAngle + ((2 * k - 1) * pi) / 3;
+          const a = c.mirrorAngle + k * 2 * pi + (144 - c.mirror + sub) * 0.028;
           return [x + sin(a) * 2 * u, y + cos(a) * 1.58 * u];
         });
         stroke(path, u * 0.44, "#95e4ff83");
         stroke(path, u * 0.1, paper);
-        for (let j = 0; j < 4; j++) starBloom(...path[j * 10], u * 0.22);
+        for (let j = 0; j < 4; j++) starBloom(...path[j * 8], u * 0.22);
       }
     }
     const finishAge = s.t + sub - c.finishAt;
@@ -2719,7 +2710,30 @@ export function accents(ctx, s, u, sub) {
         );
       }
     if (c.eclipse) nightWings(x, y - u * 1.32, u * 0.36, s.t * 0.14);
-    if (c.lift) soap(x, y - u * liftHeight(c.lift), u * 1.43, s.t * 0.1);
+    if (c.lift && c.twister) {
+      for (let k = 0; k < 6; k++) {
+        const a = k * 0.87 + (s.t + sub) * 0.29,
+          r = u * (0.48 + 0.14 * k);
+        swirl(
+          x,
+          y - k * u * 0.42,
+          r,
+          0.35,
+          a,
+          u * 0.068,
+          k % 2 ? paper : "#8ef5d5",
+          4.1,
+        );
+        petal(
+          x + r * cos(a),
+          y - k * u * 0.42 + r * 0.35 * sin(a),
+          u * 0.2,
+          a,
+          "#c5ee99",
+        );
+      }
+    } else if (c.lift)
+      soap(x, y - u * liftHeight(c.lift, c.twister), u * 1.43, s.t * 0.1);
     if (c.stun)
       for (let j = 0; j < 3; j++) {
         const a = s.t * 0.19 + (tau * j) / 3;
@@ -2729,8 +2743,9 @@ export function accents(ctx, s, u, sub) {
           u * 0.18,
         );
       }
-    if (c.matabi || (c.skin === 5 && c.guard)) {
-      const charge = c.matabi ? Math.min(1, (s.t - c.matabi + sub) / 60) : 0;
+    if (c.grabbing != null || (c.skin === 5 && c.guard)) {
+      const charge =
+        c.grabbing != null ? Math.min(1, (s.t - c.grabStart + sub) / 51) : 0;
       for (let j = 0; j < 6; j++) {
         const a = s.t * 0.083 + (j * pi) / 3;
         basalt(

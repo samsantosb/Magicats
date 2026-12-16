@@ -29,8 +29,8 @@ import {
   beamContact,
   waveWidth,
   bandMargin,
-  meleeCore,
-  meleeReach,
+  coreFor,
+  reachFor,
   pounceRange,
   meleeHalfAngle,
   seasonAt,
@@ -589,37 +589,6 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
     for (const e of s.effects) {
       if (areas.includes(e.type) && e.type !== "sphere")
         paintField(e, u, e.total - e.life + sub);
-      if (e.type === "rockAim") {
-        const owner = s.cats[e.owner];
-        if (!owner.hp) continue;
-        const [x, y] = screen(e.x, e.y),
-          length = clearDistance(
-            s,
-            { ...e, team: owner.team },
-            e.angle,
-            e.size,
-          );
-        const f = Math.min(1, (e.total - e.life + sub) / 24);
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(u, 0.79 * u);
-        ctx.rotate(Math.PI / 2 - e.angle);
-        ctx.fillStyle =
-          owner.team === s.cats[me].team ? "#f8df9040" : "#ef624e54";
-        ctx.fillRect(0, -2.1, length, 4.2);
-        ctx.strokeStyle = "#fff3c5";
-        ctx.lineWidth = 0.08;
-        for (let j = 0; j < length - 1; j += 2.1) {
-          const k = j + f;
-          ctx.beginPath();
-          ctx.moveTo(k, -0.52);
-          ctx.lineTo(k + 0.35, 0);
-          ctx.lineTo(k, 0.52);
-          ctx.stroke();
-        }
-        ctx.restore();
-        continue;
-      }
       paintMagic(ctx, s, e, u, sub);
     }
     for (const p of s.shots) projectile(ctx, p, u, t);
@@ -628,7 +597,9 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
       const [x, y] = screen(
         cat.x,
         cat.y,
-        1 + leapHeight(cat.leap) + (cat.lift ? liftHeight(cat.lift) : 0),
+        1 +
+          leapHeight(cat.leap) +
+          (cat.lift ? liftHeight(cat.lift, cat.twister) : 0),
       );
       contactArt(cat, x, y, u, s.t + sub, me);
       // A long roll can carry a duelist beyond the viewport in one quarter second.
@@ -689,7 +660,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         for (const sign of [-1, 1]) {
           ctx.beginPath();
           const end = sign * meleeHalfAngle;
-          ctx.arc(0, 0, meleeReach * u, end, end * (1 - a), sign > 0);
+          ctx.arc(0, 0, reachFor(cat.skin) * u, end, end * (1 - a), sign > 0);
           ctx.lineWidth = 3 + 4 * a;
           ctx.globalAlpha = 0.27 + a * 0.35;
           ctx.stroke();
@@ -788,30 +759,18 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         ctx.scale(1, ratio);
         ctx.rotate(Math.PI / 2 - angle);
         ctx.beginPath();
-        ctx.arc(
-          0,
-          0,
-          (c.matabi ? 6 : meleeReach) * u,
-          -meleeHalfAngle,
-          meleeHalfAngle,
-        );
+        ctx.arc(0, 0, reachFor(c.skin) * u, -meleeHalfAngle, meleeHalfAngle);
         ctx.strokeStyle = magic.type === "claw" ? "#ff6485aa" : "#ffd268af";
         ctx.lineWidth = 3;
         ctx.stroke();
         ctx.lineWidth = 1.2;
         ctx.globalAlpha = 0.72;
         ctx.beginPath();
-        ctx.arc(0, 0, meleeCore * u, -meleeHalfAngle, meleeHalfAngle);
+        ctx.arc(0, 0, coreFor(c.skin) * u, -meleeHalfAngle, meleeHalfAngle);
         ctx.stroke();
-        if (
-          !c.matabi &&
-          !c.pounceCD &&
-          !c.snare &&
-          !c.dodge &&
-          !c.glide &&
-          !c.push
-        ) {
+        if (!c.pounceCD && !c.snare && !c.dodge && !c.glide && !c.push) {
           const reach = clearDistance(s, c, angle, pounceRange[c.skin]);
+          const meleeReach = reachFor(c.skin);
           if (reach > meleeReach) {
             const tone = magic.type === "claw" ? "#ff96ad" : "#ffda87";
             for (let j = 0; j < 3; j++) {

@@ -8,7 +8,7 @@ Use Node 22, rode `npm ci` e `npm run dev`. Para validar, rode `npm test` e `npm
 
 ## Partidas
 
-Escolha o visual em **Gato deste mago**. O navegador guarda a escolha de cada mago para a próxima partida. Os dez visuais combinam com qualquer classe sem alterar atributos, colisões ou magias. A sala sincroniza os visuais antes do duelo e os preserva na revanche.
+Cada classe tem um gato fixo. Maré (Siamês), Pavio (laranja), Clara (branca), Vésper (Sphynx), Zíper (Azul russo), Bento (Maine Coon), Amora (tricolor), Farrapo (gato de rua), Geada (Angorá polar) e Rebite (cinza) mantêm a aparência contra bots, na sala e na revanche.
 
 Escolha o mago e o modo. Treine com bots ou crie uma sala e compartilhe o código com os outros participantes. Na sala, escolha o mago e a aparência e clique em **Estou pronto**. Trocar a seleção cancela só o seu pronto. O anfitrião também confirma e inicia quando todas as vagas estão preenchidas e prontas. Antes da partida, sair libera a vaga. No 2v2, as posições 1 e 3 enfrentam 2 e 4. No 3v3, a coluna A (1, 3, 5) enfrenta B (2, 4, 6). Ao sair alguém de uma sala por equipes, os lugares mudam e todos confirmam de novo. A partida acaba com uma equipe sobrevivente ou empate aos 90 segundos.
 
@@ -35,13 +35,13 @@ Ande com WASD, mire com o mouse e role 10,5 m em 15 frames com Espaço. Segure M
 | White | Luz | Aurora | Santuário | Asas da aurora |
 | Dark | Míssil sombrio | Luas negras | Vórtice | Asas do abismo |
 | Wind | Lâmina de ar | Tornados | Ventania | Tempestade de raios |
-| Terra | Bastão Matabi | Rochedo | Couraça | Impacto Matabi |
+| Terra | Bastão Matabi | Chuva de pedras | Couraça | Queda da Montanha |
 | Forest | Broto | Laço | Bosque vivo | Tempestade de cerejeiras |
-| Blood | Garra | Orbe de sangue | Caçada | Frenesi carmesim |
+| Blood | Garra | Passo rubro | Caçada | Frenesi carmesim |
 | Ice | Bola de gelo | Lanças de gelo | Barreira de gelo | Nevasca |
 | Metal | Corte real | Escudo espelhado | Salto heroico | Valsa das lâminas |
 
-Com Metal e Vento, aperte E, mire e confirme com M1. M2 ou C cancela. Em Terra, E concede 48 de escudo e +30% de velocidade por 3 s. Aliados a até 16 m recebem 18 de escudo por 2,5 s. O Rochedo avisa a direção por 0,4 s e atordoa por 2 s se tirar HP. Em Sangue, E ativa Caçada imediatamente por 6 s (+20% de movimento, +25% de velocidade de ataque e 45% de roubo de vida). Para Abalo, Lua rubra ou Ciclone use Shift+E e confirme com M1. Nos demais gatos, toque E para a técnica ou segure por 0,22 s e solte para a área.
+Com Metal e Vento, aperte E, mire e confirme com M1. M2 ou C cancela. Em Terra, E concede 48 de escudo e +30% de velocidade por 3 s. Aliados a até 16 m recebem 18 de escudo por 2,5 s. Chuva de pedras prepara por 0,75 s e solta cinco pedras. O primeiro dano à vida atordoa por 2 s. Em Sangue, E ativa Caçada imediatamente por 6 s (+20% de movimento, +25% de velocidade de ataque e 45% de roubo de vida). Para Abalo, Lua rubra ou Ciclone use Shift+E e confirme com M1. Nos demais gatos, toque E para a técnica ou segure por 0,22 s e solte para a área.
 
 As habilidades de área alternativas são as seguintes.
 
@@ -60,22 +60,22 @@ Segure M1 e acompanhe o adversário com WASD. Os primeiros golpes que acertam à
 | --- | --- | --- | --- |
 | Terra | Avanço, retorno e pancada vertical | 0,20 s | 3,6 m |
 | Metal | Dois cortes, estocada e varrida | 0,23 s | 2,65 m |
-| Sangue | Duas garradas e corte cruzado | 0,13 s | 1,05 m |
+| Sangue | Garras contínuas de 8 de dano base, 4 por segundo ou 5 com Caçada | Sem finalizador | — |
 
 A recuperação do último golpe vale mesmo quando ele erra. Escudos que absorvem todo o dano do básico também evitam o empurrão. O espantalho fica parado para medir o dano.
 
 ### Técnicas e ultimates
 
-- **Blue** · Alinhe o tsunami para curar um aliado e empurrar o rival com a mesma onda. Chuva de monção — Por 7 s cura o time em 4 HP/s, desacelera rivais e fortalece água, raio e gelo em 25%.
-- **Red** · A primeira bola de fogo que atravessa sua barreira ganha 50% de dano. Chuva de meteoros — Seis ondas de meteoros perseguem todos os rivais por 4 s. Impactos atordoam por 0,25 s.
-- **White** · Atravesse um aliado com o feixe para curar e atingir o rival atrás dele. Asas da aurora — Forma angelical por 4 s. Renova habilidades, acelera recargas e adiciona cura ao feixe, escudo e santuário.
+- **Blue** · Alinhe o tsunami para curar um aliado e empurrar o rival com a mesma onda. Chuva de monção — Por 7 s cura o time em 4 HP/s, desacelera rivais e fortalece água, raio e gelo em 25%. Bolha suspende por 1,5 s.
+- **Red** · A primeira bola de fogo que atravessa sua barreira ganha 50% de dano. Chuva de meteoros — Seis ondas de meteoros perseguem todos os rivais por 4 s. Impactos atordoam por 0,33 s.
+- **White** · Atravesse um aliado com o feixe para curar e atingir o rival atrás dele. Asas da aurora — Forma angelical por 4 s. Renova habilidades, acelera recargas e adiciona cura ao feixe, escudo e santuário. Aliados aceleram M2 e E em 50% durante a transformação.
 - **Dark** · Use o Vórtice para reunir inimigos e faça três luas caírem sobre eles. Asas do abismo — Por 4 s, mísseis a cada 10 frames, luas a cada 1 s, +10% de dano e recargas aceleradas.
-- **Wind** · Atravesse o alvo durante a ventania e empurre-o contra os tornados. Tempestade de raios — Seis ondas de raios miram os rivais por 4 s. Cada impacto atordoa.
-- **Terra** · Cada golpe sob a couraça recompõe 4 de escudo até o máximo inicial. Impacto Matabi — Carregue por 1 s. O próximo M1 atinge um rival com força brutal e o atordoa por 1 s.
+- **Wind** · Atravesse o alvo durante a ventania e empurre-o contra os tornados. Tempestade de raios — Seis ondas de raios miram os rivais por 4 s. Cada impacto atordoa. Os tornados suspendem por 1,2 s.
+- **Terra** · A Couraça recupera 4 de escudo por acerto. Queda da Montanha agarra um rival em até 5,64 m. Salta com superarmadura e causa 82 de dano base na aterrissagem. Terra e Metal têm 5,64 m de alcance no ataque básico.
 - **Forest** · Broto marca o alvo dos guardiões e cria uma flor curativa ao cruzar o bosque. Tempestade de cerejeiras — Por 7 s as cerejeiras florescem no mapa. Pétalas ferem rivais e curam aliados a cada segundo.
-- **Blood** · Atordoe com M2 antes da investida para garantir a sequência. Frenesi carmesim — Avança até 11 m com mira assistida. A rolagem quebra a perseguição. Ao alcançar um rival, prende-o por seis garradas com dreno.
-- **Ice** · Cerque o rival com a barreira. Três pulsos da mesma Nevasca congelam por 1,2 s. Nevasca — Tempestade de 10 m de raio na mira por 5 s. Cada terceiro pulso acertado congela por 1,2 s.
-- **Metal** · Aponte o escudo para a ameaça. Salte e use R para manter inimigos no giro. Valsa das lâminas — Espada encantada por 4 s. Cada corte que tira vida acumula sangramento até 8 vezes por atacante. Cada acúmulo causa 1 de dano por segundo. O efeito acaba 2 s após o último corte.
+- **Blood** · Passo rubro teleporta para as costas do rival a até 12 m e desacelera por 1,5 s. Frenesi carmesim busca em 360° até 13 m e drena vida em seis garradas. A rolagem quebra a perseguição.
+- **Ice** · Cerque o rival com a barreira. Três pulsos da mesma Nevasca congelam por 1,5 s. Nevasca — Tempestade de 10 m de raio na mira por 5 s. Cada terceiro pulso acertado congela por 1,5 s.
+- **Metal** · O escudo reflete em 360° por 2,4 s e recarrega em 10 s. Salte e use R para manter inimigos no giro. Valsa das lâminas — Espada encantada por 4 s. Cada corte que tira vida acumula sangramento até 8 vezes por atacante. Cada acúmulo causa 1 de dano por segundo. O efeito acaba 2 s após o último corte.
 
 ### Nona Vida
 
@@ -116,15 +116,15 @@ Números dourados mostram seu dano no HP e os avermelhados mostram as outras fon
 
 O ataque básico tem assistência curta de mira até 1,8 unidade do cursor, limitada a 10 graus e com visão livre. Segurar o botão atualiza a mira até o disparo. Os bots usam uma posição observada há 100 a 183 ms para mirar o básico após os primeiros quadros e têm um pequeno desvio angular. A colisão continua igual para todos.
 
-White canaliza o feixe enquanto M1 estiver pressionado. A barra cheia dura 3 s e há um pulso a cada 0,2 s. Ao esgotar, espere a barra recuperar 25% para retomar. Dark lança um míssil guiado a cada 24 frames contra um alvo visível a até 16 m. Segure para repetir. Esquivar quebra a perseguição e a cobertura bloqueia o disparo. No treino, o espantalho avisa quando recupera a vida após um golpe fatal.
+White canaliza o feixe enquanto M1 estiver pressionado. A barra cheia dura 3 s e há um pulso a cada 0,2 s. Ao esgotar, espere a barra recuperar 25% para retomar. Dark lança um míssil guiado a cada 24 frames contra um alvo visível. Segure para repetir. Esquivar quebra a perseguição e a cobertura bloqueia o disparo. No treino, o espantalho avisa quando recupera a vida após um golpe fatal.
 
 ## Leitura da arena e áudio
 
 Aperte Espaço nos últimos 100 ms de uma restrição para guardar uma rolagem. A direção fica definida no momento do comando. C cancela a fila. Abaixo do HP dos outros jogadores, ↝ mostra a recarga da rolagem e ✓ indica que aquela recarga terminou. Outros efeitos, como congelamento, ainda podem impedir o uso.
 
-O aviso vermelho destaca o impacto mais próximo de lanças, meteoros, raios da tempestade, bolha, salto e finalizadores que ameaçam a posição atual. O som de alerta tem prioridade sobre ataques básicos. Configure o volume dos efeitos em **Como jogar**. A música do YouTube tem controle independente.
+O aviso vermelho destaca o impacto mais próximo de lanças, meteoros, raios da tempestade, bolha, salto e finalizadores que ameaçam a posição atual. O som de alerta tem prioridade sobre ataques básicos. Configure o volume dos efeitos em **Como jogar**. A música do YouTube tem controle independente. Alvorada no Bosque e Corrida dos Espinhos são faixas originais. A primeira interação libera o áudio. O painel Música permite ouvir cada faixa e regular o volume. A partitura e o renderizador estão em soundtrack/score.py.
 
-Lanças de Fogo leva 0,75 s para conjurar e tem recarga de 10 s. Dano e controle não interrompem as cinco lanças. A própria rolagem cancela a preparação. O alvo pode esquivar dos impactos ou usar uma barreira. Lanças de Gelo continua sujeita a interrupção por dano.
+Lanças de Fogo leva 0,75 s para conjurar e tem recarga de 10 s. Dano e controle não interrompem as cinco lanças. A própria rolagem cancela a preparação. O alvo pode esquivar dos impactos ou usar uma barreira. Lanças de Gelo continua sujeita a interrupção por dano. As lanças e a chuva de pedras escolhem o alvo visível mais próximo da mira. Dano direto que tira vida interrompe Gelo, Terra e finalizadores em preparo. Durante a superarmadura, dano e golpes fatais continuam valendo.
 
 ### Auditoria reproduzível
 

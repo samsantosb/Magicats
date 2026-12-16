@@ -8,7 +8,7 @@ import {
   step,
   rollCode,
   pounceRange,
-  meleeReach,
+  reachFor,
 } from "./sim.js";
 import { wallOverlap } from "./geometry.js";
 import { zones } from "./patterns.js";
@@ -151,7 +151,7 @@ for (let a = 0; a < names.length; a++)
             matchups &&
             !contact &&
             Math.hypot(s.cats[0].x - s.cats[1].x, s.cats[0].y - s.cats[1].y) <=
-              meleeReach
+              reachFor(melee(a) ? a : b)
           )
             contact = s.t;
 

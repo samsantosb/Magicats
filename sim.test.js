@@ -398,10 +398,10 @@ test("shadow reverses movement temporarily", () => {
   s.cats[0].x = 0;
   s.cats[1].x = 5;
   cast(s, 1);
-  assert.equal(s.cats[1].confuse, 41);
+  assert.equal(s.cats[1].confuse, 47);
   step(s, [idle, [1, 0, 0, 0, 0]]);
   assert.ok(s.cats[1].x < 5);
-  for (let i = 0; i < 42; i++) cast(s, 0);
+  for (let i = 0; i < 48; i++) cast(s, 0);
   assert.equal(s.cats[1].confuse, 0);
 });
 test("lightning jumps to nearby enemies", () => {
@@ -711,14 +711,18 @@ test("Wind Mage slows movement by 18% and gusts cannot drag stationary or rooted
   assert.deepEqual([other.x, other.y], pos);
 });
 
-import { appearance, breeds, botBreeds, portrait } from "./breeds.js";
-test("all cosmetic choices have portraits and distinct bots, invalid choices fall back to classic", () => {
+import {
+  appearance,
+  breeds,
+  mageLooks,
+  identities,
+  portrait,
+} from "./breeds.js";
+test("bots and players share fixed portraits, names and traits", () => {
   assert.equal(new Set(breeds.map((b) => b.name)).size, breeds.length);
   for (let i = 0; i < breeds.length; i++) {
-    const looks = botBreeds(i, 4);
-    assert.equal(looks[0], i);
-    assert.equal(new Set(looks).size, 4);
-    for (const n of looks) assert.equal(appearance(n), n);
+    assert.equal(mageLooks([i, i])[1], signatureCats[i]);
+    assert.ok(identities[i][0] && identities[i][1]);
     assert.doesNotMatch(portrait(i), /undefined|NaN/);
   }
   for (const bad of [null, undefined, NaN, 1.5, -1, breeds.length, "2"])
@@ -1013,6 +1017,7 @@ test("every arena kit has three independent skills plus R", () => {
       }
       assert.equal(c.ultimate, 0);
       advanceDuel(s, c.cd - 1);
+      if (i === 5) s.cats[1].x = 0;
       step(s, [[0, 0, 6, 0, 10], idle]);
       assert.equal(c.ultimate, ultimates[i][1] * 60);
     }
@@ -1102,7 +1107,7 @@ test("Blizzard freezes after three actual contacts", () => {
   t.x = 3;
   advanceDuel(s, 42);
   assert.equal(t.hits, 3);
-  assert.equal(t.freeze, 72);
+  assert.equal(t.freeze, 90);
 });
 
 import { arenaSpell } from "./sim.js";
@@ -1130,7 +1135,7 @@ test("arena skills use the native school and M1 is repeatable without spending a
       fireSlot(s, 0);
       const frame = [5, 7, 9].includes(id)
         ? 1 +
-          [0, interval, { 5: 39, 7: 32, 9: 41 }[id]]
+          [0, interval, { 5: 39, 7: 30, 9: 41 }[id]]
             .filter((frame) => frame <= i)
             .at(-1)
         : 1 +
@@ -1153,7 +1158,7 @@ test("Tsunami pushes once, bubble suspends after the warning", () => {
   advanceDuel(s, 26);
   assert.ok(!t.lift);
   advanceDuel(s, 1);
-  assert.equal(t.lift, 57);
+  assert.equal(t.lift, 90);
   assert.equal(t.hits, 2);
 });
 test("Red ignites and repels enemies and forges a passing fireball only once", () => {
@@ -1226,16 +1231,22 @@ test("Forest storm damages foes and heals the caster across the map", () => {
   assert.ok(c.hp > c.max - 60);
   assert.ok(!c.form && !c.beamAngle);
 });
-test("Blood pays before firing and never spends its last HP", () => {
-  for (const hp of [10, 50]) {
-    const s = arenaDuel(7),
-      [c, t] = s.cats;
-    c.hp = hp;
-    fireSlot(s, 1);
-    assert.equal(c.hp, hp === 10 ? 10 : 40);
-    advanceDuel(s, 18);
-    assert.equal(!!t.stun, hp > 10);
-    assert.equal(!!c.slots[1].lock, hp > 10);
+test("Blood blinks behind a visible foe with damage, drain and slow", () => {
+  const s = arenaDuel(7),
+    [c, t] = s.cats;
+  c.hp = 10;
+  t.angle = Math.PI / 2;
+  fireSlot(s, 1);
+  assert.ok(Math.abs(c.x - t.x + 1.55) < 0.01 && Math.abs(c.y - t.y) < 0.01);
+  assert.ok(c.hp > 10 && t.slow >= 89 && t.hits === 1);
+  for (const reason of ["tree", "dodge", "root"]) {
+    const a = arenaDuel(7),
+      [x, y] = a.cats;
+    if (reason === "tree") x.y = y.y = 16;
+    if (reason === "dodge") y.dodge = 3;
+    if (reason === "root") x.snare = 20;
+    fireSlot(a, 1);
+    assert.equal(x.slots[1].lock, 0, reason);
   }
 });
 test("Frost ball slows and the lances hit five times after windup", () => {
@@ -1319,26 +1330,36 @@ test("Wind primary travels and M2 fans out into three tornadoes", () => {
   assert.equal(s.shots.length, 3);
   assert.equal(new Set(s.shots.map((p) => p.dy)).size, 3);
 });
-test("Rochedo pushes and the charged Matabi waits for one click", () => {
+import { grabHeight, castState, grabFrames } from "./sim.js";
+test("Mountain Drop carries, resists CC and hits on landing", () => {
   const s = arenaDuel(5),
     [c, t] = s.cats;
-  fireSlot(s, 1);
-  advanceDuel(s, 44);
-  assert.ok(t.x > 3 && t.hits === 1);
-  step(s, [[0, 0, 6, 0, 10], idle]);
-  advanceDuel(s, 70);
-  assert.ok(c.matabi);
-  t.x = 1;
-  const hp = t.hp;
-  fireSlot(s, 0);
-  assert.ok(!c.matabi && hp - t.hp > 40);
-  assert.equal(t.stun, 60);
-  assert.equal(t.push, 0);
-  for (let i = 0; i < 59; i++) step(s, [idle, [1, 0, 0, 1, 0]]);
-  assert.equal(t.x, 1);
-  step(s, [idle, [1, 0, 0, 1, 0]]);
-  assert.ok(t.x > 1);
-  assert.equal(t.hits, 2);
+  t.x = 0;
+  step(s, [[0, 0, 3, 0, 10], idle]);
+  c.stun = 120;
+  assert.equal(castState(c), "Superarmadura");
+  assert.equal(castState(t), "Agarrado");
+  for (let i = 0; i < 25; i++) step(s, [idle, [1, 0, 1, 0, rollCode]]);
+  assert.ok(
+    grabHeight(c) > 3 && grabHeight(t) > 4 && !c.stun && !t.hits && !t.dodge,
+  );
+  advanceDuel(s, grabFrames - 25);
+  assert.ok(t.taken > 60 && t.stun >= 35 && !grabHeight(c) && !grabHeight(t));
+});
+test("Mountain Drop cannot take an armored rival and releases on death", () => {
+  for (const armor of [true, false]) {
+    const s = arenaDuel(5),
+      [c, t] = s.cats;
+    t.x = 0;
+    if (armor) t.channelEnd = 30;
+    step(s, [[0, 0, 3, 0, 10], idle]);
+    if (armor) assert.ok(!c.ultimate);
+    else {
+      c.hp = 0;
+      advanceDuel(s, 1);
+      assert.ok(t.captive == null && !t.hits);
+    }
+  }
 });
 test("Forest trees hit in pulses and slow without trapping", () => {
   const s = arenaDuel(6),
@@ -1479,7 +1500,7 @@ test("rollback reproduces a late pounce and three-hit recovery", () => {
       net.advance();
       if (t === 14) net.put(0, 0, attack);
     }
-    assert.equal(s.cats[0].chain, 3);
+    assert.equal(s.cats[0].chain || 0, id === 7 ? 0 : 3);
     assert.deepEqual(net.s, s);
   }
 });
@@ -1826,7 +1847,8 @@ test("Blood rush chains six contacts or misses entirely", () => {
     const s = arenaDuel(7),
       [c, t] = s.cats;
     c.hp -= 60;
-    if (miss) t.y = 4;
+    if (miss) t.y = 15;
+    else t.x = -7;
     step(s, [[0, 0, 6, 0, 10], idle]);
     advanceDuel(s, 85);
     assert.equal(t.hits, miss ? 0 : 6);
@@ -1834,8 +1856,8 @@ test("Blood rush chains six contacts or misses entirely", () => {
     assert.ok(!c.form);
   }
 });
-test("Only frost loses its channel on damage, rolling cancels both and keeps cooldown", () => {
-  for (const id of [1, 8])
+test("Ice and Terra are interrupted by damage, Fire has armor, rolling cancels all", () => {
+  for (const id of [1, 8, 5])
     for (const roll of [true, false]) {
       const s = arenaDuel(id),
         [c, t] = s.cats;
@@ -1989,7 +2011,7 @@ test("Fire wall absorbs one projectile or a single beam contact", () => {
     assert.equal(wall.hp, 45 - arenaSpell(id, 1).damage);
   }
 });
-test("Matabi combo escalates hit stun, charged strike hits only the aimed opponent", () => {
+test("Matabi combo escalates hit stun, slam hits only the aimed opponent", () => {
   const s = arenaDuel(5),
     [c, t] = s.cats;
   t.x = 0;
@@ -2004,16 +2026,16 @@ test("Matabi combo escalates hit stun, charged strike hits only the aimed oppone
     advanceDuel(s, c.slots[0].lock - 1);
   }
   const m = teamFight(5);
-  m.cats[3].x = 1;
-  m.cats[3].y = 1;
+  m.cats[1].x = 2;
+  m.cats[3].x = 0;
+  m.cats[3].y = 2;
   playTeam(m, 10);
-  playTeam(m, 0, 59);
-  playTeam(m, 40);
+  playTeam(m, 0, grabFrames);
   assert.equal(m.cats[1].hits, 1);
   assert.equal(m.cats[3].hits, 0);
 });
 
-test("Metal parries frontal shots and beams only, including reflected ownership", () => {
+test("Metal parries shots and beams in all directions, including reflected ownership", () => {
   for (const id of [1, 2])
     for (const front of [true, false]) {
       const s = arenaDuel(9),
@@ -2023,8 +2045,10 @@ test("Metal parries frontal shots and beams only, including reflected ownership"
       fireSlot(s, 1, front ? 6 : -6);
       step(s, [idle, [0, 0, -6, 0, 1]]);
       advanceDuel(s, 30);
-      assert.equal(c.taken === 0, front);
-      assert.equal(t.taken > 0, front);
+      assert.equal(c.taken, 0);
+      assert.ok(t.taken > 0);
+      assert.equal(c.slots[1].total, 600);
+      assert.equal(c.mirror, 113);
       if (front) assert.equal(c.dealt, t.taken);
     }
 });
@@ -2104,7 +2128,7 @@ test("Demon fires every ten ticks and recasts lunar volleys", () => {
 });
 for (const [id, times, delay, knock] of [
   [5, [0, 18, 39], 12, 3.6],
-  [7, [0, 15, 32], 8, 1.05],
+
   [9, [0, 21, 41, 67], 14, 2.65],
 ]) {
   const opener = () => {
@@ -2237,17 +2261,46 @@ test("blocked movement does not spend E or grant a stationary shield", () => {
     assert.ok(!c.wind && !c.guard && !c.dodge && !c.glide);
   }
 });
-test("Rochedo hit footprint matches the giant stone and preview", () => {
-  const p = arenaSpell(5, kits[5][1].code);
-  assert.equal(delivery(p).width, 2.1);
-  for (const y of [2.09, 2.11]) {
-    const s = arenaDuel(5),
-      t = s.cats[1];
-    t.y = y;
-    fireSlot(s, 1);
-    advanceDuel(s, 42);
-    assert.equal(t.hits, y < 2.1 ? 1 : 0);
+test("full screen marks respect visibility and cover", () => {
+  for (const id of [1, 8, 5, 3]) {
+    const s = arenaDuel(id),
+      [c, t] = s.cats;
+    c.x = -9;
+    t.x = 9;
+    const i = id === 3 ? 0 : 1,
+      p = arenaSpell(id, kits[id][i].code);
+    assert.equal(
+      selectTarget(s, c, { x: 0, y: 0 }, p.range, () => false).id,
+      undefined,
+    );
+    assert.equal(selectTarget(s, c, { x: 0, y: 0 }, p.range, () => true).id, 1);
+    fireSlot(s, i, 18);
+    assert.ok(c.slots[i].lock);
+    c.y = t.y = 16;
+    assert.equal(selectTarget(s, c, { x: 0, y: 0 }, p.range).id, undefined);
   }
+});
+test("Tornado suspends and spins on contact", () => {
+  const s = arenaDuel(4),
+    t = s.cats[1];
+  fireSlot(s, 1);
+  for (let i = 0; i < 28 && !t.lift; i++) advanceDuel(s, 1);
+  assert.ok(t.twister && t.lift >= 71);
+  advanceDuel(s, 90);
+  assert.ok(!t.lift);
+});
+test("Aurora accelerates allied secondary spells only while active", () => {
+  const s = teamFight(2);
+  playTeam(s, 10);
+  for (const c of s.cats.slice(1)) for (const slot of c.slots) slot.lock = 200;
+  playTeam(s, 0, 60);
+  assert.deepEqual(
+    s.cats[2].slots.map((a) => a.lock),
+    [140, 110, 110],
+  );
+  assert.equal(s.cats[1].slots[2].lock, 140);
+  playTeam(s, 0, 181);
+  assert.ok(!s.cats[2].blessed);
 });
 test("bleed ramps on contact, ticks while escaping, then expires", () => {
   const s = arenaDuel(9),
@@ -2289,7 +2342,7 @@ test("late roll replays spinning cuts without duplicating bleed", () => {
   }
   assert.deepEqual(net.s, s);
 });
-test("giant boulder cannot hit through the near face of cover", () => {
+test("stone shower cannot lock through cover", () => {
   const s = arenaDuel(5),
     t = s.cats[1];
   t.x = 1;
@@ -2310,16 +2363,17 @@ test("giant boulder cannot hit through the near face of cover", () => {
   fireSlot(s, 1);
   advanceDuel(s, 44);
   assert.equal(t.hits, 0);
-  assert.ok(w.hp < 40);
+  assert.equal(w.hp, 40);
+  assert.ok(!s.cats[0].slots[1].lock);
 });
 
-test("Fire lances resolve during stun without granting control immunity", () => {
+test("Fire lances resist stun", () => {
   const s = arenaDuel(1),
     [c, t] = s.cats;
   fireSlot(s, 1);
   c.stun = 100;
   advanceDuel(s, 74);
-  assert.ok(c.stun && !c.channelEnd);
+  assert.ok(!c.stun && !c.channelEnd);
   assert.equal(t.numbers.filter((n) => n.amount > 1).length, 5);
 });
 test("losing caster or target cancels protected fire lances before release", () => {
@@ -2348,7 +2402,7 @@ test("Blood can weave E during recovery without moving or cancelling the next cl
   advanceDuel(s, c.slots[0].lock - 1);
   const before = c.hp;
   fireSlot(s, 0);
-  assert.equal(c.slots[0].lock, 14);
+  assert.equal(c.slots[0].lock, 12);
   assert.equal(c.hp - before, Math.round(0.45 * t.lastDamage));
   advanceDuel(s, 360);
   assert.equal(c.fury, 0);
@@ -2466,8 +2520,22 @@ test("Late dodge through guardian thorn replays a single riposte window", () => 
 });
 
 import { beamContact, chainSize, finishers } from "./sim.js";
-test("all ten held M1 strings expose their real startup, recovery and impact in training", () => {
+test("Blood maintains claw pressure without a finisher", () => {
+  for (const gap of [15, 12]) {
+    const s = equip(practice(7)),
+      [c, t] = s.cats;
+    t.x = -3;
+    if (gap === 12) c.fury = 300;
+    for (let i = 0; i < gap * 8; i++) {
+      fireSlot(s, 0);
+      assert.equal(t.hits, 1 + Math.floor(i / gap));
+      assert.ok(!c.finishAt && !c.windup);
+    }
+  }
+});
+test("nine held M1 strings expose their real startup, recovery and impact in training", () => {
   for (const id of kits.keys()) {
+    if (id === 7) continue;
     const s = equip(practice(id)),
       [c, t] = s.cats;
     c.hp -= 50;
@@ -2707,20 +2775,20 @@ test("contact poses distinguish the three melee attacks and periodic damage pres
   }
 });
 
-test("Rochedo telegraphs and stuns for 120 ticks only on actual damage", () => {
+test("Stone rain telegraphs and stuns for 120 ticks only on actual damage", () => {
   for (const shield of [0, 55]) {
     const s = arenaDuel(5),
       t = s.cats[1];
     t.guard = shield;
     t.ward = 100;
     fireSlot(s, 1);
-    advanceDuel(s, 23);
-    assert.equal(s.shots.length, 0);
+    advanceDuel(s, 44);
     assert.equal(t.hits, 0);
-    for (let i = 0; i < 18 && !t.hits; i++) advanceDuel(s, 1);
+    advanceDuel(s, 1);
     assert.equal(t.stun || 0, shield ? 0 : 120);
     if (!shield) {
       advanceDuel(s, 119);
+      assert.equal(t.hits, 5);
       assert.equal(t.stun, 1);
       advanceDuel(s, 1);
       assert.equal(t.stun, 0);
@@ -2774,4 +2842,33 @@ test("damage and defense shrine change actual HP loss in opposite directions", (
   const base = taken(-1, 0);
   assert.ok(taken(0, 0) > base);
   assert.ok(taken(1, 1) < base);
+});
+
+import { canAutoClaw } from "./sim.js";
+test("Blood waits for a reachable auto attack while preserving aimed manual swings", () => {
+  const s = arenaDuel(7),
+    [c, t] = s.cats;
+  assert.equal(canAutoClaw(s, c, 6, 0), true);
+  c.pounceCD = 50;
+  assert.equal(canAutoClaw(s, c, 6, 0), false);
+  t.x = -1;
+  assert.equal(canAutoClaw(s, c, 6, 0), true);
+  assert.equal(canAutoClaw(s, c, -6, 0), false);
+  t.dodge = 2;
+  assert.equal(canAutoClaw(s, c, 6, 0), false);
+  t.dodge = 0;
+  c.x = -2;
+  t.x = 2;
+  c.y = t.y = 16;
+  assert.equal(canAutoClaw(s, c, 6, 0), false);
+});
+test("Blood bot does not claw at a distant target while waiting for a pounce", () => {
+  const s = arenaDuel(7),
+    [c] = s.cats;
+  c.pounceCD = 99;
+  c.slots[1].lock = c.slots[2].lock = 300;
+  for (let i = 0; i < 240; i++) {
+    s.t = i;
+    assert.notEqual(bot(s, 0)[4], kits[7][0].code);
+  }
 });

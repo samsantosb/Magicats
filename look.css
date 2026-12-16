@@ -1168,42 +1168,10 @@ main {
   text-transform: uppercase;
   letter-spacing: 2px;
 }
-#breeds {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(3px, 0.5vw, 9px);
-}
-#breeds button {
-  width: var(--size);
-  min-width: 0;
-  border-radius: 50%;
-  padding: 1px;
-  aspect-ratio: 1;
-  border: 1px solid #b89e6e9e;
-  background: #102d37;
-  display: grid;
-  place-items: center;
-  line-height: 0;
-}
-#breeds svg {
-  width: 100%;
-}
-#breeds button:is(:hover, :focus-visible, [aria-pressed="true"]) {
-  border-color: #fff2b7;
-  box-shadow:
-    0 0 0 2px #d69e50,
-    0 2px 9px #ffdf834d;
-  transform: translateY(-3px);
-  background: #947140;
-}
-#catPicker:disabled button {
-  cursor: default;
-}
 #breedName {
   display: block;
   margin-top: 4px;
-  font: bold 16px Georgia;
+  font: italic clamp(13px,1.12vw,16px) Georgia;
   color: #ffedbf;
 }
 #breedName::before,
@@ -1557,3 +1525,9 @@ main {
   border-radius: 4px 10px 10px 4px;
   pointer-events: none;
 }
+
+#musicVolume {display:block;width:100%;accent-color:#efc581;margin:10px 0 16px}
+#nowPlaying {color:#ffe2a2;font:italic 20px Georgia,serif}
+.listen {display:flex;gap:8px;justify-content:center}
+#song small {display:block;margin:10px auto;color:#bbded6}
+#song p {margin:12px 0}

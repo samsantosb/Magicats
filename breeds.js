@@ -1,7 +1,5 @@
-// Appearance identifiers go over the lobby connection only. Combat still uses
-// the mage index, including for rollback and rematches.
 export const breeds = [
-  { name: "Clássico", fur: "#97c9e8", mark: "#447597" },
+  { name: "Angorá polar", fur: "#e4f6ff", mark: "#64bfd5" },
   {
     name: "Maine Coon",
     fur: "#97715b",
@@ -69,12 +67,19 @@ export const breeds = [
 export const validBreed = (i) =>
   Number.isInteger(i) && i >= 0 && i < breeds.length;
 export const appearance = (i) => (validBreed(i) ? i : 0);
-export function botBreeds(selected, count, random = Math.random) {
-  const pool = breeds.map((_, i) => i).filter((i) => i !== selected);
-  return Array.from({ length: count }, (_, i) =>
-    i === 0 ? selected : pool.splice(Math.floor(random() * pool.length), 1)[0],
-  );
-}
+export const identities = [
+  ["Maré", "Paciente, espera a hora de virar a luta."],
+  ["Pavio", "Esquentado, põe fogo até na própria cauda."],
+  ["Clara", "Cuida primeiro de quem ficou pra trás."],
+  ["Vésper", "Calculista, desgasta a presa à distância."],
+  ["Zíper", "Adora provocar e sumir antes do troco."],
+  ["Bento", "Um gigante tranquilo até mexerem com a turma."],
+  ["Amora", "Cultiva amizades que mordem."],
+  ["Farrapo", "Brigão de beco, nunca larga a presa."],
+  ["Geada", "Fria, metódica e dona do ritmo."],
+  ["Rebite", "Cavaleiro teimoso, sempre na linha de frente."],
+];
+export const mageLooks = (roster) => roster.map((id) => signatureCats[id]);
 export function portrait(i) {
   const { fur, mark, eye = "#91e6fa", bib = "#fff5d3" } = breeds[i];
   const ear =
@@ -101,7 +106,7 @@ export function portrait(i) {
 }
 
 // Index by mage. An explicit zero keeps the original class-colored coat.
-export const signatureCats = [7, 4, 6, 2, 5, 1, 8, 3, 0, 9];
+export const signatureCats = [7, 4, 6, 2, 9, 1, 8, 3, 0, 5];
 export function magePortrait(id, coat, fur, icon) {
   const face = portrait(id).replace(
     "viewBox=",

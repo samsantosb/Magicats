@@ -61,11 +61,12 @@ function voice(a, b, duration, gain, type = "sine", delay = 0, pan = 0) {
   env.gain.setValueAtTime(0.0001, start);
   env.gain.exponentialRampToValueAtTime(
     gain * scale,
-    start + Math.min(0.025, duration * 0.14),
+    start + Math.min(type === "noise" ? 0.005 : 0.016, duration * 0.095),
   );
   env.gain.exponentialRampToValueAtTime(0.0001, end);
   env.connect(panner).connect(bus);
-  src.start(start);
+  if (type === "noise") src.start(start, Math.random());
+  else src.start(start);
   src.stop(end + 0.01);
 }
 function notes(seq, gain = 0.12, step = 0.065) {
@@ -107,6 +108,7 @@ export function setupAudio(button) {
   addEventListener("click", (e) => {
     if (e.target.closest("button")) voice(630, 970, 0.13, 0.14);
   });
+  return () => ac;
 }
 export function resetSounds() {
   seen = [];
@@ -122,31 +124,110 @@ function play({ kind, pan, level, rank, c, enemy }) {
   const v = (a, b, d, g, w = "sine", delay = 0) =>
     voice(a, b, d, g, w, delay, pan);
   const hz = pitch[c.skin];
+  // Separate attack, material and contact. Alternate accents within a phrase.
+  const ratio =
+    [1, 1.059, 0.944, 1.122][
+      ((c.castTick || 0) + (c.paw || c.chain || 0)) % 4
+    ] || 1;
+  function color(id, amp, length, shift = 1) {
+    const tone = (a, b, d, g, w = "sine", delay = 0) =>
+      v(a * shift, b * shift, d * length, g * amp, w, delay);
+    switch (id) {
+      case 0:
+        tone(620, 190, 0.22, 0.15, "noise");
+        tone(265, 710, 0.165, 0.091);
+        tone(416, 806, 0.13, 0.067, "sine", 0.053);
+        break;
+      case 1:
+        tone(185, 42, 0.24, 0.16);
+        tone(1900, 125, 0.225, 0.26, "noise");
+        tone(3600, 780, 0.09, 0.17, "noise", 0.05);
+        break;
+      case 2:
+        tone(784, 780, 0.43, 0.08);
+        tone(1176, 1173, 0.31, 0.058, "sine", 0.045);
+        tone(1568, 1566, 0.28, 0.047, "sine", 0.09);
+        break;
+      case 3:
+        tone(210, 60, 0.23, 0.12, "triangle");
+        tone(1050, 265, 0.16, 0.105, "noise");
+        tone(125, 150, 0.24, 0.07, "sine", 0.043);
+        break;
+      case 4:
+        tone(810, 3040, 0.21, 0.25, "noise");
+        tone(2210, 390, 0.23, 0.165, "noise", 0.05);
+        tone(640, 1150, 0.22, 0.04);
+        break;
+      case 5:
+        tone(154, 41, 0.25, 0.18);
+        tone(530, 104, 0.16, 0.3, "noise");
+        tone(850, 266, 0.14, 0.21, "noise", 0.052);
+        break;
+      case 6:
+        tone(462, 363, 0.14, 0.12, "triangle");
+        tone(1400, 680, 0.12, 0.12, "noise");
+        tone(699, 680, 0.23, 0.064, "sine", 0.069);
+        break;
+      case 7:
+        tone(2950, 410, 0.13, 0.21, "noise");
+        tone(1060, 242, 0.1, 0.17, "noise", 0.027);
+        break;
+      case 8:
+        tone(3800, 990, 0.12, 0.16, "noise");
+        tone(1330, 1320, 0.29, 0.061);
+        tone(1980, 1972, 0.22, 0.044, "sine", 0.039);
+        break;
+      case 9:
+        tone(470, 3190, 0.135, 0.21, "noise");
+        tone(1100, 926, 0.27, 0.052, "triangle", 0.038);
+        tone(2110, 2070, 0.21, 0.036, "sine", 0.044);
+        break;
+    }
+  }
   switch (kind) {
     case "warning":
       v(680, 920, 0.16, 0.16);
       v(940, 1160, 0.14, 0.11, "sine", 0.07);
       break;
     case "ultimate":
-      v(enemy ? 330 : 220, enemy ? 110 : 440, 0.48, 0.2, "triangle");
+      color(c.skin, 1.16, 1.9, 0.75);
+      v(enemy ? 153 : 120, 44, 0.45, 0.17);
       v(hz, hz * (enemy ? 0.67 : 1.5), 0.55, 0.15, "sine", 0.08);
-      v(1700, 240, 0.39, 0.12, "noise");
+
       break;
     case "pickup":
       v(587, 588, 0.24, 0.1);
       v(880, 881, 0.3, 0.1, "sine", 0.075);
       break;
+    case "slam":
+      v(108, 32, 0.52, 0.29);
+      v(680, 80, 0.34, 0.37, "noise");
+      v(2050, 120, 0.31, 0.185, "noise", 0.079);
+      break;
     case "hurt":
-      v(136, 44, 0.18, 0.22);
-      v(850, 210, 0.12, 0.16, "noise");
+    case "landed": {
+      const hurt = kind === "hurt",
+        heavy = c.impactHeavy,
+        body = hurt ? 142 : 228;
+      v(
+        body,
+        hurt ? 40 : 73,
+        heavy ? 0.225 : 0.119,
+        heavy ? 0.26 : hurt ? 0.19 : 0.14,
+      );
+      v(hurt ? 805 : 2380, 290, heavy ? 0.165 : 0.079, 0.195, "noise");
+      if (c.impactKind === "slash") v(1550, 1470, 0.2, 0.071, "triangle");
+      else if (c.impactKind === "claw")
+        v(3500, 860, 0.072, 0.19, "noise", 0.022);
+      else if (c.impactKind === "stone")
+        v(540, 141, 0.19, 0.32, "noise", 0.038);
+      else if (c.impactKind !== "beam") color(c.impactSkin, 0.5, 0.69, 1.17);
       break;
-    case "landed":
-      v(2200, 510, 0.075, 0.13, "noise");
-      v(980, 690, 0.07, 0.067, "triangle");
-      v(290, 91, 0.13, 0.15);
-      break;
+    }
     case "block":
-      v(870, 650, 0.19, 0.085, "triangle");
+      v(3200, 580, 0.1, 0.24, "noise");
+      v(1030, 1028, 0.29, 0.093);
+      v(1535, 1534, 0.24, 0.053);
       break;
     case "perfect":
       v(780, 1170, 0.18, 0.08);
@@ -163,29 +244,18 @@ function play({ kind, pan, level, rank, c, enemy }) {
       v(hz * 0.75, hz, 0.41, 0.1);
       v(hz * 2, hz * 1.5, 0.35, 0.07, "noise");
       break;
-    case "basic": {
-      const tone = hz * (1 + Math.max(0, (c.chain || 1) - 1) * 0.09);
-      v(tone, tone * 0.66, 0.14, 0.085, "triangle");
-      if (!enemy) v(1330, 320, 0.1, 0.07, "noise");
+    case "basic":
+      color(c.skin, enemy ? 0.51 : 0.73, 0.84, ratio);
       break;
-    }
     case "skill":
-      if (["boulder", "wall", "crag", "ward"].includes(c.action)) {
-        v(143, 40, 0.36, 0.21, "triangle");
-        v(750, 98, 0.31, 0.23, "noise");
-      } else if (
-        ["fountain", "aurora", "sun", "bubble", "mirror"].includes(c.action)
-      ) {
-        v(510, 520, 0.36, 0.1);
-        v(765, 775, 0.26, 0.075, "sine", 0.075);
-      } else if (c.action === "lances") v(220, 760, 0.56, 0.115, "triangle");
-      else if (["moon", "void", "bloodball"].includes(c.action)) {
-        v(260, 65, 0.38, 0.16, "triangle");
-        v(1300, 240, 0.28, 0.15, "noise");
-      } else {
-        v(460, 1600, 0.29, 0.17, "noise");
-        v(hz, hz * 0.5, 0.25, 0.09);
-      }
+      if (c.action === "bloodstep") {
+        v(190, 1600, 0.13, 0.29, "noise");
+        v(240, 47, 0.26, 0.17, "triangle", 0.07);
+      } else if (c.action === "lances")
+        v(hz * 0.65, hz * 2, 0.69, 0.086, "triangle");
+      else if (c.action === "mirror") v(740, 740, 0.45, 0.08);
+      else v(hz, hz * 0.48, 0.29, 0.091);
+      color(c.skin, 1.04, 1.35, c.skill === 2 ? 0.8 : 1.18);
       break;
   }
   priority = 0;
@@ -263,10 +333,18 @@ export function sounds(s, me, finished) {
           );
       } else cue("skill", c, self ? 6 : 4, 9, near);
     }
+    if (c.slamAt > lastTick) cue("slam", c, 9, 18, near);
     if (c.hits > old.hits && c.impactAt > lastTick) {
       const own = c.impactSource === me;
       if (self) cue("hurt", c, 8, 15, c.impactHeavy ? 1 : 0.79);
-      else if (own) cue("landed", c, 5, 14, c.impactHeavy ? 1 : 0.85);
+      else if (own)
+        cue(
+          "landed",
+          c,
+          5,
+          c.impactKind === "claw" ? 11 : 14,
+          c.impactHeavy ? 1 : 0.85,
+        );
     }
     if (self && c.blockAt > lastTick) cue("block", c, 5, 21, 0.85);
     if (self && c.pickups > old.pickups) cue("pickup", c, 7, 18, 0.9);
@@ -281,6 +359,13 @@ export function sounds(s, me, finished) {
   queue.sort((a, b) => b.rank - a.rank || b.level - a.level);
   for (const event of queue) {
     if ((gates.get(event.key) ?? -1) > s.t) continue;
+    if (
+      event.kind === "basic" &&
+      queue.some(
+        (e) => e.kind === "landed" && e.c.impactSource === event.c.seat,
+      )
+    )
+      continue;
     if (event.rank < 5 && (gates.get("quiet") ?? -1) > s.t) continue;
     if (event.rank >= 8) gates.set("quiet", s.t + 10);
     gates.set(event.key, s.t + event.gap);
