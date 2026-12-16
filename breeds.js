@@ -69,8 +69,12 @@ export const breeds = [
 export const validBreed = (i) =>
   Number.isInteger(i) && i >= 0 && i < breeds.length;
 export const appearance = (i) => (validBreed(i) ? i : 0);
-export const botBreeds = (selected, count) =>
-  Array.from({ length: count }, (_, i) => (selected + 2 * i) % breeds.length);
+export function botBreeds(selected, count, random = Math.random) {
+  const pool = breeds.map((_, i) => i).filter((i) => i !== selected);
+  return Array.from({ length: count }, (_, i) =>
+    i === 0 ? selected : pool.splice(Math.floor(random() * pool.length), 1)[0],
+  );
+}
 export function portrait(i) {
   const { fur, mark, eye = "#91e6fa", bib = "#fff5d3" } = breeds[i];
   const ear =

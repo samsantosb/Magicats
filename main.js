@@ -22,10 +22,12 @@ import {
   seasons,
   seasonAt,
   seasonTicks,
+  sanctuaries,
   canMark,
   meleeCode,
   meleeReach,
   leapHeight,
+  liftHeight,
   mobilityE,
   pounceRange,
   rollCode,
@@ -343,7 +345,7 @@ function emblem(id) {
   return `<svg viewBox="0 0 40 40" aria-hidden="true" stroke="#ffeec2" stroke-width=".82" stroke-linecap="round" stroke-linejoin="round">${drawing}<path fill="#fff9cf" stroke="none" d="M8 4L9 8L12 9L9 10L8 14L7 10L4 9L7 8Z"/></svg>`;
 }
 const aimedE = (id) => mobilityE(id, kits[id][2].code);
-const altKey = (id) => (id === 7 || aimedE(id) ? "Shift+E" : "Segure E");
+const altKey = (id) => ([5, 7].includes(id) || aimedE(id) ? "Shift+E" : "Segure E");
 const keyLabel = ["M1", "M2", "E"];
 // Painted element on the primary, silhouettes of the actual actions on M2 and E.
 const signs = {
@@ -406,7 +408,9 @@ const signsByMage = [
   "shield leap",
 ].map((row) => row.split(" "));
 function skillIcon(id, i) {
-  const first = { 0: "tidal", 1: "comet", 5: "staff", 8: "snow" }[id];
+  const first = { 3: "comet", 0: "tidal", 1: "comet", 5: "staff", 8: "snow" }[
+    id
+  ];
   if (!i && !first) return emblem(affinity[id]);
   const path = signs[i ? signsByMage[id][i - 1] : first];
   return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${path}" stroke="#ffefc8" fill="var(--ink)" fill-opacity=".56" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.4"/></svg>`;
@@ -630,14 +634,15 @@ function launch(skins, humans, index, training = false) {
       "<i></i>".repeat(skin === 9 ? 4 : 3) +
       "</span>",
   );
-  if (skin === 2 || skin === 3)
-    primary.querySelector(".rhythm").classList.add("energy");
+  if (skin === 2) primary.querySelector(".rhythm").classList.add("energy");
   $("moveHint").textContent =
-    skin === 7
-      ? "E · Caçada · Shift+E → M1"
-      : aimedE(skin)
-        ? "E → M1" + (skin === 9 ? "" : " · Shift+E → M1")
-        : "Segure E · Área";
+    skin === 5
+      ? "E · Couraça · Shift+E → M1"
+      : skin === 7
+        ? "E · Caçada · Shift+E → M1"
+        : aimedE(skin)
+          ? "E → M1" + (skin === 9 ? "" : " · Shift+E → M1")
+          : "Segure E · Área";
   if (aimedE(skin))
     $("keys").lastElementChild.title += " · E e M1 para confirmar";
   if (skin !== 9)
@@ -660,7 +665,7 @@ function launch(skins, humans, index, training = false) {
     .join("");
 }
 $("dummy").onclick = $("reset").onclick = () => launch([skin, 0], [0], 0, true);
-$("play").onclick = () => launch(botRoster(mode, skin, round), [0], 0);
+$("play").onclick = () => launch(botRoster(mode, skin), [0], 0);
 function send(m, skip) {
   links.forEach((c) => {
     if (c !== skip && c.open) c.send(m);
@@ -957,7 +962,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v41-" + code,
+  let id = "magicats-sam-v42-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1062,10 +1067,10 @@ onkeydown = (e) => {
     cancelBasic();
     if (!cast) {
       selected = 2;
-      if (skin === 7 && !e.shiftKey) {
+      if ([5, 7].includes(skin) && !e.shiftKey) {
         castAbility(2, null);
         selected = 0;
-      } else if (skin === 7 || aimedE(skin)) {
+      } else if ([5, 7].includes(skin) || aimedE(skin)) {
         const c = game.s.cats[me];
         eDown = null;
         armed = null;
@@ -1265,7 +1270,7 @@ $("hud").onmousedown = (e) => {
     if (e.button === 0 && (rune || e.target.closest("#special"))) {
       const i = rune ? [...$("keys").children].indexOf(rune) : 3;
       cancelBasic();
-      if (skin === 7 && i === 2) {
+      if ([5, 7].includes(skin) && i === 2) {
         castAbility(2, null);
         selected = 0;
         return;
@@ -1631,9 +1636,17 @@ function hud(s, now) {
           : a.owner === c.team
             ? "#56ffcc"
             : "#ff796a";
-      el.textContent = a.contested ? "⚔" : a.progress ? "◔" : "◎";
+      el.textContent = a.contested
+        ? "!"
+        : a.progress
+          ? "◔"
+          : sanctuaries[i].icon;
     });
-    if (c.shrines) $("quick").textContent += " · +" + c.shrines * 5 + "% dano";
+    const active = sanctuaries
+      .filter((a) => c.boons & a.bit)
+      .map((a) => a.icon + " " + a.label)
+      .join("\n");
+    if ($("boons").textContent !== active) $("boons").textContent = active;
     const radar = $("radar");
     const rhythm = $("keys").querySelector(".rhythm");
     if (c.energy != null) {
@@ -1710,7 +1723,7 @@ function hud(s, now) {
       pen.strokeStyle = focus.color;
       pen.stroke();
     }
-    if (focus.type === "mark" && !c.form) {
+    if (focus.type === "mark") {
       const target = s.cats[spellTarget().id];
       $("quick").textContent = canMark(s, c, target, focus.range)
         ? "Alvo na mira"
@@ -1731,8 +1744,10 @@ function hud(s, now) {
             : c.pounceCD || c.snare
               ? meleeReach
               : pounceRange[c.skin]
-          : delivery(focus, c.buff === 2 ? 1.25 : 1).range +
-            (shape.cone ? bodyRadius : 0);
+          : focus.guided
+            ? focus.range * (c.buff === 2 ? 1.25 : 1)
+            : delivery(focus, c.buff === 2 ? 1.25 : 1).range +
+              (shape.cone ? bodyRadius : 0);
         if (t.dodge) $("quick").textContent = "Esquivando";
         else if (d > reach)
           $("quick").textContent = "Fora de alcance · aproxime-se";
@@ -1782,11 +1797,13 @@ function hud(s, now) {
   }
   if (c.energy != null && !selected)
     $("combo").textContent =
-      c.skin === 3 && c.form
-        ? "∞ Raio sem custo"
-        : (c.exhausted ? "Recarregando · " : "Energia · ") +
-          Math.round(c.energy / 1.8) +
-          "%";
+      (c.exhausted ? "Recarregando · " : "Energia · ") +
+      Math.round(c.energy / 1.8) +
+      "%";
+  if (c.skin === 3 && c.form) $("combo").textContent = "Mísseis · 6/s";
+  if (c.cuirassUntil > s.t)
+    $("combo").textContent =
+      "Couraça · +30% · " + ((c.cuirassUntil - s.t) / 60).toFixed(1) + "s";
   if (c.skin === 9 && c.form)
     $("combo").textContent = "Valsa · " + (c.form / 60).toFixed(1) + "s";
   if (c.fury && !armed && !c.form)
@@ -1835,11 +1852,15 @@ function hud(s, now) {
       "s";
   const anchors = s.cats.map((b) => {
     if (!b.hp) return;
-    const pos = screen(b.x, b.y, 3.19 + leapHeight(b.leap));
+    const pos = screen(
+      b.x,
+      b.y,
+      3.19 + leapHeight(b.leap) + (b.lift ? liftHeight(b.lift) : 0),
+    );
     if (
       pos[0] < -30 ||
       pos[0] > innerWidth + 30 ||
-      pos[1] < -100 ||
+      screen(b.x, b.y)[1] < -12 ||
       pos[1] > innerHeight + 32
     )
       return;
@@ -2067,7 +2088,7 @@ function loop() {
     hud(view, now);
   }
   if (game) sounds(game.s, me, finished);
-  draw(view, now / 1000);
+  draw(view, now / 1000, alpha);
   flourish(
     view,
     now / 1000,

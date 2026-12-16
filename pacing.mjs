@@ -1,9 +1,23 @@
 // Deterministic stress test, not a model of human win rates.
 // Rotate both starting sides, every pair of different mages and all seasons.
-import { bot, classes, equip, start, step, rollCode } from "./sim.js";
+import {
+  bot,
+  classes,
+  equip,
+  start,
+  step,
+  rollCode,
+  pounceRange,
+  meleeReach,
+} from "./sim.js";
 import { wallOverlap } from "./geometry.js";
 import { zones } from "./patterns.js";
 const evasive = process.argv.includes("--dodge");
+const aimLag = evasive || process.argv.includes("--aim-lag");
+const extraRoll = evasive || process.argv.includes("--extra-roll");
+const matchups = process.argv.includes("--matchups");
+const standard = process.argv.includes("--standard");
+const melee = (id) => pounceRange[id] > 0;
 const names = classes.map(([name]) => name);
 const records = names.map((name) => ({
   name,
@@ -19,8 +33,8 @@ const results = [];
 function threat(s, c, i) {
   const rival = s.cats[1 - i];
   if (
-    [5, 7].includes(rival.skin) &&
-    ![5, 7].includes(c.skin) &&
+    melee(rival.skin) &&
+    !melee(c.skin) &&
     Math.hypot(rival.x - c.x, rival.y - c.y) < 3.5 &&
     !rival.slots[0].lock
   )
@@ -72,10 +86,11 @@ function threat(s, c, i) {
 function input(s, i, history, seed) {
   const cmd = bot(s, i);
   const c = s.cats[i];
-  if (!evasive || !c.hp) return cmd;
+  if (!(aimLag || extraRoll) || !c.hp) return cmd;
   const [, , x, y, key] = cmd;
   // Read threats every six ticks. Sidestep perpendicular to the opponent.
   if (
+    extraRoll &&
     (s.t + seed + i) % 6 === 0 &&
     !c.dodge &&
     !c.rollCD &&
@@ -88,7 +103,7 @@ function input(s, i, history, seed) {
     const side = (seed + i + Math.floor(s.t / 60)) % 2 ? 1 : -1;
     return [0, 0, side * y, -side * x, rollCode];
   }
-  if (!key || key === 10 || key < 0 || cmd.length === 6) return cmd;
+  if (!aimLag || !key || key === 10 || key < 0 || cmd.length === 6) return cmd;
   // Aim at the last observed position 100 ms ago. A small angular offset
   // drifts at a fixed phase, so the same seed always produces the same replay.
   const old = history[0][1 - i],
@@ -105,26 +120,41 @@ function input(s, i, history, seed) {
 }
 for (let a = 0; a < names.length; a++)
   for (let b = 0; b < names.length; b++)
-    if (a !== b)
-      for (let k = 0; k < 16; k++) {
-        const s = equip(start(0, [a, b], Math.floor(k / 4)));
+    if (a !== b && (!matchups || melee(a) !== melee(b)))
+      for (let k = 0; k < (standard ? 4 : 16); k++) {
+        const s = equip(start(0, [a, b], standard ? k : Math.floor(k / 4)));
         const angle = (((k % 4) + 0.5) * Math.PI) / 4;
-        s.seed += k * 23423 + 71717;
+        if (!standard) {
+          if (matchups)
+            s.seed =
+              317 + k * 23423 + (melee(a) ? a : b) * 100 + (melee(a) ? b : a);
+          else s.seed += k * 23423 + 71717;
+        }
         const seed = s.seed;
-        s.cats.forEach((c, i) => {
-          c.x = (i ? 13 : -13) * Math.cos(angle);
-          c.y = (i ? 13 : -13) * Math.sin(angle);
-        });
+        if (!standard)
+          s.cats.forEach((c, i) => {
+            c.x = (i ? 13 : -13) * Math.cos(angle);
+            c.y = (i ? 13 : -13) * Math.sin(angle);
+          });
         let first,
+          contact,
           rolls = 0;
         const history = [];
         while (!s.end) {
-          if (evasive) {
+          if (aimLag) {
             history.push(s.cats.map(({ x, y }) => ({ x, y })));
             if (history.length > 7) history.shift();
           }
           const cmds = [input(s, 0, history, seed), input(s, 1, history, seed)];
           step(s, cmds);
+          if (
+            matchups &&
+            !contact &&
+            Math.hypot(s.cats[0].x - s.cats[1].x, s.cats[0].y - s.cats[1].y) <=
+              meleeReach
+          )
+            contact = s.t;
+
           for (const [i, c] of s.cats.entries()) {
             const row = records[c.skin];
             if (c.taken && first === undefined) first = s.t;
@@ -149,6 +179,7 @@ for (let a = 0; a < names.length; a++)
           a,
           b,
           winner: s.end,
+          contact,
           seconds: s.t / 60,
           combat: first == null ? null : (s.t - first) / 60,
           rolls,
@@ -166,7 +197,8 @@ const distribution = (key) => {
 };
 console.log(
   JSON.stringify({
-    evasive,
+    extraRoll,
+    aimLag,
     games: results.length,
     durationP10P50P90: distribution("seconds"),
     combatP10P50P90: distribution("combat"),
@@ -187,3 +219,49 @@ console.table(
     ultsPerGame: round(r.ult / r.games),
   })),
 );
+
+if (matchups) {
+  const rows = results.map((g) => ({
+    m: melee(g.a) ? g.a : g.b,
+    r: melee(g.a) ? g.b : g.a,
+    won: g.winner === (melee(g.a) ? 1 : 2),
+    contact: g.contact,
+  }));
+  const rate = (games) =>
+    round((100 * games.filter((x) => x.won).length) / games.length);
+  const close = rows.filter((x) => x.contact);
+  console.log({
+    standard,
+    extraRoll,
+    aimLag,
+    meleeWinPct: rate(rows),
+    inReach: close.length,
+    secondsToReach: round(
+      close.reduce((sum, x) => sum + x.contact, 0) / close.length / 60,
+    ),
+  });
+  console.table(
+    names.flatMap((name, i) =>
+      melee(i)
+        ? [
+            {
+              name,
+              ...Object.fromEntries(
+                names.flatMap((enemy, j) =>
+                  melee(j)
+                    ? []
+                    : [
+                        [
+                          enemy,
+                          rate(rows.filter((x) => x.m === i && x.r === j)),
+                        ],
+                      ],
+                ),
+              ),
+              overall: rate(rows.filter((x) => x.m === i)),
+            },
+          ]
+        : [],
+    ),
+  );
+}

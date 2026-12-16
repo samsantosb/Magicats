@@ -1543,3 +1543,17 @@ main {
 #lobby #powers svg{width:24px}
 #lobby #play:before{content:"";display:inline-block;border:5px solid transparent;border-left:7px solid currentColor;vertical-align:baseline}
 @media(max-width:1060px){#lobby #powers button{grid-template-columns:1fr;justify-items:center}#powers button strong{display:none}}
+
+#boons:not(:empty) {
+  position: absolute;
+  top: calc(34px + clamp(84px, 10vw, 142px));
+  left: 15px;
+  white-space: pre;
+  color: #fff4c4;
+  font: bold 12px/1.55 system-ui;
+  background: #242238d9;
+  border-left: 3px solid #74ecc6;
+  padding: 4px 9px;
+  border-radius: 4px 10px 10px 4px;
+  pointer-events: none;
+}

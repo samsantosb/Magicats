@@ -141,8 +141,9 @@ function play({ kind, pan, level, rank, c, enemy }) {
       v(850, 210, 0.12, 0.16, "noise");
       break;
     case "landed":
-      v(1500, 510, 0.09, 0.105, "noise");
-      v(296, 170, 0.095, 0.095);
+      v(2200, 510, 0.075, 0.13, "noise");
+      v(980, 690, 0.07, 0.067, "triangle");
+      v(290, 91, 0.13, 0.15);
       break;
     case "block":
       v(870, 650, 0.19, 0.085, "triangle");
@@ -262,10 +263,10 @@ export function sounds(s, me, finished) {
           );
       } else cue("skill", c, self ? 6 : 4, 9, near);
     }
-    if (c.hits > old.hits) {
-      const own = c.numbers?.at(-1)?.source === me;
-      if (self) cue("hurt", c, 8, 15, c.lastDamage >= 12 ? 1 : 0.63);
-      else if (own) cue("landed", c, 5, 14, c.lastDamage >= 10 ? 1 : 0.72);
+    if (c.hits > old.hits && c.impactAt > lastTick) {
+      const own = c.impactSource === me;
+      if (self) cue("hurt", c, 8, 15, c.impactHeavy ? 1 : 0.79);
+      else if (own) cue("landed", c, 5, 14, c.impactHeavy ? 1 : 0.85);
     }
     if (self && c.blockAt > lastTick) cue("block", c, 5, 21, 0.85);
     if (self && c.pickups > old.pickups) cue("pickup", c, 7, 18, 0.9);

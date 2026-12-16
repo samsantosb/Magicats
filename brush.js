@@ -1162,6 +1162,23 @@ export function projectile(ctx, p, u, time) {
   local(x, y, angle, () => {
     const t = time * (p.type === "orb" ? 15 : 11);
     glow(0, 0, u * 1.7, p.color);
+    if (p.type === "missile") {
+      const r = u * (p.finisher ? 0.54 : 0.4);
+      for (const side of [-1, 1])
+        stroke(
+          curve(14, (k) => [
+            -k * u * 2.35,
+            side * r * (1 - k) * sin(k * 6 + t),
+          ]),
+          r * 0.38,
+          side > 0 ? "#7127a8" : "#e486fc",
+        );
+      oval(0, 0, r * 1.3, r, "#391952");
+      oval(0, 0, r, r * 0.74, "#eeb2ff");
+      oval(-r * 0.32, -r * 0.12, r * 0.92, r * 0.64, "#552883");
+      oval(r * 0.64, 0, r * 0.29, r * 0.23, paper);
+      return;
+    }
     if (p.type === "gustshot") {
       for (let k = 0; k < 3; k++)
         stroke(
@@ -2768,10 +2785,6 @@ export function accents(ctx, s, u, sub) {
       } else if (c.waterVeil) koi(x, y, 1.18 * u, t);
       swirl(x, y, u * 1.13, 0.64, t, u * 0.05, paper);
     }
-    if (c.hit)
-      scatter(x, y, u * 1.68, 1 - c.hit / 9, [
-        Math.max(0, colors.indexOf(c.tint)),
-      ]);
     if (c.casting) {
       const f = 1 - c.casting / 20;
       const path = curve(20, (k) => {

@@ -95,7 +95,7 @@ export const builds = [
   {
     role: "DPS",
     style: "Explosão",
-    plan: "Puxe com o vórtice, solte as luas e mantenha o raio no alvo para antecipar a próxima salva.",
+    plan: "Puxe com o vórtice, solte as luas e clique no alvo para antecipar a próxima salva.",
     hp: 202,
     def: 6,
     speed: 101,
@@ -119,7 +119,7 @@ export const builds = [
     style: "Guardião",
     plan: "Ative a Couraça perto do time. Intercepte o avanço e use o terceiro golpe para afastar o agressor.",
     hp: 257,
-    def: 15,
+    def: 20,
     speed: 96,
     power: 88,
     basic: 4,
@@ -141,7 +141,7 @@ export const builds = [
     style: "Duelista",
     plan: "Espere a esquiva do alvo. Ative Caçada, atordoe com a esfera e recupere vida no corpo a corpo.",
     hp: 240,
-    def: 9,
+    def: 15,
     speed: 114,
     power: 104,
     basic: 1,
@@ -163,7 +163,7 @@ export const builds = [
     style: "Iniciador",
     plan: "Salte sobre o grupo, reflita a resposta e abra espaço para seu time com o giro.",
     hp: 268,
-    def: 17,
+    def: 20,
     speed: 101,
     power: 99,
     basic: 1,
@@ -266,26 +266,57 @@ export function practice(skin) {
 }
 // Scoring and the impact cue use actual HP lost, after shields and resistance.
 // The simulation owns these counters so corrections cannot double count.
-function impact(t, kind, amount, source) {
+function impact(t, kind, amount, source, spell) {
   if (kind === "damage") {
+    const heavy =
+      !!spell &&
+      (amount >= 18 ||
+        spell.finisher ||
+        spell.swing === chainSize(source.skin));
     // Copy on write: older rollback snapshots must keep the previous list.
     t.numbers = [
       ...(t.numbers || []).filter((n) => t.tick - n.tick < 53).slice(-11),
-      { tick: t.tick, amount, seq: t.hits, source: source?.seat },
+      {
+        tick: t.tick,
+        amount,
+        seq: t.hits,
+        source: source?.seat,
+        periodic: !spell,
+        heavy: !!heavy,
+      },
     ];
+    // Bleed and weather ticks still score without restarting the contact pose.
+    if (!spell) return;
+    t.impactKind = spell.line
+      ? "beam"
+      : spell.type === "sword" || (source.skin === 9 && source.form)
+        ? "slash"
+        : spell.type === "claw"
+          ? "claw"
+          : source.skin === 5
+            ? "stone"
+            : "magic";
+    t.impactSkin = source.skin;
+    t.impactSource = source.seat;
+    t.impactHeavy = !!heavy;
+    t.impactSwing = spell.swing || 1;
     t.impactDamage = amount;
     t.impactAt = t.tick;
     t.impactX = t.x;
     t.impactY = t.y;
-    t.impactAngle = source ? Math.atan2(t.x - source.x, t.y - source.y) : 0;
+    t.impactAngle =
+      spell.dx || spell.dy
+        ? Math.atan2(spell.dx || 0, spell.dy || 0)
+        : Math.atan2(t.x - source.x, t.y - source.y);
     t.impactColor = source ? colors[affinity[source.skin]] : "#ffc580";
   } else {
+    t.blockAngle = Math.atan2(source.x - t.x, source.y - t.y);
     t.blockAt = t.tick;
     t.blockKind = kind;
     t.blockAmount = amount;
   }
 }
-function hurt(t, damage, source) {
+function hurt(t, damage, source, spell) {
   if (t.buff === 5) damage = Math.max(1, Math.round(damage * 0.7));
   const dealt = t.dummy ? damage : Math.min(t.hp, damage);
   t.hp = Math.max(0, t.hp - dealt);
@@ -303,7 +334,7 @@ function hurt(t, damage, source) {
   }
   t.taken += dealt;
   if (dealt) {
-    impact(t, "damage", dealt, source);
+    impact(t, "damage", dealt, source, spell);
     if (source && source.team !== t.team) {
       source.dealt += dealt;
       source.damageSince ??= t.tick;
@@ -399,25 +430,11 @@ export const modes = ["1v1", "FFA · 3", "FFA · 4", "2v2", "3v3"];
 export const count = (m) => [2, 3, 4, 4, 6][m];
 export const teamMode = (m) => m === 3 || m === 4;
 export const teamRoles = ["Tank", "DPS", "Support"];
-export function botRoster(mode, skin, round = 0) {
-  if (mode !== 4)
-    return Array.from(
-      { length: count(mode) },
-      (_, i) => (skin + i) % builds.length,
-    );
-  const roster = [skin];
-  const roles = [
-    builds[skin].role,
-    ...teamRoles.filter((role) => role !== builds[skin].role),
-  ];
-  for (let i = 1; i < 6; i++) {
-    const role = roles[Math.floor(i / 2)];
-    const pool = builds.flatMap((b, j) =>
-      b.role === role && !roster.includes(j) ? [j] : [],
-    );
-    roster.push(pool[(skin + round + i) % pool.length]);
-  }
-  return roster;
+// Draw once before the simulation starts. Replays only consume the resulting IDs.
+export function botRoster(mode, skin, random = Math.random) {
+  return Array.from({ length: count(mode) }, (_, i) =>
+    i === 0 ? skin : Math.floor(random() * builds.length),
+  );
 }
 // Alternating seats keep team identity stable across rematches.
 function formation(skins, i) {
@@ -433,6 +450,37 @@ export const idle = [0, 0, 0, 0, 0];
 export const radius = arenaRadius;
 export const captureTicks = 120,
   shrineRadius = 4.7;
+const might = 1,
+  bastion = 2,
+  tempo = 4,
+  spring = 8;
+export const sanctuaries = [
+  {
+    x: 0,
+    y: -25.25,
+    bit: might,
+    icon: "⚔",
+    label: "+10% dano",
+    color: "#ffb07b",
+  },
+  {
+    x: -21.55,
+    y: 7.3,
+    bit: bastion,
+    icon: "⬟",
+    label: "+8 defesa",
+    color: "#8edaff",
+  },
+  {
+    x: 21.2,
+    y: 7.3,
+    bit: tempo,
+    icon: "↻",
+    label: "+20% recarga M2/E",
+    color: "#d8b4ff",
+  },
+  { x: 0, y: 23, bit: spring, icon: "✚", label: "+2 HP/s", color: "#a4ffb5" },
+];
 function capture(s) {
   for (const a of s.shrines) {
     const teams = new Set(
@@ -456,10 +504,17 @@ function capture(s) {
       a.progress = 0;
     }
   }
-  for (const c of s.cats)
-    c.shrines = s.shrines.filter(
-      (a) => a.owner === c.team && !a.contested,
-    ).length;
+  for (const c of s.cats) {
+    c.boons = 0;
+    for (const a of s.shrines)
+      if (!a.contested && a.owner === c.team) c.boons |= a.bit;
+    if (c.boons & spring) {
+      if (++c.springTicks === 60) {
+        restore(c, 2);
+        c.springTicks = 0;
+      }
+    } else c.springTicks = 0;
+  }
 }
 
 const opposite = { 0: 3, 3: 0, 2: 4, 4: 2 };
@@ -478,13 +533,10 @@ export function start(mode, skins, opening = 0) {
     mode,
     opening,
     items: [],
-    shrines: [
-      [0, -25.25],
-      [-21.55, 7.3],
-      [21.2, 7.3],
-    ].map(([x, y]) => ({
+    shrines: sanctuaries.map(({ x, y, bit }) => ({
       x,
       y,
+      bit,
       owner: -1,
       challenger: -1,
       progress: 0,
@@ -532,7 +584,8 @@ export function start(mode, skins, opening = 0) {
         slow: 0,
         confuse: 0,
         clarity: 0,
-        shrines: 0,
+        boons: 0,
+        springTicks: 0,
         hit: 0,
         wet: 0,
         freeze: 0,
@@ -593,7 +646,7 @@ export const ultimates = [
   [
     "Asas do abismo",
     29,
-    "Por 4 s, raio sem custo, luas a cada 1 s, +10% de dano e recargas aceleradas.",
+    "Por 4 s, mísseis a cada 0,17 s, luas a cada 1 s, +10% de dano e recargas aceleradas.",
     "#eb83ff",
     240,
   ],
@@ -655,8 +708,7 @@ export const specialTypes = [
   "whirlwind",
 ];
 export const rollCode = 30,
-  rollDistance = 9,
-  earthDash = 7.4,
+  rollDistance = 12,
   airDistance = 7.5,
   rollTicks = 15,
   rollCooldown = 60;
@@ -1260,10 +1312,10 @@ export const kits = [
   [
     [
       1,
-      "Raio sombrio",
-      0.2,
+      "Míssil sombrio",
+      0.4,
       4,
-      "Segure para canalizar. Solte para recuperar energia.",
+      "Clique em um rival a até 16 m. Segure para repetir. Esquivas quebram a perseguição.",
     ],
     [
       11,
@@ -1296,16 +1348,16 @@ export const kits = [
     [
       4,
       "Rochedo",
-      5.5,
+      8,
       6,
-      "Lança uma rocha gigante de 3,2 m de diâmetro que empurra o primeiro rival.",
+      "Após 0,4 s, lança uma rocha gigante de 3,2 m de diâmetro que empurra e atordoa o primeiro rival por 2 s se causar dano.",
     ],
     [
       -4,
       "Couraça",
       8,
       6,
-      "Avança 7,4 m e empurra. Por 2,5 s, dá 21 de escudo. Com aliado em até 16 m, são 29 para você e 18 para ele.",
+      "Ganha 48 de escudo e +30% de velocidade por 3 s. Aliados em até 16 m recebem 18 de escudo por 2,5 s.",
     ],
   ],
   [
@@ -1487,6 +1539,15 @@ export function arenaSpell(id, code) {
       };
     if (ice) return { ...p, type: "wall", ids: [0, 0, 0] };
   }
+  if (id === 3 && index === 0)
+    return {
+      ...p,
+      type: "mark",
+      guided: true,
+      range: 16,
+      basic: true,
+      damage: 6,
+    };
   if (index === 0 && id !== 4) {
     const damage = [8, 8, 3, 4, 9, 16, 8, 8, 8][id];
     return {
@@ -1666,7 +1727,7 @@ export const finishers = [
   ],
   [
     "Lua nova",
-    "O 3º pulso recupera 0,3 s das Luas ao atingir um rival fora da forma demoníaca.",
+    "O 3º míssil recupera 0,3 s das Luas ao atingir um rival fora da forma demoníaca.",
   ],
   ["Vendaval", "O 3º disparo empurra o alvo e dá velocidade por 1 s."],
   ["Esmagar", "O 3º golpe arremessa. Acerte o Rochedo na saída."],
@@ -1723,8 +1784,9 @@ function hit(c, t, p) {
   }
   const has = (n) => p.ids.includes(n);
   let damage =
-    Math.round(p.damage * (1 + c.shrines * 0.05) * (c.buff === 0 ? 1.3 : 1)) +
-    (c.skin === 1 && t.burn ? (c.fixed ? 1 : 3) : 0);
+    Math.round(
+      p.damage * (c.boons & might ? 1.1 : 1) * (c.buff === 0 ? 1.3 : 1),
+    ) + (c.skin === 1 && t.burn ? (c.fixed ? 1 : 3) : 0);
   damage = Math.max(
     1,
     Math.round(
@@ -1738,6 +1800,7 @@ function hit(c, t, p) {
         100) *
         (100 -
           t.def * (t.scorched ? 0.8 : 1) -
+          (t.boons & bastion ? 8 : 0) -
           (t.instinct || 0) -
           (t.blessing ? 15 : 0))) /
         100,
@@ -1871,7 +1934,7 @@ function hit(c, t, p) {
     t.assistTeam === c.team &&
     t.assistSeat !== c.seat;
   if (pack) damage += 3;
-  const dealt = hurt(t, damage, c);
+  const dealt = hurt(t, damage, c, p);
   if (dealt && c.fixed && p.basic && c.skin !== 7) {
     t.assistAt = t.tick;
     t.assistTeam = c.team;
@@ -1894,7 +1957,7 @@ function hit(c, t, p) {
   if (dealt && t.fixed && !t.poise && !p.petals) {
     t.stun = Math.max(
       t.stun || 0,
-      p.line ? 5 : p.finisher ? 12 : p.basic ? 8 : 9,
+      p.line || p.guided ? 5 : p.finisher ? 12 : p.basic ? 8 : 9,
     );
     t.poise = 43;
   }
@@ -1995,9 +2058,6 @@ function reposition(s, c, i, index, range, x, y) {
         Math.PI - (Math.abs(side) > 0.58 ? Math.sign(side) * 1.22 : 0);
       distance = 5.6;
     }
-  } else if (c.skin === 5) {
-    distance = earthDash;
-    c.bash = true;
   }
   if (!distance) return;
   c.glide = 10;
@@ -2016,11 +2076,9 @@ function reposition(s, c, i, index, range, x, y) {
 // The bright core persists briefly. One contact per seat (including a
 // successful dodge), with cover checked again if a wall rises mid-cast.
 export const beamTicks = 12;
-export const isRay = (c) => c.skin === 2 || c.skin === 3;
+export const isRay = (c) => c.skin === 2;
 function beamInput(s, c, i, ax, ay) {
-  const infinite = c.skin === 3 && c.form;
-  if (!infinite && !c.slots[0].lock && (c.exhausted || c.energy < beamTicks))
-    return;
+  if (!c.slots[0].lock && (c.exhausted || c.energy < beamTicks)) return;
   c.angle = Math.atan2(ax, ay);
   const pulse = !c.slots[0].lock;
   let ray = s.effects.find((e) => e.line && e.owner === i);
@@ -2043,7 +2101,7 @@ function beamInput(s, c, i, ax, ay) {
     if (!ray.blocked) ray.size = 72;
     traceBeam(s, ray);
   }
-  if (!infinite && pulse) {
+  if (pulse) {
     c.energy = Math.max(0, c.energy - beamTicks);
     c.rechargeAt = s.t + 24;
     if (c.energy < beamTicks) c.exhausted = true;
@@ -2140,25 +2198,25 @@ export function leapPoint(c, x, y, s) {
 }
 export const mobilityE = (skin, code) =>
   (skin === 9 && code === skyCode) ||
-  ([4, 5, 9].includes(skin) && code === kits[skin][2].code);
+  ([4, 9].includes(skin) && code === kits[skin][2].code);
 
 // [ticks to next M1 (including recovery), base damage, stun, displacement, follow step]
 const strings = {
   5: [
     [18, 7, 9, 0.23, 1.25],
-    [21, 9, 11, 0.34, 1.5],
-    [80, 14, 18, 3.6, 0],
+    [21, 10, 11, 0.34, 1.5],
+    [80, 17, 18, 3.6, 0],
   ],
   7: [
     [15, 7, 5, 0.1, 1.32],
-    [17, 8, 6, 0.14, 1.48],
-    [54, 10, 11, 1.05, 0],
+    [17, 9, 6, 0.14, 1.48],
+    [54, 12, 11, 1.05, 0],
   ],
   9: [
     [21, 8, 7, 0.2, 1],
     [20, 9, 7, 0.25, 1.1],
     [26, 10, 9, 0.44, 1.45],
-    [94, 17, 16, 2.65, 0],
+    [94, 19, 16, 2.65, 0],
   ],
 };
 function displace(c, t, stun, distance) {
@@ -2470,6 +2528,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
       const damage = move ? move[1] : p.damage;
       hit(c, t, {
         ...p,
+        swing,
         damage: c.fixed && d > meleeCore ? Math.round(damage * 0.6) : damage,
       });
       if (!move || t.hits === before) continue;
@@ -2511,7 +2570,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
       victim.stun = Math.max(victim.stun || 0, 60);
       if (!victim.dummy) {
         victim.glide = victim.push = 0;
-        victim.pouncing = victim.bash = false;
+        victim.pouncing = false;
         victim.vx = victim.vy = 0;
       }
       effect(s, victim, p, "tremorArt", 3.4, 23);
@@ -2632,7 +2691,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
   c.cd = 9 + 3 * n;
   if (p.type === "ward") {
     c.resist = p.ids.filter((n) => n !== 6);
-    c.guard = c.fixed && c.skin === 5 ? 21 : 8 + 6 * n + (c.skin === 5 ? 6 : 0);
+    c.guard = c.fixed && c.skin === 5 ? 48 : 8 + 6 * n + (c.skin === 5 ? 6 : 0);
     c.guardCap = c.guard;
     if (c.skin === 8) {
       if (!c.fixed) c.guard += 6;
@@ -2641,6 +2700,9 @@ function launch(s, c, i, p, ax, ay, release = false) {
     c.ward = 150;
     c.wardColor = colors[p.ids.find((id) => id !== 6) ?? 6];
     if (c.fixed && c.skin === 5) {
+      c.ward = 180;
+      c.cuirassUntil = s.t + 180;
+      effect(s, c, p, "blessing", 2.2, 30);
       for (const ally of s.cats) {
         if (
           !ally.hp ||
@@ -2649,7 +2711,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
           Math.hypot(ally.x - c.x, ally.y - c.y) > 16
         )
           continue;
-        c.guard = c.guardCap = 29;
+
         if (ally.guard >= 18) continue;
         Object.assign(ally, {
           guard: 18,
@@ -2724,6 +2786,15 @@ function launch(s, c, i, p, ax, ay, release = false) {
       hit(c, target, { ...p, damage: Math.round(p.damage * 0.75 ** bounce) });
       origin = target;
     }
+    return;
+  }
+  if (p.type === "boulder") {
+    effect(s, c, p, "rockAim", shape.range, 25);
+    Object.assign(s.effects.at(-1), {
+      owner: i,
+      speed: missileSpeed(c, p),
+      damage: p.damage,
+    });
     return;
   }
   if (shape.shot) {
@@ -2836,6 +2907,9 @@ function cool(c, t) {
   if (c.chain && t >= c.resetChain) {
     c.chain = 0;
     c.linkUntil = 0;
+  }
+  if (c.fixed && c.boons & tempo && t % 5 === 0) {
+    for (const i of [1, 2]) if (c.slots[i].lock > 1) c.slots[i].lock--;
   }
   for (const slot of c.slots) {
     if (slot.lock)
@@ -3077,25 +3151,6 @@ function contactMove(s, c) {
       return;
     }
   }
-  if (c.bash) {
-    for (const t of s.cats) {
-      if (!canMark(s, c, t, 1.9)) continue;
-      if ((t.x - c.x) * c.glideX + (t.y - c.y) * c.glideY <= 0) continue;
-      if (t.dummy) {
-        c.glide = 0;
-        c.bash = false;
-        break;
-      }
-      t.stun = Math.max(t.stun || 0, 10);
-      t.push = 6;
-      t.vx = c.glideX * 0.8;
-      t.vy = c.glideY * 0.8;
-      signal(t, "Encontrão");
-      c.bash = false;
-      effect(s, t, { color: colors[6], ids: [6] }, "spark", 1.1, 16);
-      break;
-    }
-  }
 }
 export const liftHeight = (t) => 1.55 * Math.min(1, t / 10, (58 - t) / 10);
 export const lanceWindup = 45,
@@ -3262,6 +3317,21 @@ export function step(s, inputs) {
   for (const e of s.effects) if (e.life === 1) plantBriar(s, e);
   s.effects = s.effects.filter((e) => --e.life > 0);
   for (const e of [...s.effects]) {
+    if (e.type === "rockAim" && e.life === 1 && s.cats[e.owner].hp) {
+      s.shots.push({
+        ...arenaSpell(5, kits[5][1].code),
+        type: "boulder",
+        x: e.x,
+        y: e.y,
+        i: e.owner,
+        damage: e.damage,
+        born: s.t,
+        dx: Math.sin(e.angle) * e.speed,
+        dy: Math.cos(e.angle) * e.speed,
+        remaining: e.size,
+        life: Math.ceil(e.size / e.speed),
+      });
+    }
     if (e.type === "salvo" && [10, 20].includes(e.total - e.life)) {
       const c = s.cats[e.owner];
       if (c.hp) launchMoon(s, c, arenaSpell(3, 11), e.angle);
@@ -3402,10 +3472,7 @@ export function step(s, inputs) {
         );
       }
     }
-    if (c.bash && c.freeze) {
-      c.bash = false;
-      c.glide = 0;
-    }
+
     if (c.pouncing && (c.freeze || c.push || c.snare || c.dodge)) {
       c.glide = 0;
       c.pouncing = false;
@@ -3513,6 +3580,7 @@ export function step(s, inputs) {
         (c.snare ? 0 : 1) *
         (c.stormDrag ? 0.82 : 1) *
         (c.confuse ? -1 : 1) *
+        (c.cuirassUntil >= s.t ? 1.3 : 1) *
         (c.fury ? 1.2 : c.haste ? 1.18 : 1) *
         (c.buff === 4 ? 1.25 : 1) *
         (c.skin === 4 && c.proc ? 1.25 : 1) *
@@ -3527,7 +3595,6 @@ export function step(s, inputs) {
     c.moving = !!(x || y);
     if (c.dodge || c.push || c.snare) {
       c.glide = 0;
-      c.bash = false;
     }
     if (c.wind && !c.dodge && !c.push && !c.snare) {
       const a = x || y ? Math.atan2(x, y) : c.windAngle;
@@ -3578,7 +3645,7 @@ export function step(s, inputs) {
     }
     if (c.stun || c.windup) return;
     contactMove(s, c);
-    if (!c.glide) c.bash = false;
+
     recoverEcho(s, c);
     if (!c.fixed && c.dodge && !c.rolling && c.skin === 4) {
       for (const e of s.effects) {
@@ -3689,6 +3756,40 @@ export function step(s, inputs) {
         (c.snare || c.push || c.dodge)
       )
         return;
+      if (magic.guided) {
+        const t = s.cats[target];
+        c.angle = Math.atan2(t.x - c.x, t.y - c.y);
+        c.skill = 0;
+        c.castTick = s.t;
+        c.action = "missile";
+        c.glow = magic.color;
+        c.casting = 19;
+        const slot = c.slots[0],
+          ticks = c.form ? 10 : c.buff === 1 ? 19 : kits[3][0].ticks;
+        slot.total = slot.lock = ticks;
+        c.cd = c.recovery = c.form ? 4 : 8;
+        c.recoil = c.form ? 3 : 6;
+        const finisher = advanceChain(c, s.t);
+        if (c.chain === 2) c.linkCast = s.t;
+        c.resetChain = s.t + ticks + (finisher ? 0 : 36);
+        const speed = c.form ? 0.68 : 0.51;
+        s.shots.push({
+          ...magic,
+          type: "missile",
+          target,
+          stage: c.chain,
+          finisher,
+          born: s.t,
+          i,
+          x: c.x,
+          y: c.y,
+          dx: speed * Math.sin(c.angle),
+          dy: speed * Math.cos(c.angle),
+          remaining: 24,
+          life: Math.ceil(24 / speed),
+        });
+        return;
+      }
       if (magic.lances) {
         const t = s.cats[target];
         c.angle = Math.atan2(t.x - c.x, t.y - c.y);
@@ -3766,10 +3867,11 @@ export function step(s, inputs) {
           c.recoil = 14;
           c.cd = c.recovery = Math.max(c.cd, transformed(c) ? 21 : 28);
         }
-        if (magic.type === "fury") {
+        if (magic.type === "fury" || (magic.type === "ward" && c.skin === 5)) {
           c.recoil = 0;
-          c.cd = c.recovery = 5;
+          c.cd = c.recovery = c.skin === 5 ? 18 : 5;
         }
+        if (magic.type === "boulder") c.recoil = 24;
         if (index === 0) c.recoil = c.chain ? 10 : 8;
         if (magic.lances) c.cd = c.recovery = lanceWindup;
         if (
@@ -3824,6 +3926,19 @@ export function step(s, inputs) {
   for (const c of s.cats) if (!c.leap) resolveWalls(s, c);
   s.shots = s.shots.filter((p) => {
     const speed = Math.hypot(p.dx, p.dy);
+    if (p.type === "missile") {
+      const target = s.cats[p.target];
+      if (!target?.hp || target.team === s.cats[p.i].team) return false;
+      if (target.dodge) {
+        impact(target, "evade", 0, s.cats[p.i]);
+        if (target.rolling && Math.hypot(target.x - p.x, target.y - p.y) < 3)
+          perfect(target);
+        return false;
+      }
+      const heading = Math.atan2(target.x - p.x, target.y - p.y);
+      p.dx = speed * Math.sin(heading);
+      p.dy = speed * Math.cos(heading);
+    }
     if (p.turnAt && p.life === p.turnAt) {
       const caster = s.cats[p.i],
         x = caster.x - p.x,
@@ -4021,6 +4136,7 @@ export function step(s, inputs) {
     }
     if (reflects(target, -p.dx, -p.dy, p)) {
       parry(s, target);
+      if (p.type === "missile") p.target = p.i;
       p.i = target.seat;
       p.dx *= -1;
       p.dy *= -1;
@@ -4057,13 +4173,21 @@ export function step(s, inputs) {
       if (p.type === "moon") effect(s, p, p, "moonburst", blast, 18);
       if (p.type === "orb") effect(s, p, p, "iceburst", blast, 22);
     } else {
+      const before = target.hits;
       hit(c, target, p);
+      if (p.type === "boulder" && target.hits > before) {
+        target.stun = Math.max(target.stun || 0, 120);
+        signal(target, "Atordoado · 2 s");
+      }
       if (p.type === "bloodball" && !target.dodge) {
-        target.stun = 42;
+        target.stun = Math.max(42, target.stun || 0);
         signal(target, "Atordoado");
         effect(s, target, p, "bloodburst", 2, 18);
       }
-      if (p.type === "boulder" || p.type === "tornado") {
+      if (
+        (p.type === "boulder" && target.hits > before) ||
+        p.type === "tornado"
+      ) {
         if (!target.dummy) {
           const speed = Math.hypot(p.dx, p.dy) || 1;
           target.push = 9;
@@ -4167,18 +4291,8 @@ export function bot(s, i) {
     y = b.y - c.y,
     d = dist(b) || 1;
   const command = (key = 0, move = movement) => {
-    // Channel during the lunar volley like a human holding M1. Retain aim drift.
-    const channel =
-      c.fixed &&
-      c.skin === 3 &&
-      c.form &&
-      d < 16 &&
-      [0, 1, 11].includes(key) &&
-      !blockedLane;
-    if (
-      channel ||
-      (c.fixed && (key === kits[c.skin][0].code || key === meleeCode))
-    ) {
+    if (c.fixed && c.skin === 3 && key === 1) return [...move, x, y, 1, b.seat];
+    if (c.fixed && (key === kits[c.skin][0].code || key === meleeCode)) {
       const projectile = [0, 1, 8].includes(c.skin);
       const lead = projectile ? 0.8 : 0;
       const dx =
@@ -4191,7 +4305,6 @@ export function bot(s, i) {
         dx * Math.cos(drift) - dy * Math.sin(drift),
         dy * Math.cos(drift) + dx * Math.sin(drift),
         key,
-        ...(channel ? [-1] : []),
       ];
     }
     return [
@@ -4222,7 +4335,7 @@ export function bot(s, i) {
     c.form ||
     c.matabi ||
     c.fury ||
-    c.bash ||
+    c.cuirassUntil >= s.t ||
     exposed ||
     phase < 214 ||
     (c.chain && !retreat && d < 5) ||
@@ -4326,7 +4439,29 @@ export function bot(s, i) {
         e.total - e.life >= 12 &&
         e.total - e.life < 30,
     );
-    if (danger || (retreat && d < 4))
+    const rock = s.effects.some((e) => {
+      if (
+        e.type !== "rockAim" ||
+        e.life > 14 ||
+        s.cats[e.owner].team === c.team
+      )
+        return false;
+      const dx = c.x - e.x,
+        dy = c.y - e.y;
+      return (
+        dx * Math.sin(e.angle) + dy * Math.cos(e.angle) > 0 &&
+        Math.abs(dx * Math.cos(e.angle) - dy * Math.sin(e.angle)) < 2.3
+      );
+    });
+    if (
+      rock ||
+      danger ||
+      (retreat && d < 4) ||
+      (!melee &&
+        pounceRange[b.skin] &&
+        d < (b.skin === 9 && b.form ? 6.7 : 3.8) &&
+        (b.chain || b.windup || b.form))
+    )
       return [
         0,
         0,
@@ -4440,14 +4575,7 @@ export function bot(s, i) {
   if (c.matabi && d < 6 && !blockedLane) return command(stoneCode);
   if (c.fixed && c.skin === 7 && d <= 10 && !c.slots[2].lock && !blockedLane)
     return command(-4);
-  if (
-    c.fixed &&
-    c.skin === 5 &&
-    d >= 4 &&
-    d <= 8 &&
-    !c.slots[2].lock &&
-    !blockedLane
-  )
+  if (c.fixed && c.skin === 5 && d <= 10 && !c.slots[2].lock && !blockedLane)
     return command(-4);
   // Retry the decision briefly if a basic attack was still recovering.
   const interval = transformed(c)

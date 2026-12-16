@@ -1562,6 +1562,22 @@ export function preview(id, kind) {
   hero.scale.setScalar(id === 0 ? 1.23 : 1.32);
   resize();
 }
+// Materials are shared across actors. Flash only the struck model, then
+// restore its original materials without allocating new ones during combat.
+const hitPaint = [0xffdb82, 0xff574b].map(
+  (emissive) => new T.MeshStandardMaterial({ color: 0x562e42, emissive }),
+);
+function flashBody(body, paint) {
+  if (body.userData.flash === paint) return;
+  body.userData.flash = paint;
+  body.traverse((part) => {
+    if (!part.isMesh || part.material.transparent) return;
+    if (paint) {
+      part.userData.basePaint ??= part.material;
+      part.material = paint;
+    } else if (part.userData.basePaint) part.material = part.userData.basePaint;
+  });
+}
 export function arena(s, me, looks) {
   playing = true;
   follow = me;
@@ -1612,7 +1628,7 @@ export function arena(s, me, looks) {
           0.04,
         );
       g.userData.animate = (time, moving, cast, hit) => {
-        g.rotation.z = hit ? 0.21 : 0;
+        g.rotation.x = g.rotation.z = 0;
         g.rotation.y = 0;
       };
     }
@@ -1721,7 +1737,7 @@ export function screen(x, y, h = 0) {
   return [((a.x + 1) * innerWidth) / 2, ((1 - a.y) * innerHeight) / 2];
 }
 let previous = 0;
-export function draw(s, time) {
+export function draw(s, time, sub = 0) {
   const blend = 1 - Math.exp(-28 * Math.max(0, time - previous));
   previous = time;
   menu.visible = !playing;
@@ -1771,20 +1787,31 @@ export function draw(s, time) {
     meadow.material.color.copy(field.material.color);
 
     grove.forEach((g) => {
-      const near = s.cats.some(
-        (c) =>
-          c.hp &&
-          Math.abs(c.x - g.parent.position.x - g.position.x) <
-            g.scale.x * 0.56 &&
-          Math.abs(c.y - g.parent.position.z + g.scale.y * 0.46) <
-            g.scale.y * 0.8,
-      );
+      // Trees face the camera. Test the full projected silhouette, including the apex.
+      let opacity = 1;
+      for (const c of s.cats) {
+        if (!c.hp) continue;
+        const dx =
+          Math.abs(c.x - g.parent.position.x - g.position.x) - g.scale.x * 0.5;
+        if (dx > 3) continue;
+        const height = leapHeight(c.leap) + (c.lift ? liftHeight(c.lift) : 0);
+        const dy =
+          (c.y - g.parent.position.z - g.position.z) * 0.79 -
+          (height - g.position.y) * 0.613;
+        const gap = Math.max(dx, Math.abs(dy - 1) - g.scale.y * 0.5 - 1);
+        opacity = Math.min(
+          opacity,
+          0.11 + 0.89 * Math.max(0, Math.min(1, (gap - 1) / 2)),
+        );
+      }
       g.material.color
         .copy(field.material.color)
         .lerp(new T.Color(1.65, 0.66, 1.07), sakura);
       g.rotation.z = 0.019 * Math.sin(time * 1.5 + g.parent.position.x);
-      g.material.opacity +=
-        ((near ? 0.37 : 1) - g.material.opacity) * blend * 0.48;
+      g.material.opacity = Math.min(
+        opacity,
+        g.material.opacity + (1 - g.material.opacity) * blend * 0.32,
+      );
     });
     fireflies.children.forEach((o, i) => {
       o.position.y = 1.5 + 1.2 * Math.sin(time + i);
@@ -1804,7 +1831,7 @@ export function draw(s, time) {
       a.visible = !!c.hp;
       a.children[1].position.y = 0.022 - a.position.y;
       a.children[1].material.opacity =
-        0.53 - 0.115 * Math.max(a.position.y, c.leap ? leapHeight(c.leap) : 0);
+        0.53 - 0.058 * Math.max(a.position.y, c.leap ? leapHeight(c.leap) : 0);
 
       const body = a.children[0],
         facing = a.userData.facing ?? c.angle,
@@ -1824,18 +1851,49 @@ export function draw(s, time) {
       }
       const attackTicks =
         c.skill === 0 ? Math.min(19, c.slots[0].total || 19) : 19;
+      // Hold the contact pose for two frames, then blend back into the swing.
+      const hitAge = s.t + sub - c.castTick;
+      const connected =
+        c.skill === 0 &&
+        [5, 7, 9].includes(c.skin) &&
+        hitAge < 7 &&
+        s.cats.some((t) => t.impactSource === i && t.impactAt === c.castTick);
+      const poseTime = connected
+        ? Math.min(hitAge, 2) * (1 - Math.max(0, hitAge - 2) / 5)
+        : 0;
       const castPose = c.channelEnd
         ? 12
         : c.matabi
           ? 14
-          : 19 * Math.max(0, 1 - (19 - c.casting) / attackTicks);
-      body.userData.animate(
-        time + i,
-        a.userData.run,
-        castPose,
-        (a.userData.impact =
-          (a.userData.impact || 0) * (1 - blend) + blend * (c.hit / 8)),
+          : 19 *
+            Math.max(
+              0,
+              1 - Math.max(0, 19 - c.casting - poseTime) / attackTicks,
+            );
+      const age = s.t + sub - c.impactAt;
+      const flash =
+        age >= 0 &&
+        age < (c.impactHeavy ? 4 : 2.5) &&
+        c.impactKind !== "beam" &&
+        !c.rolling &&
+        !c.leap;
+      flashBody(
+        body,
+        flash
+          ? i === follow
+            ? hitPaint[1]
+            : c.impactSource === follow
+              ? hitPaint[0]
+              : null
+          : null,
       );
+      const kick =
+        age >= 0 && age < 13
+          ? (c.impactHeavy ? 1.12 : c.impactKind === "beam" ? 0.38 : 0.7) *
+            Math.cos(age * 0.32) *
+            Math.pow(1 - age / 13, 2)
+          : 0;
+      body.userData.animate(time + i, a.userData.run, castPose, kick);
       if (!c.dummy) {
         body.rotation.order = "YXZ";
         if (c.skin === 9) {
@@ -1908,29 +1966,35 @@ export function draw(s, time) {
           if (id === 1 || id === 6) {
             const sign = id === 6 ? -1 : 1;
             body.rotation.x = spin * sign;
+            body.rotation.z = 0;
             body.scale.y *= 1 - 0.28 * arc;
-            const pivot = 1.12 * body.scale.y;
+            const pivot = 1.36 * body.scale.y;
             body.position.y +=
-              pivot * (1 - Math.cos(spin)) + (id === 6 ? 0.72 : 0.33) * arc;
+              pivot * (1 - Math.cos(spin)) + (id === 6 ? 0.8 : 0.6) * arc;
             body.position.x =
               -pivot * Math.sin(spin) * Math.sin(c.angle) * sign;
             body.position.z =
               -pivot * Math.sin(spin) * Math.cos(c.angle) * sign;
           } else {
             body.position.y +=
-              arc * [0.22, 0, 0.85, 0.03, 1.05, 0.05, 0, 0.56, 0.08, 0.3][id];
+              arc * [0.45, 0, 0.85, 0.52, 1.05, 0.05, 0, 0.56, 0.08, 0.3][id];
             body.rotation.x +=
               arc * [0.56, 0, -0.14, 0.42, 0.18, 0.36, 0, 0.71, -0.18, 0.2][id];
             body.rotation.z +=
               arc * [0.12, 0, -0.2, 0.28, 0.52, 0.05, 0, -0.15, 0.32, 0.3][id];
             body.scale.y *=
               1 -
-              arc * [0.36, 0, -0.04, 0.64, 0.1, 0.2, 0, 0.21, 0.06, 0.18][id];
+              arc * [0.18, 0, -0.04, 0.17, 0.1, 0.2, 0, 0.21, 0.06, 0.18][id];
             if (id === 4) body.rotation.y += spin;
             if (id === 8) body.rotation.y -= 1.27 * arc;
             if (id === 0) body.rotation.z += 0.35 * Math.sin(spin);
           }
         } else body.position.x = body.position.z = 0;
+      }
+      if (kick && !c.rolling && !c.leap) {
+        const direction = c.impactAngle - body.rotation.y;
+        body.rotation.x += Math.cos(direction) * kick * 0.29;
+        body.rotation.z -= Math.sin(direction) * kick * 0.29;
       }
       if (c.skin === 2 || c.skin === 3)
         body.position.y +=

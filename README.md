@@ -16,7 +16,7 @@ No placar online, **Revanche** reinicia com os mesmos gatos se todos votarem em 
 
 ## Funções e trios
 
-No 3v3 com bots, cada time ganha um Tank, um DPS e um Support. Nas salas, os jogadores podem repetir magos e funções. Cada trio começa do seu lado do bosque, com o Tank na frente quando disponível. O placar mostra dano, cura efetiva em aliados e dano absorvido pelo próprio escudo.
+Em todos os modos locais, cada bot sorteia seu próprio mago a cada partida. Aliados e rivais podem repetir magos e funções. Nas salas, os jogadores podem repetir magos e funções. Cada trio começa do seu lado do bosque, com o Tank na frente quando disponível. O placar mostra dano, cura efetiva em aliados e dano absorvido pelo próprio escudo.
 
 - DPS · Red incendeia áreas, Dark concentra dano no vórtice, Wind separa a equipe adversária e Blood finaliza alvos marcados pelos básicos dos aliados.
 - Support · Blue empurra e cura na mesma linha, White sustenta com raio e escudo e Forest controla o espaço e cura no bosque.
@@ -26,14 +26,14 @@ Rode `node trios.mjs` para comparar 36 composições em 1.260 partidas espelhand
 
 ## Controles e habilidades
 
-Ande com WASD, mire com o mouse e role 9 m em 15 frames com Espaço. Segure M1 para atacar enquanto usa M2, E e R. O básico volta assim que a recuperação permite. White e Dark podem manter o feixe durante outras habilidades. Golpes diretos causam uma breve interrupção, com proteção contra interrupções em cadeia. Depois de atacar, há um intervalo curto antes de poder rolar.
+Ande com WASD, mire com o mouse e role 12 m em 15 frames com Espaço. Segure M1 para atacar enquanto usa M2, E e R. O básico volta assim que a recuperação permite. White pode manter o feixe durante outras habilidades. Golpes diretos causam uma breve interrupção, com proteção contra interrupções em cadeia. Depois de atacar, há um intervalo curto antes de poder rolar.
 
 | Mago | M1 | M2 | E | R |
 | --- | --- | --- | --- | --- |
 | Blue | Tsunami | Bolha | Fonte | Chuva de monção |
 | Red | Bola de fogo | Lanças de fogo | Barreira de fogo | Chuva de meteoros |
 | White | Luz | Aurora | Santuário | Asas da aurora |
-| Dark | Raio sombrio | Luas negras | Vórtice | Asas do abismo |
+| Dark | Míssil sombrio | Luas negras | Vórtice | Asas do abismo |
 | Wind | Lâmina de ar | Tornados | Ventania | Tempestade de raios |
 | Terra | Bastão Matabi | Rochedo | Couraça | Impacto Matabi |
 | Forest | Broto | Laço | Bosque vivo | Tempestade de cerejeiras |
@@ -41,7 +41,7 @@ Ande com WASD, mire com o mouse e role 9 m em 15 frames com Espaço. Segure M1 p
 | Ice | Bola de gelo | Lanças de gelo | Barreira de gelo | Nevasca |
 | Metal | Corte real | Escudo espelhado | Salto heroico | Valsa das lâminas |
 
-Com Metal, Terra e Vento, aperte E, mire e confirme com M1. M2 ou C cancela. Em Sangue, E ativa Caçada imediatamente por 6 s (+20% de movimento, +25% de velocidade de ataque e 45% de roubo de vida). Para Abalo, Lua rubra ou Ciclone use Shift+E e confirme com M1. Nos demais gatos, toque E para a técnica ou segure por 0,22 s e solte para a área.
+Com Metal e Vento, aperte E, mire e confirme com M1. M2 ou C cancela. Em Terra, E concede 48 de escudo e +30% de velocidade por 3 s. Aliados a até 16 m recebem 18 de escudo por 2,5 s. O Rochedo avisa a direção por 0,4 s e atordoa por 2 s se tirar HP. Em Sangue, E ativa Caçada imediatamente por 6 s (+20% de movimento, +25% de velocidade de ataque e 45% de roubo de vida). Para Abalo, Lua rubra ou Ciclone use Shift+E e confirme com M1. Nos demais gatos, toque E para a técnica ou segure por 0,22 s e solte para a área.
 
 As habilidades de área alternativas são as seguintes.
 
@@ -69,7 +69,7 @@ A recuperação do último golpe vale mesmo quando ele erra. Escudos que absorve
 - **Blue** · Alinhe o tsunami para curar um aliado e empurrar o rival com a mesma onda. Chuva de monção — Por 7 s cura o time em 4 HP/s, desacelera rivais e fortalece água, raio e gelo em 25%.
 - **Red** · A primeira bola de fogo que atravessa sua barreira ganha 50% de dano. Chuva de meteoros — Seis ondas de meteoros perseguem todos os rivais por 4 s. Impactos atordoam por 0,25 s.
 - **White** · Atravesse um aliado com o feixe para curar e atingir o rival atrás dele. Asas da aurora — Forma angelical por 4 s. Renova habilidades, acelera recargas e adiciona cura ao feixe, escudo e santuário.
-- **Dark** · Use o Vórtice para reunir inimigos e faça três luas caírem sobre eles. Asas do abismo — Por 4 s, raio sem custo, luas a cada 1 s, +10% de dano e recargas aceleradas.
+- **Dark** · Use o Vórtice para reunir inimigos e faça três luas caírem sobre eles. Asas do abismo — Por 4 s, mísseis a cada 10 frames, luas a cada 1 s, +10% de dano e recargas aceleradas.
 - **Wind** · Atravesse o alvo durante a ventania e empurre-o contra os tornados. Tempestade de raios — Seis ondas de raios miram os rivais por 4 s. Cada impacto atordoa.
 - **Terra** · Cada golpe sob a couraça recompõe 4 de escudo até o máximo inicial. Impacto Matabi — Carregue por 1 s. O próximo M1 atinge um rival com força brutal e o atordoa por 1 s.
 - **Forest** · Broto marca o alvo dos guardiões e cria uma flor curativa ao cruzar o bosque. Tempestade de cerejeiras — Por 7 s as cerejeiras florescem no mapa. Pétalas ferem rivais e curam aliados a cada segundo.
@@ -85,7 +85,7 @@ Treino livre mantém um espantalho imóvel com HP renovável e mede o dano entre
 
 O áudio é sintetizado localmente após a primeira interação. O botão de música cria um player do YouTube só para quem informa o link. Reprodução e disponibilidade dependem do vídeo e do navegador.
 
-- O bosque tem raio jogável de 36 unidades. Três santuários dão 5% de dano cada após 2 s de ocupação exclusiva. Uma disputa suspende o bônus. Troncos internos bloqueiam movimento e ataques diretos. As copas ficam translúcidas perto dos gatos. O minimapa mostra todos os jogadores.
+- O bosque tem raio jogável de 36 unidades. Quatro santuários dão benefícios ao time após 2 s de ocupação exclusiva. Norte concede +10% de dano, oeste +8 de defesa, leste acelera a recarga de M2 e E em 20% e sul recupera 2 HP/s. Cada efeito fica ativo até a troca de dono. Uma disputa suspende o bônus. Troncos internos bloqueiam movimento e ataques diretos. As copas ficam translúcidas perto dos gatos. O minimapa mostra todos os jogadores.
 
 ## Arquitetura e limites
 
@@ -108,13 +108,15 @@ Rode `node balance.mjs` para 1.440 duelos de bots. A opção `--validate` repete
 
 Use `node pacing.mjs` para medir duração e ataques por segundo. A opção `--dodge` acrescenta esquivas e atraso de 100 ms na mira manual em 1.440 duelos. Esse cenário favorece ataques instantâneos porque os bots reagem a projéteis em voo.
 
+Use `node pacing.mjs --matchups` para medir os 21 confrontos entre corpo a corpo e distância em quatro estações, quatro orientações e ambos os lados. Acrescente `--standard` para usar só as posições normais, `--extra-roll` para testar esquivas mais frequentes, `--aim-lag` para simular atraso na mira ou `--dodge` para combinar os dois.
+
 ### Leitura dos acertos
 
 Números dourados mostram seu dano no HP e os avermelhados mostram as outras fontes. Escudo aparece em azul. O placar mostra o dano acumulado e o DPS médio desde o primeiro dano no HP, com mínimo de um segundo. A absorção do escudo é contada à parte.
 
 O ataque básico tem assistência curta de mira até 1,8 unidade do cursor, limitada a 10 graus e com visão livre. Segurar o botão atualiza a mira até o disparo. Os bots usam uma posição observada há 100 a 183 ms para mirar o básico após os primeiros quadros e têm um pequeno desvio angular. A colisão continua igual para todos.
 
-White e Dark canalizam o feixe enquanto M1 estiver pressionado. A barra cheia dura 3 s e há um pulso a cada 0,2 s. Ao esgotar, espere a barra recuperar 25% para retomar. A transformação de Dark libera o feixe do custo de energia. No treino, o espantalho avisa quando recupera a vida após um golpe fatal.
+White canaliza o feixe enquanto M1 estiver pressionado. A barra cheia dura 3 s e há um pulso a cada 0,2 s. Ao esgotar, espere a barra recuperar 25% para retomar. Dark lança um míssil guiado a cada 24 frames contra um alvo visível a até 16 m. Segure para repetir. Esquivar quebra a perseguição e a cobertura bloqueia o disparo. No treino, o espantalho avisa quando recupera a vida após um golpe fatal.
 
 ## Leitura da arena e áudio
 

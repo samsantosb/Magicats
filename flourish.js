@@ -20,7 +20,8 @@ import {
 } from "./brush";
 import {
   leapPoint,
-  earthDash,
+  liftHeight,
+  leapHeight,
   beamTicks,
   meteorWarning,
   airDistance,
@@ -37,6 +38,7 @@ import {
   areas,
   aim,
   captureTicks,
+  sanctuaries,
   shrineRadius,
 } from "./sim";
 import { screen } from "./art";
@@ -167,36 +169,137 @@ function paintField(e, u, age, preview = false) {
 function contactArt(cat, x, y, u, t, me) {
   const age = t - cat.impactAt,
     block = t - cat.blockAt;
-  if (!(age < 53 || block < 30)) return;
+  if (!(t - cat.numbers?.at(-1)?.tick < 53 || block < 30)) return;
   ctx.save();
   ctx.textAlign = "center";
   ctx.lineJoin = "round";
   ctx.lineWidth = 3;
   ctx.strokeStyle = "#372036";
-  if (age >= 0 && age < 15) {
-    const f = Math.min(1, age / 15);
-    const [cx, cy] = screen(cat.impactX, cat.impactY, 1);
-    const tone = cat.impactColor;
-    const size = u * Math.min(1.42, 0.54 + Math.sqrt(cat.impactDamage) * 0.14);
-    if (f < 1) {
+  const duration = cat.impactHeavy ? 21 : cat.impactKind === "beam" ? 10 : 16;
+  if (age >= 0 && age < duration) {
+    const f = age / duration,
+      ease = 1 - (1 - f) ** 3,
+      own = cat.impactSource === me,
+      hurt = cat.seat === me;
+    const [cx, cy] = screen(cat.impactX, cat.impactY, 1.15);
+    const tone = cat.impactColor,
+      ink = hurt ? "#ad2541" : "#483047",
+      light = own ? "#fff5a6" : "#fff6ee";
+    const angle = Math.atan2(
+      0.79 * Math.cos(cat.impactAngle),
+      Math.sin(cat.impactAngle),
+    );
+    const r =
+      u * (cat.impactHeavy ? 1.85 : cat.impactKind === "beam" ? 0.95 : 1.32);
+    ctx.save();
+    if (hurt) {
+      // A directional rim leaves the arena and aiming reticle unobstructed.
+      const dx = -Math.cos(angle),
+        dy = -Math.sin(angle);
+      const distance =
+        0.5 / Math.max(Math.abs(dx) / innerWidth, Math.abs(dy) / innerHeight);
+      const ex = innerWidth * 0.5 + dx * distance,
+        ey = innerHeight * 0.5 + dy * distance;
+      const rim = ctx.createRadialGradient(
+        ex,
+        ey,
+        0,
+        ex,
+        ey,
+        Math.min(410, innerHeight * 0.48),
+      );
+      rim.addColorStop(0, "#ff274b");
+      rim.addColorStop(1, "#ff274b00");
+      ctx.globalAlpha = (1 - f) * (cat.impactHeavy ? 0.68 : 0.38);
+      ctx.fillStyle = rim;
+      ctx.fillRect(0, 0, innerWidth, innerHeight);
+    }
+    ctx.translate(cx, cy);
+    ctx.globalAlpha = (1 - f) ** 0.72;
+    halo(0, 0, r * (1.25 + f), tone);
+    ctx.rotate(angle);
+    const blade = cat.impactKind === "slash",
+      claws = cat.impactKind === "claw",
+      stone = cat.impactKind === "stone";
+    if (stone || cat.impactHeavy || cat.impactKind === "beam") {
+      ctx.beginPath();
+      ctx.arc(0, 0, r * (0.28 + ease), 0, tau);
+      ctx.strokeStyle = tone;
+      ctx.lineWidth = r * 0.15 * (1 - f);
+      ctx.stroke();
+      ctx.strokeStyle = light;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    for (let j = 0; j < (cat.impactHeavy ? 13 : 8); j++) {
+      const d = r * (0.28 + ease * (0.78 + (j % 3) * 0.24));
       ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(Math.PI / 2 - cat.impactAngle);
-      ctx.globalAlpha = (1 - f) ** 0.72;
-      halo(0, 0, size * (0.65 + f), tone);
-      star(0, 0, size * 0.52 * (1 - f), "#fffae1");
-      for (let j = 0; j < 9; j++) {
-        const a = j * 2.4 + 0.18 * f,
-          d = size * (0.23 + (1 - (1 - f) ** 3) * (0.55 + (j % 3) * 0.19));
-        ctx.save();
-        ctx.rotate(a);
-        ctx.fillStyle = j % 2 ? tone : "#fff5c9";
+      ctx.rotate(j * 2.4 + 0.24 * f);
+      ctx.translate(d, 0);
+      ctx.fillStyle = j % 2 ? tone : light;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (stone || cat.impactSkin === 8) {
+        ctx.moveTo(-r * 0.38, 0);
+        ctx.lineTo(-r * 0.12, -r * 0.14);
+        ctx.lineTo(r * 0.08, 0);
+        ctx.lineTo(-r * 0.09, r * 0.07);
+      } else {
+        ctx.moveTo(-r * 0.51, 0);
+        ctx.quadraticCurveTo(-r * 0.24, -r * 0.21, 0, 0);
+        ctx.quadraticCurveTo(-r * 0.22, r * 0.05, -r * 0.51, 0);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+      ctx.restore();
+    }
+    if (blade || claws) {
+      ctx.save();
+      ctx.rotate((cat.impactSwing % 2 ? 1 : -1) * (0.7 + ease * 0.38));
+      const span = r * (0.7 + ease * 0.87);
+      for (let j = claws ? -1 : 0; j <= (claws ? 1 : 0); j++) {
+        const h = j * r * 0.34 + (ease - 0.5) * r * 0.54;
         ctx.beginPath();
-        ctx.moveTo(d * 0.53, 0);
-        ctx.quadraticCurveTo(d * 0.8, -size * 0.18 * (1 - f), d, 0);
-        ctx.quadraticCurveTo(d * 0.8, size * 0.09, d * 0.53, 0);
+        ctx.moveTo(-span, h + r * 0.38);
+        ctx.quadraticCurveTo(0, h - r * 0.76, span, h + 0.12 * r);
+        ctx.quadraticCurveTo(
+          0,
+          h - r * (claws ? 0.32 : 0.06),
+          -span,
+          h + r * 0.38,
+        );
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.strokeStyle = tone;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.fillStyle = "#fffef0";
         ctx.fill();
-        ctx.restore();
+      }
+      ctx.restore();
+    }
+    star(0, 0, r * 0.64 * (1 - f), "#fffff4");
+    ctx.restore();
+    if (own) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.PI / 4);
+      ctx.globalAlpha = Math.min(1, (1 - f) * 2);
+      for (let j = 0; j < 4; j++) {
+        ctx.rotate(Math.PI / 2);
+        const d = Math.max(12, u * 0.53) + 14 * (1 - ease);
+        ctx.beginPath();
+        ctx.moveTo(d, 0);
+        ctx.lineTo(d + (cat.impactHeavy ? 16 : 10), 0);
+        ctx.strokeStyle = "#462138";
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.strokeStyle = light;
+        ctx.lineWidth = 3;
+        ctx.stroke();
       }
       ctx.restore();
     }
@@ -206,11 +309,12 @@ function contactArt(cat, x, y, u, t, me) {
   for (const n of cat.numbers || []) {
     const dt = t - n.tick;
     if (dt < 0 || dt >= 53) continue;
-    const p = dt / 53,
+    const p = dt / (n.periodic ? 33 : 53),
       mine = n.source === me;
+    if (p >= 1) continue;
     const side = x > innerWidth - 203 ? -1 : 1;
     const lane = n.seq % 3;
-    const size = (mine ? 30 : 21) + (n.amount >= 18 ? 5 : 0);
+    const size = n.periodic ? 16 : (mine ? 31 : 24) + (n.heavy ? 7 : 0);
     const pop = 1 + 0.33 * Math.sin(Math.PI * Math.min(1, dt / 12));
     const xx =
       x + side * (Math.max(40, 1.3 * u) + Math.min(1, p * 4) * 42 + lane * 39);
@@ -247,7 +351,8 @@ function contactArt(cat, x, y, u, t, me) {
     ctx.strokeStyle = ctx.fillStyle;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(x, y, u * (0.83 + block * 0.012), 2, 4.3);
+    const a = Math.PI / 2 - cat.blockAngle;
+    ctx.arc(x, y, u * (0.96 + block * 0.016), a - 1.22, a + 1.22);
     ctx.stroke();
   }
   ctx.restore();
@@ -418,12 +523,30 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
     morningLight(t, daylight(s.t).night);
     const color = (team) =>
       team < 0 ? "#ffe39a" : team === s.cats[me].team ? "#45ffde" : "#ff685e";
-    for (const a of s.shrines) {
+    for (const [index, a] of s.shrines.entries()) {
       const [x, y] = screen(a.x, a.y),
         r = u * shrineRadius;
       if (x < -r || x > innerWidth + r || y < -r || y > innerHeight + r)
         continue;
       seal(x, y, r, a.contested ? "#fff" : color(a.owner), t * 0.4);
+      const rune = sanctuaries[index];
+      ctx.save();
+      ctx.translate(x, y - r * 0.79);
+      ctx.font = "bold 13px system-ui";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const title = a.contested ? "Em disputa" : rune.icon + " " + rune.label;
+      const w = ctx.measureText(title).width + 20;
+      ctx.fillStyle = "#262137ed";
+      ctx.strokeStyle = color(a.owner);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-w / 2, -12, w, 24, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = rune.color;
+      ctx.fillText(title, 0, 0);
+      ctx.restore();
       if (a.progress) {
         ctx.save();
         ctx.strokeStyle = color(a.challenger);
@@ -466,13 +589,78 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
     for (const e of s.effects) {
       if (areas.includes(e.type) && e.type !== "sphere")
         paintField(e, u, e.total - e.life + sub);
+      if (e.type === "rockAim") {
+        const owner = s.cats[e.owner];
+        if (!owner.hp) continue;
+        const [x, y] = screen(e.x, e.y),
+          length = clearDistance(
+            s,
+            { ...e, team: owner.team },
+            e.angle,
+            e.size,
+          );
+        const f = Math.min(1, (e.total - e.life + sub) / 24);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(u, 0.79 * u);
+        ctx.rotate(Math.PI / 2 - e.angle);
+        ctx.fillStyle =
+          owner.team === s.cats[me].team ? "#f8df9040" : "#ef624e54";
+        ctx.fillRect(0, -2.1, length, 4.2);
+        ctx.strokeStyle = "#fff3c5";
+        ctx.lineWidth = 0.08;
+        for (let j = 0; j < length - 1; j += 2.1) {
+          const k = j + f;
+          ctx.beginPath();
+          ctx.moveTo(k, -0.52);
+          ctx.lineTo(k + 0.35, 0);
+          ctx.lineTo(k, 0.52);
+          ctx.stroke();
+        }
+        ctx.restore();
+        continue;
+      }
       paintMagic(ctx, s, e, u, sub);
     }
     for (const p of s.shots) projectile(ctx, p, u, t);
     accents(ctx, s, u, sub);
     for (const cat of s.cats) {
-      const [x, y] = screen(cat.x, cat.y, 1);
+      const [x, y] = screen(
+        cat.x,
+        cat.y,
+        1 + leapHeight(cat.leap) + (cat.lift ? liftHeight(cat.lift) : 0),
+      );
       contactArt(cat, x, y, u, s.t + sub, me);
+      // A long roll can carry a duelist beyond the viewport in one quarter second.
+      if (
+        cat.hp &&
+        cat.seat !== me &&
+        s.cats.length === 2 &&
+        !s.practice &&
+        (x < 0 || x > innerWidth || y < 0 || y > innerHeight)
+      ) {
+        const dx = x - innerWidth / 2,
+          dy = y - innerHeight / 2;
+        const k = Math.min(
+          (innerWidth / 2 - 25) / Math.abs(dx),
+          (innerHeight / 2 - 33) / Math.abs(dy),
+        );
+        ctx.save();
+        ctx.translate(innerWidth / 2 + dx * k, innerHeight / 2 + dy * k);
+        ctx.rotate(Math.atan2(dy, dx));
+        ctx.beginPath();
+        ctx.moveTo(13, 0);
+        ctx.lineTo(-7, -9);
+        ctx.lineTo(-3, 0);
+        ctx.lineTo(-7, 9);
+        ctx.closePath();
+        ctx.strokeStyle = "#402038";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.fillStyle = "#ff907b";
+        ctx.fill();
+        ctx.restore();
+      }
       if (!cat.hp) continue;
       if (cat.reactionTime || cat.healTime) {
         ctx.save();
@@ -546,13 +734,8 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         scale = c.buff === 2 ? 1.25 : 1;
       const ratio = (screen(0, 1)[1] - screen(0, 0)[1]) / u;
       const shape = delivery(magic, scale);
-      if (magic.type === "dash" || (magic.type === "ward" && c.skin === 5)) {
-        const length = clearDistance(
-          s,
-          c,
-          angle,
-          magic.type === "dash" ? airDistance : earthDash,
-        );
+      if (magic.type === "dash") {
+        const length = clearDistance(s, c, angle, airDistance);
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(u, u * ratio);

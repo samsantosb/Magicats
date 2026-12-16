@@ -24,9 +24,9 @@ function trial(enemy, distance, season, dodge, track) {
           ? kits[dark][2].code
           : !c.slots[1].lock
             ? kits[dark][1].code
-            : 0;
+            : 1;
     step(s, [
-      [0, 0, t.x - c.x, track ? t.y - c.y : 0, code, -1],
+      [0, 0, t.x - c.x, track ? t.y - c.y : 0, code, 1],
       [
         0,
         dodge ? 1 : 0,
