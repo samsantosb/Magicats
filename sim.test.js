@@ -2052,8 +2052,8 @@ test("Demon form can channel without charge and recast lunar volleys", () => {
   step(s, [[0, 0, 6, 0, 10], idle]);
   advanceDuel(s, 24);
   for (let i = 0; i < 65; i++) {
-    step(s, [[0, 0, 6, 0, i % 48 === 0 ? 11 : 0, -1], idle]);
-    if (i % 48 === 0) assert.equal(c.slots[1].lock, 48);
+    step(s, [[0, 0, 6, 0, i % 60 === 0 ? 11 : 0, -1], idle]);
+    if (i % 60 === 0) assert.equal(c.slots[1].lock, 60);
   }
   assert.equal(c.energy, 0);
   assert.ok(s.cats[1].hits >= 9);
@@ -2338,4 +2338,86 @@ test("Blood assisted R catches lateral movement but respects dodge and cover", (
       ]);
     assert.equal(t.hits, kind === "run" ? 6 : 0, kind);
   }
+});
+test("Forest guardians telegraph, alternate and fight beyond the grove", () => {
+  const s = arenaDuel(6),
+    [c, t] = s.cats;
+  fireSlot(s, 2);
+  t.y = 6;
+  advanceDuel(s, 22);
+  const grove = s.effects.find((e) => e.type === "copse");
+  assert.equal(grove.focus, 1);
+  assert.equal(grove.side, -1);
+  assert.ok(Number.isFinite(grove.aim));
+  assert.equal(t.hp, t.max);
+  advanceDuel(s, 12);
+  assert.equal(s.shots[0].type, "thorn");
+  assert.equal(s.shots[0].basic, undefined);
+  advanceDuel(s, 24);
+  assert.equal(grove.side, 1);
+  assert.ok(t.hp < t.max);
+  assert.equal(t.slow || 0, 0);
+  advanceDuel(s, 210);
+  assert.ok(!s.effects.some((e) => e.type === "copse"));
+  assert.equal(t.hits, 6);
+});
+test("Guardians respect the marked enemy and cannot home after locking", () => {
+  const s = equip(start(1, [6, 1, 2]));
+  const [c, t, r] = s.cats;
+  Object.assign(c, { x: -3, y: 0 });
+  Object.assign(t, { x: 3, y: 0 });
+  Object.assign(r, { x: 1, y: 3 });
+  const run = (key = 0) => step(s, [[0, 0, 6, 0, key, 1], idle, idle]);
+  run(1);
+  for (let n = 0; n < 49; n++) run();
+  assert.equal(c.budMark, 1);
+  t.x = 8;
+  run(13);
+  for (let n = 0; n < 22; n++) run();
+  const g = s.effects.find((e) => e.type === "copse");
+  assert.equal(g.focus, 1);
+  t.y = 6;
+  for (let n = 0; n < 12; n++) run();
+  assert.ok(Math.abs(s.shots[0].dy) < 0.001);
+});
+test("Dodge a passing shot, then redeem exactly one counter on a new basic", () => {
+  const s = arenaDuel(1),
+    [c, t] = s.cats;
+  fireSlot(s, 0);
+  advanceDuel(s, 2);
+  step(s, [idle, [0, 0, 0, 1, rollCode]]);
+  advanceDuel(s, 20);
+  assert.ok(t.counterUntil > s.t);
+  assert.equal(t.hp, t.max);
+  t.slots[2].lock = 180;
+  step(s, [idle, [0, 0, c.x - t.x, c.y - t.y, 1]]);
+  advanceDuel(s, 18);
+  assert.equal(t.counterUntil, 0);
+  assert.equal(t.slots[2].lock, 101);
+  assert.ok(c.max - c.hp >= 15);
+});
+test("Empty rolls and shots well after the timing window grant no counter", () => {
+  const s = arenaDuel(1);
+  s.cats[0].x = -12;
+  step(s, [
+    [0, 0, 15, 0, 1],
+    [0, 0, 0, 1, rollCode],
+  ]);
+  advanceDuel(s, 35);
+  assert.ok(!s.cats[1].counterUntil);
+});
+test("Late dodge through guardian thorn replays a single riposte window", () => {
+  const s = arenaDuel(6),
+    net = new Rollback(arenaDuel(6), [0, 1]);
+  const roll = [0, 0, 0, 1, rollCode];
+  for (let i = 0; i < 55; i++) {
+    const cmd = i === 0 ? [0, 0, 6, 0, 13, 1] : idle;
+    step(s, [cmd, i === 33 ? roll : idle]);
+    net.put(i, 0, cmd);
+    if (i !== 33) net.put(i, 1, idle);
+    net.advance();
+    if (i === 43) net.put(33, 1, roll);
+  }
+  assert.ok(s.cats[1].counterUntil > s.t);
+  assert.deepEqual(net.s, s);
 });

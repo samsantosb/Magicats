@@ -10,6 +10,7 @@ export const shotTypes = [
   "moon",
   "shards",
   "root",
+  "thorn",
   "orb",
   "fireball",
   "boulder",
@@ -25,6 +26,7 @@ export const shotRadius = (type) =>
     fireball: 0.7,
     shards: 0.21,
     root: 0.42,
+    thorn: 0.36,
     orb: 0.64,
   })[type];
 export function delivery(p, scale = 1) {

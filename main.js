@@ -814,7 +814,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v35-" + code,
+  let id = "magicats-sam-v36-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1345,7 +1345,7 @@ function hud(s, now) {
         "Time +4 HP/s · Água, raio e gelo +25%",
         "Seis ondas · Saia dos círculos",
         "Cura ampliada · Recarga −50%",
-        "Luas 0,8 s · Raio sem custo",
+        "Luas 1 s · Raio sem custo · Dano +10%",
         "Seis ondas · Desvie dos raios",
         "Clique esquerdo · Esmagar",
         "Cerejeiras · Pétalas curam e ferem",
@@ -1665,6 +1665,10 @@ function hud(s, now) {
     ]
       .filter(([k]) => b[k])
       .map(([k, name]) => name + " " + Math.ceil(b[k] / 6) / 10 + "s");
+    if (b.counterUntil > s.t)
+      timers.unshift(
+        "Riposta M1 · " + ((b.counterUntil - s.t) / 60).toFixed(1) + "s",
+      );
     if (b.bleed) timers.push("Sangramento ×" + b.bleed);
     if (b.wind) timers.push("Ventania " + (b.wind / 60).toFixed(1) + "s");
     if (b.mirror) timers.push("Reflexão " + (b.mirror / 60).toFixed(1) + "s");

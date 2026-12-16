@@ -164,7 +164,7 @@ export const techniques = [
   ],
   [
     "Florada",
-    "Ao atravessar o bosque, o broto cria uma flor que cura aliados.",
+    "Broto marca o alvo dos guardiões e cria uma flor curativa ao cruzar o bosque.",
   ],
   ["Faro", "Atordoe com M2 antes da investida para garantir a sequência."],
   [
@@ -496,7 +496,7 @@ export const ultimates = [
   [
     "Asas do abismo",
     29,
-    "Por 4 s, raio sem custo, luas a cada 0,8 s, +30% de dano e recargas aceleradas.",
+    "Por 4 s, raio sem custo, luas a cada 1 s, +10% de dano e recargas aceleradas.",
     "#eb83ff",
     240,
   ],
@@ -846,9 +846,62 @@ function restore(t, amount) {
   t.healAmount = healed;
   t.healTime = 24;
 }
+
+// Alternate two buds. Commit the direction before firing so a sidestep works.
+export function budPosition(e, side) {
+  return { x: e.x + side * e.size * 0.46, y: e.y };
+}
+function tendGrove(s, e, owner, age) {
+  if (!owner.hp) {
+    e.life = 1;
+    return;
+  }
+  const phase = (age - 22) % 36;
+  if (age < 22 || (phase !== 0 && phase !== 12)) return;
+  if (phase === 0) {
+    e.side = Math.floor((age - 22) / 36) % 2 ? 1 : -1;
+    const from = budPosition(e, e.side);
+    let best = Infinity;
+    e.aim = null;
+    for (const t of s.cats) {
+      if (!t.hp || t.team === owner.team || t.dodge) continue;
+      const dx = t.x - from.x,
+        dy = t.y - from.y,
+        d = Math.hypot(dx, dy),
+        a = Math.atan2(dx, dy);
+      const score =
+        d - (owner.markUntil > s.t && owner.budMark === t.seat ? 20 : 0);
+      if (d > 9 || score >= best || clearDistance(s, from, a, d) < d) continue;
+      best = score;
+      e.aim = a;
+      e.focus = t.seat;
+    }
+    return;
+  }
+  if (e.aim == null) return;
+  s.shots.push({
+    ...budPosition(e, e.side),
+    i: e.owner,
+    born: s.t,
+    ids: [5],
+    type: "thorn",
+    color: "#a7ed68",
+    petals: true,
+    damage: 5,
+    dx: 0.45 * Math.sin(e.aim),
+    dy: 0.45 * Math.cos(e.aim),
+    remaining: 9,
+    life: 20,
+  });
+  e.aim = null;
+}
 function pulse(s, e) {
   const age = e.total - e.life,
     owner = s.cats[e.owner];
+  if (e.type === "copse") {
+    tendGrove(s, e, owner, age);
+    if (age > 42 || !owner.hp) return;
+  }
   if (e.type === "sphere" && !e.anchored) {
     e.x += e.dx;
     e.y += e.dy;
@@ -932,7 +985,7 @@ function pulse(s, e) {
           meteor: e.sky ? 7 : 10,
           sun: 5,
           garden: 7,
-          copse: 7,
+          copse: 5,
           void: owner.fixed ? 4 : 6,
           rain: 5,
           blizzard: 7,
@@ -1154,7 +1207,7 @@ export const kits = [
       "Broto",
       0.75,
       5,
-      "Desacelera. Atravesse as árvores para criar uma flor curativa.",
+      "Marca o alvo dos guardiões. Cruzar o bosque cria uma flor curativa.",
     ],
     [24, "Laço", 5, 5, "Prende e recua. Segure a lateral para saltar de lado"],
     [
@@ -1162,7 +1215,7 @@ export const kits = [
       "Bosque vivo",
       6,
       5,
-      "Árvores brotam no alvo. Quatro pulsos causam dano e lentidão.",
+      "O bosque desacelera. Dois guardiões atiram por 4 s e priorizam quem você acertar com Broto.",
     ],
   ],
   [
@@ -1248,7 +1301,7 @@ export const skies = [
   ["void", "Vórtice", "Atrai rivais para o centro", 7],
   ["cyclone", "Ciclone", "Rajadas giratórias empurram rivais", 7],
   ["crag", "Abalo", "Fissuras de pedra em linha", 7],
-  ["copse", "Bosque vivo", "Árvores ferem e desaceleram", 6],
+  ["copse", "Bosque vivo", "Guardiões lançam espinhos", 6],
   ["carmine", "Lua rubra", "Gotas drenam vida em um anel que se fecha", 7],
   ["blizzard", "Granizo", "Cristais resfriam numa estrela de gelo", 7],
   ["leap", "Salto heroico", "Mire o pouso e confirme com M1", 7],
@@ -1488,6 +1541,7 @@ function signal(c, label) {
 function hit(c, t, p) {
   if (!t.hp || c.team === t.team) return;
   if (t.dodge) {
+    if (t.rolling && t.tick - t.rollAt <= 9 && p.basic) perfect(t);
     impact(t, "evade", 0, c);
     return;
   }
@@ -1501,7 +1555,7 @@ function hit(c, t, p) {
       (((damage *
         stab(c.skin, p.ids) *
         seasonBoost(c.season, p.ids) *
-        (c.form && c.skin === 3 ? (c.fixed ? 1.3 : 1.45) : 1) *
+        (c.form && c.skin === 3 ? (c.fixed ? 1.1 : 1.45) : 1) *
         (c.weather & 1 && (has(7) || has(1) || has(0)) ? 1.25 : 1) *
         (c.weather & 16 && (has(8) || has(1)) ? 1.25 : 1) *
         builds[c.skin].power) /
@@ -1618,6 +1672,18 @@ function hit(c, t, p) {
     restore(c, drain);
     c.flare = 25;
     signal(c, "Revanche");
+  }
+  if (
+    c.counterUntil > c.tick &&
+    c.hp &&
+    !c.rolling &&
+    p.basic &&
+    (p.born == null || p.born > c.perfectAt)
+  ) {
+    c.counterUntil = 0;
+    for (const i of [1, 2]) c.slots[i].lock = Math.max(0, c.slots[i].lock - 60);
+    damage += 6;
+    signal(c, "Riposta");
   }
   const dealt = hurt(t, damage, c);
   if (dealt && t.fixed && !t.dummy && !t.poise && !p.petals) {
@@ -2201,7 +2267,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
     }
     if (victim) {
       const before = victim.hits;
-      hit(c, victim, { ...p, damage: 58 });
+      hit(c, victim, { ...p, damage: 50 });
       if (victim.hits === before) return;
       if (!victim.dummy) {
         victim.glide = victim.push = 0;
@@ -2261,7 +2327,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
       owner: i,
       team: c.team,
       lastPulse: {},
-      ...(!wave ? { hp: 45, maxHP: 45 } : { basic: true }),
+      ...(!wave ? { hp: 45, maxHP: 45 } : { basic: true, born: s.t }),
       damage: p.damage,
       dx: dx * waveSpeed * scale,
       dy: dy * waveSpeed * scale,
@@ -2304,7 +2370,11 @@ function launch(s, c, i, p, ax, ay, release = false) {
       p,
       p.type,
       (moving ? 1.85 : 4.5) * scale,
-      moving ? 1 + Math.ceil((2 * radius) / (0.28 * scale)) : 96,
+      moving
+        ? 1 + Math.ceil((2 * radius) / (0.28 * scale))
+        : p.type === "copse"
+          ? 240
+          : 96,
     );
     Object.assign(s.effects.at(-1), {
       owner: i,
@@ -2618,7 +2688,63 @@ export const echoReady = (s, c) =>
   !c.echoUsed &&
   c.hp > 0 &&
   c.hp <= c.max * 0.35;
+// Only visible windups that threaten the current position. Do not predict inputs.
+export function imminent(s, me) {
+  const c = s.cats[me];
+  if (!c?.hp || s.end) return;
+  let best;
+  const warn = (name, remaining, owner, x) => {
+    if (remaining > 0 && (!best || remaining < best.remaining))
+      best = { name, remaining, x, id: owner + "-" + (s.t + remaining) };
+  };
+  for (const e of s.effects) {
+    const attacker = s.cats[e.owner];
+    if (!attacker || attacker.team === c.team) continue;
+    const age = e.total - e.life;
+    if (
+      e.type === "lances" &&
+      e.target === me &&
+      attacker.channelEnd === e.release
+    )
+      warn("Lanças", e.release - s.t, e.owner, attacker.x);
+    if (
+      !["comet", "bubble", "leap"].includes(e.type) ||
+      Math.hypot(e.x - c.x, e.y - c.y) > e.size + bodyRadius
+    )
+      continue;
+    if (e.type === "comet")
+      warn(e.electric ? "Raio" : "Meteoro", meteorWarning - age, e.owner, e.x);
+    if (e.type === "bubble") warn("Bolha", 27 - age, e.owner, e.x);
+    if (e.type === "leap") warn("Salto", leapTicks - age, e.owner, attacker.x);
+  }
+  for (const a of s.cats) {
+    if (!a.windup || !a.hp || a.team === c.team) continue;
+    const dx = c.x - a.x,
+      dy = c.y - a.y,
+      d = Math.hypot(dx, dy);
+    if (
+      d <= meleeReach &&
+      dx * Math.sin(a.strikeAngle) + dy * Math.cos(a.strikeAngle) >=
+        d * Math.cos(meleeHalfAngle) &&
+      clearDistance(s, a, Math.atan2(dx, dy), d) >= d
+    )
+      warn("Finalizador", a.windup, a.seat, a.x);
+  }
+  return best;
+}
+
+function perfect(c) {
+  if (!c.fixed || c.tick - c.perfectAt < 240) return;
+  c.perfectAt = c.tick;
+  c.counterUntil = c.tick + 135;
+  signal(c, "Esquiva perfeita");
+}
 function startRoll(s, c, x, y, ax, ay) {
+  c.rollAt = s.t;
+  c.rollX = c.x;
+  c.rollY = c.y;
+  if (imminent(s, c.seat)?.remaining <= 9) perfect(c);
+
   let angle = ax || ay ? Math.atan2(ax, ay) : c.angle,
     distance = rollDistance;
   if (echoReady(s, c)) {
@@ -3353,7 +3479,7 @@ export function step(s, inputs) {
         );
         c.cd = c.recovery =
           index === 0 ? (c.skin === 5 ? 24 : 20) : transformed(c) ? 20 : 23;
-        if (c.skin === 3 && index === 1 && c.form) slot.lock = slot.total = 48;
+        if (c.skin === 3 && index === 1 && c.form) slot.lock = slot.total = 60;
         if (magic.type === "leap") c.cd = c.recovery = leapTicks + 1;
         if (index === 0 && strings[c.skin]) {
           const move = strings[c.skin][c.chain || 0];
@@ -3477,6 +3603,7 @@ export function step(s, inputs) {
         if (
           p.type === "root" &&
           e.type === "copse" &&
+          e.owner === p.i &&
           zones(e, e.total - e.life).some(
             (z) => Math.hypot(z.x - p.x, z.y - p.y) <= z.size,
           )
@@ -3560,6 +3687,29 @@ export function step(s, inputs) {
     if (spent.has(p)) return false;
     const c = s.cats[p.i];
     const contact = firstContact(s.cats, c.team, p);
+    // The roll's starting position is the silhouette the missile would have hit.
+    for (const t of s.cats) {
+      if (
+        !t.rolling ||
+        !t.dodge ||
+        t.team === c.team ||
+        s.t - t.rollAt > 9 ||
+        s.t - t.perfectAt < 240
+      )
+        continue;
+      const graze = firstContact(
+        [{ hp: t.hp, team: t.team, x: t.rollX, y: t.rollY }],
+        c.team,
+        p,
+      );
+      if (
+        graze &&
+        (!contact ||
+          Math.hypot(graze.x - p.x, graze.y - p.y) >
+            Math.hypot(contact.x - p.x, contact.y - p.y))
+      )
+        perfect(t);
+    }
     if (!contact) return --p.life > 0 && Math.hypot(p.x, p.y) < radius + 1;
     const { target } = contact;
     p.x = contact.x;
@@ -3594,6 +3744,10 @@ export function step(s, inputs) {
       p.remaining = radius * 2;
       p.life = Math.ceil(p.remaining / Math.hypot(p.dx, p.dy));
       return true;
+    }
+    if (p.type === "root" && p.basic && c.skin === 6) {
+      c.budMark = target.seat;
+      c.markUntil = s.t + 150;
     }
     if (p.blast || p.type === "root" || p.type === "fireball") {
       const blast = p.blast ?? 2.7;
@@ -3684,7 +3838,18 @@ export function bot(s, i) {
     y = b.y - c.y,
     d = dist(b) || 1;
   const command = (key = 0, move = movement) => {
-    if (c.fixed && (key === kits[c.skin][0].code || key === meleeCode)) {
+    // Channel during the lunar volley like a human holding M1. Retain aim drift.
+    const channel =
+      c.fixed &&
+      c.skin === 3 &&
+      c.form &&
+      d < 16 &&
+      [0, 1, 11].includes(key) &&
+      !blockedLane;
+    if (
+      channel ||
+      (c.fixed && (key === kits[c.skin][0].code || key === meleeCode))
+    ) {
       const projectile = [0, 1, 8].includes(c.skin);
       const lead = projectile ? 0.8 : 0;
       const dx =
@@ -3697,6 +3862,7 @@ export function bot(s, i) {
         dx * Math.cos(drift) - dy * Math.sin(drift),
         dy * Math.cos(drift) + dx * Math.sin(drift),
         key,
+        ...(channel ? [-1] : []),
       ];
     }
     return [
@@ -3880,6 +4046,10 @@ export function bot(s, i) {
       (!melee && d > 6 && phase >= 213 && phase < 310))
   )
     return command();
+  if (c.fixed && c.skin === 3 && c.form && !blockedLane && d < 16) {
+    if (!c.slots[2].lock && d < 12) return command(kits[3][2].code);
+    return command(c.slots[1].lock ? 1 : 11);
+  }
   if (c.skin === 7 && c.fixed && c.form) return command();
   if (c.skin === 9 && c.fixed) {
     if (c.form) return command();

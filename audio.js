@@ -147,6 +147,10 @@ function play({ kind, pan, level, rank, c, enemy }) {
     case "block":
       v(870, 650, 0.19, 0.085, "triangle");
       break;
+    case "perfect":
+      v(780, 1170, 0.18, 0.08);
+      v(1170, 1560, 0.24, 0.045);
+      break;
     case "roll":
       v(320, 1520, 0.23, 0.18, "noise");
       break;
@@ -271,6 +275,7 @@ export function sounds(s, me, finished) {
     if (self && danger) old.danger = danger.id;
     seen[i] = old;
   });
+  if (player.perfectAt > lastTick) cue("perfect", player, 9, 30, 1);
   lastTick = s.t;
   queue.sort((a, b) => b.rank - a.rank || b.level - a.level);
   for (const event of queue) {

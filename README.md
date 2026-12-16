@@ -59,10 +59,10 @@ A recuperação do último golpe vale mesmo quando ele erra. Escudos que absorve
 - **Blue** · Alinhe o tsunami para curar um aliado e empurrar o rival com a mesma onda. Chuva de monção — Por 7 s cura o time em 4 HP/s, desacelera rivais e fortalece água, raio e gelo em 25%.
 - **Red** · A primeira bola de fogo que atravessa sua barreira ganha 50% de dano. Chuva de meteoros — Seis ondas de meteoros perseguem todos os rivais por 4 s. Impactos atordoam por 0,25 s.
 - **White** · Atravesse um aliado com o feixe para curar e atingir o rival atrás dele. Asas da aurora — Forma angelical por 4 s. Renova habilidades, acelera recargas e adiciona cura ao feixe, escudo e santuário.
-- **Dark** · Use o Vórtice para reunir inimigos e faça três luas caírem sobre eles. Asas do abismo — Por 4 s, raio sem custo, luas a cada 0,8 s, +30% de dano e recargas aceleradas.
+- **Dark** · Use o Vórtice para reunir inimigos e faça três luas caírem sobre eles. Asas do abismo — Por 4 s, raio sem custo, luas a cada 1 s, +10% de dano e recargas aceleradas.
 - **Wind** · Atravesse o alvo durante a ventania e empurre-o contra os tornados. Tempestade de raios — Seis ondas de raios miram os rivais por 4 s. Cada impacto atordoa.
 - **Terra** · Cada golpe sob a couraça recompõe 4 de escudo até o máximo inicial. Impacto Matabi — Carregue por 1 s. O próximo M1 atinge um rival com força brutal e o atordoa por 1 s.
-- **Forest** · Ao atravessar o bosque, o broto cria uma flor que cura aliados. Tempestade de cerejeiras — Por 7 s as cerejeiras florescem no mapa. Pétalas ferem rivais e curam aliados a cada segundo.
+- **Forest** · Broto marca o alvo dos guardiões e cria uma flor curativa ao cruzar o bosque. Tempestade de cerejeiras — Por 7 s as cerejeiras florescem no mapa. Pétalas ferem rivais e curam aliados a cada segundo.
 - **Blood** · Atordoe com M2 antes da investida para garantir a sequência. Frenesi carmesim — Avança até 11 m com mira assistida. A rolagem quebra a perseguição. Ao alcançar um rival, prende-o por seis garradas com dreno.
 - **Ice** · Cerque o rival com a barreira. Três pulsos da mesma Nevasca congelam por 1,2 s. Nevasca — Tempestade de 10 m de raio na mira por 5 s. Cada terceiro pulso acertado congela por 1,2 s.
 - **Metal** · Aponte o escudo para a ameaça. Salte e use R para manter inimigos no giro. Valsa das lâminas — Espada encantada por 4 s. Cada corte que tira vida acumula sangramento até 8 vezes por atacante. Cada acúmulo causa 1 de dano por segundo. O efeito acaba 2 s após o último corte.
@@ -130,3 +130,11 @@ node arena-audit.mjs
 | 2v2 | 30,46 | 8,04 | 34 | 9 |
 
 Essas medições descrevem a densidade dos sons. O conforto em fones e caixas de som precisa de avaliação com jogadores.
+
+### Riposta e Bosque Vivo
+
+Role nos últimos 0,15 s do aviso de perigo ou deixe um projétil atravessar a posição de onde rolou. Duas estrelas indicam a janela de Riposta. Acerte um novo M1 enquanto elas brilham para ganhar 6 de dano e recuperar 1 s de M2 e E. A janela dura 2,25 s e só abre uma vez a cada 4 s.
+
+O E de Forest cria dois guardiões por 4 s. Após dois pulsos iniciais, a ameaça continua pelos espinhos. Cada disparo tem um aviso de 0,2 s, segue em linha reta e respeita cobertura. Broto prioriza o alvo por 2,5 s.
+
+Para medir o combo de Dark, rode `node dark-burst.mjs`. Cada cenário combina nove oponentes, três distâncias e quatro estações. O teste compara um alvo parado e um alvo que corre e rola, com e sem acompanhamento da mira.

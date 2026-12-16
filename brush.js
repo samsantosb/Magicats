@@ -4,6 +4,7 @@ import { zones } from "./patterns.js";
 import { screen } from "./art";
 import {
   armingTicks,
+  budPosition,
   liftHeight,
   beamTicks,
   lanceWindup,
@@ -651,30 +652,84 @@ function fieldArt(e, age, u) {
   const [cx, cy] = screen(e.x, e.y);
   const span = e.size * u;
   if (kind === "copse") {
-    const rise = Math.min(1, age / 17, e.life / 12);
-    swirl(cx, cy, span, 0.79, t, 0.08 * u, "#afffbd", tau);
-    for (let j = 0; j < 6; j++) {
-      const a = (j * tau) / 6 + 0.25,
-        x = cx + cos(a) * span * 0.68,
-        y = cy + sin(a) * span * 0.53,
-        h = (2 + 0.35 * sin(j * 73) + 0.25 * impact) * u * rise;
-      glow(x, y, h, "#b8ffcb");
-      cel(x, y, h, 0.06 * sin(t + j), () => {
+    const rise = Math.min(1, age / 15, e.life / 16);
+    if (age < 49) swirl(cx, cy, span, 0.79, t, 0.065 * u, "#afffbd", tau);
+    else
+      for (let k = 0; k < 14; k++) {
+        const a = (k * tau) / 14 + t * 0.035;
+        petal(
+          cx + span * cos(a),
+          cy + span * 0.79 * sin(a),
+          u * 0.17 * rise,
+          a + pi / 2,
+          k % 2 ? "#ffdee9" : "#daf5a6",
+        );
+      }
+    for (const side of [-1, 1]) {
+      const b = budPosition(e, side),
+        [x, y] = screen(b.x, b.y);
+      const charging = e.side === side && e.aim != null;
+      const q = charging ? ((age - 22) % 36) / 12 : 0;
+      const h = u * rise * (1.56 + 0.09 * sin(t + side) + 0.18 * q);
+      if (charging) {
+        const end = screen(
+          b.x + Math.sin(e.aim) * 9,
+          b.y + Math.cos(e.aim) * 9,
+        );
+        stroke([[x, y], end], u * 0.1, "#59353977");
+        stroke([[x, y], end], u * 0.055, "#fff4ad");
+        starBloom(
+          x + (end[0] - x) * 0.22,
+          y + (end[1] - y) * 0.22,
+          u * (0.1 + 0.19 * q),
+        );
+      }
+      oval(x, y, h * 0.52, h * 0.17, "#24483d66");
+      glow(x, y - h * 0.54, h * 0.82, charging ? "#fffba3" : "#93e9a2");
+      cel(x, y, h, 0.09 * sin(t + side), () => {
+        for (const dir of [-1, 1]) {
+          oval(25 * dir, -15, 29, 12, "#24594a", -0.46 * dir);
+          oval(25 * dir, -19, 26, 9, "#85c96d", -0.46 * dir);
+        }
         wash(
-          "M-22 0 Q10 -18 -10 -63 L-33 -80 L-8 -71 L6 -98 L8 -68 L35 -85 L12 -55 Q3 -15 22 0Z",
-          "#764d56",
-          "#512f43",
+          "M-21 -9 Q-14 -30 -27 -47 L25 -47 Q13 -28 22 -9 Q0 2 -21 -9Z",
+          "#be8150",
+          "#543b38",
           3,
         );
-        for (let k = 0; k < 5; k++) {
-          const px = (k - 2) * 16,
-            py = -73 - 17 * cos((k - 2) * 0.82);
-          oval(px, py, 23, 19, "#387966");
-          oval(px, py - 6, 22, 17, k % 2 ? "#72bc83" : "#acd786");
-          oval(px - 4, py - 15, 11, 5, "#ffedb4", -0.3);
+        for (let k = 0; k < 7; k++) {
+          const a = (k * tau) / 7 + 0.12 * sin(t);
+          oval(cos(a) * 33, -63 + sin(a) * 33, 21, 16, "#873f4b", a);
+          oval(
+            cos(a) * 33,
+            -65 + sin(a) * 33,
+            19,
+            14,
+            charging ? "#fff3a6" : side < 0 ? "#ff9fa7" : "#ffcd80",
+            a,
+          );
         }
+        wash(
+          "M-30 -68 L-29 -98 L-9 -85 Q0 -88 10 -85 L30 -98 L30 -68 Q35 -35 0 -34 Q-36 -36 -30 -68Z",
+          "#ffefba",
+          "#76453e",
+          3,
+        );
+        for (const dir of [-1, 1]) {
+          oval(dir * 14, -62, 4, charging ? 3 : 7, "#372633");
+          oval(dir * 20, -51, 6, 3, "#ee9579");
+        }
+        oval(0, -55, 4, 3, "#a34c46");
+        stroke(
+          [
+            [-7, -48],
+            [0, -52],
+            [7, -48],
+          ],
+          2,
+          "#713e3d",
+        );
       });
-      if (impact) starBloom(x, y, 0.4 * u * impact);
     }
     return;
   }
@@ -1231,6 +1286,11 @@ export function projectile(ctx, p, u, time) {
       shard(0, 0, u * 0.69, pi, "#3baced");
       shard(-u * 0.21, u * 0.08, u * 0.36, pi + 0.45, "#80ffff");
       starBloom(u * 0.15, 0, u * 0.17);
+    } else if (p.type === "thorn") {
+      glow(0, 0, u * 0.54, "#ceff79");
+      for (const side of [-1, 1])
+        petal(-0.21 * u, side * 0.09 * u, 0.37 * u, pi + side * 0.5, "#f99aad");
+      shard(0, 0, u * 0.46, 0, "#f5ff9c");
     } else if (p.type === "root") {
       for (let i = 0; i < 4; i++)
         petal(
@@ -2544,6 +2604,26 @@ export function accents(ctx, s, u, sub) {
         stroke(path, u * 0.44, "#95e4ff83");
         stroke(path, u * 0.1, paper);
         for (let j = 0; j < 4; j++) starBloom(...path[j * 10], u * 0.22);
+      }
+    }
+    if (c.counterUntil > s.t) {
+      const a = (s.t + sub) * 0.085;
+      for (const d of [-1, 1]) {
+        swirl(
+          x,
+          y,
+          u * 1.15,
+          0.72,
+          a + (d * pi) / 2,
+          u * 0.06,
+          "#ffefad",
+          1.35,
+        );
+        starBloom(
+          x - d * sin(a) * u * 1.15,
+          y + d * cos(a) * u * 0.83,
+          u * 0.23,
+        );
       }
     }
     if (c.echo) moonPrint(c, u, s.t + sub, true);
