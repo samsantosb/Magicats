@@ -1,4 +1,4 @@
-import { wallPoint, shotRadius } from "./geometry.js";
+import { wallPoint, shotRadius, clearDistance } from "./geometry.js";
 import { zones } from "./patterns.js";
 // Closed, tapered brush strokes in screen space. Position and phase come from simulation ticks.
 import { screen } from "./art";
@@ -14,6 +14,9 @@ import {
   affinity,
   ultimates,
   meleeHalfAngle,
+  mirrorTicks,
+  hookWidth,
+  hookPull,
   charms,
   areas,
   colors,
@@ -677,12 +680,12 @@ function fieldArt(e, age, u) {
       const b = budPosition(e, side),
         [x, y] = screen(b.x, b.y);
       const charging = e.side === side && e.aim != null;
-      const q = charging ? ((age - 22) % 36) / 12 : 0;
+      const q = charging ? (age - e.aimAge) / 12 : 0;
       const h = u * rise * (1.56 + 0.09 * sin(t + side) + 0.18 * q);
       if (charging) {
         const end = screen(
-          b.x + Math.sin(e.aim) * 9,
-          b.y + Math.cos(e.aim) * 9,
+          b.x + Math.sin(e.aim) * e.budRange,
+          b.y + Math.cos(e.aim) * e.budRange,
         );
         stroke([[x, y], end], u * 0.1, "#59353977");
         stroke([[x, y], end], u * 0.055, "#fff4ad");
@@ -1159,6 +1162,29 @@ export function projectile(ctx, p, u, time) {
   local(x, y, angle, () => {
     const t = time * (p.type === "orb" ? 15 : 11);
     glow(0, 0, u * 1.7, p.color);
+    if (p.type === "snowball") {
+      const r = u * 1.22;
+      for (let j = 0; j < 6; j++) {
+        const f = (time * 1.65 + j / 6) % 1;
+        oval(
+          -r * (0.6 + 1.8 * f),
+          r * sin(j * 4) * (1 - f),
+          r * 0.42 * (1 - f),
+          r * 0.18 * (1 - f),
+          "#c1edffac",
+        );
+      }
+      oval(0, 0, r, r, "#5488ae");
+      oval(0, -0.05 * r, r * 0.94, r * 0.93, "#abe6fb");
+      oval(-r * 0.12, -r * 0.21, r * 0.78, r * 0.69, "#f3fcff");
+      for (let j = 0; j < 7; j++) {
+        const a = time * 6 + (j * tau) / 7,
+          d = r * (0.52 + 0.26 * sin(j * 3));
+        shard(d * cos(a), d * sin(a), r * 0.19, a, "#89cde6");
+        starBloom(r * 0.95 * cos(a), r * 0.95 * sin(a), r * 0.12);
+      }
+      return;
+    }
     if (p.type === "missile") {
       const r = u * (p.finisher ? 0.54 : 0.4);
       for (const side of [-1, 1])
@@ -1418,11 +1444,19 @@ function barrage(s, e, age, u) {
   if (!e.released && c.channelEnd !== e.release) return;
   const [x, y] = screen(c.x, c.y),
     [tx, ty] = screen(target.x, target.y);
-  const tone = e.stones ? "#ffcb72" : ice ? "#74dfff" : "#ff904e";
+  const tone = ice ? "#74dfff" : "#ff904e";
   if (age < lanceWindup) {
     const a = age / lanceWindup;
     swirl(x, y, u * 1.5, 0.79, -pi / 2, u * 0.09, tone, tau * a);
     swirl(x, y, u * 1.5, 0.79, -pi / 2, u * 0.032, paper, tau * a);
+    for (let j = 0; j < 5; j++) {
+      const b = age * 0.055 + (tau * j) / 5;
+      const q = Math.max(0, Math.min(1, a * 5 - j));
+      const dx = tx + cos(b) * u * (2 - a * 0.6),
+        dy = ty + 0.79 * sin(b) * u * (2 - a * 0.6);
+      shard(dx, dy, u * (0.12 + 0.25 * q), b + pi / 2, tone);
+      if (q === 1) starBloom(dx, dy, u * 0.12);
+    }
     swirl(tx, ty, u * (2 - a), 0.79, age * 0.16, u * 0.08, tone);
     for (let j = 0; j < 5; j++) {
       const b = (j - 2) * 0.48;
@@ -1442,33 +1476,33 @@ function barrage(s, e, age, u) {
       py = ty - u * (0.32 + 8 * h);
     g.save();
     g.globalAlpha *= Math.min(1, (10 + dt) / 3, (7 - dt) / 6);
-    if (e.stones) {
-      glow(px, py - u * 0.7, u * 1.5, "#ffce7c");
-      basalt(px, py, u * 0.95, 0.35 * sin(j + age * 0.24), "#ffd174");
-      for (const dir of [-1, 1])
-        basalt(
-          px + dir * u * 0.61,
-          py - u * 1.2,
-          u * 0.23,
-          dir * age * 0.12,
-          "#f1b472",
-        );
-      if (dt >= 0)
-        swirl(px, py, u * (0.6 + dt * 0.23), 0.55, (tau * dt) / 7, 3, paper, 4);
-    } else
-      cel(px, py, u * 1.04, -side * 0.38, () => {
-        wash(
-          "M0 27L-25 -49L-9 -41L-5 -217L6 -241L10 -41L25 -49Z",
-          tone,
-          ice ? "#497cb4" : "#a23f44",
-          3,
-        );
-        wash("M0 18L-13 -36L-3 -26L2 -217L6 -28L17 -36Z", paper);
-        wash(
-          "M-7 -55Q-47 -84 -28 -128Q-25 -91 0 -84Q27 -90 36 -150Q44 -79 5 -56Z",
-          ice ? "#cffaff" : "#ffb535",
-        );
-      });
+    if (dt >= 0 && !(e.landed & (1 << j))) {
+      g.restore();
+      continue;
+    }
+    const length = u * (j === 4 ? 1.48 : 1.14);
+    glow(px, py - u * 0.6, length * 1.1, tone);
+    for (const side of [-1, 1]) {
+      const stream = curve(16, (k) => [
+        px + side * u * (0.12 + k * 0.52) * sin(age * 0.51 + k * 4),
+        py - k * length * 3.2,
+      ]);
+      stroke(stream, u * 0.11, ice ? "#7bdaffbd" : "#ff6428d9");
+      stroke(stream, u * 0.036, paper);
+    }
+    cel(px, py, length, -side * 0.38, () => {
+      wash(
+        "M0 27L-25 -49L-9 -41L-5 -217L6 -241L10 -41L25 -49Z",
+        tone,
+        ice ? "#497cb4" : "#a23f44",
+        3,
+      );
+      wash("M0 18L-13 -36L-3 -26L2 -217L6 -28L17 -36Z", paper);
+      wash(
+        "M-7 -55Q-47 -84 -28 -128Q-25 -91 0 -84Q27 -90 36 -150Q44 -79 5 -56Z",
+        ice ? "#cffaff" : "#ffb535",
+      );
+    });
     if (dt >= 0) starBloom(px, py, u * (1 - dt / 7));
     g.restore();
   }
@@ -1574,7 +1608,101 @@ export function paintMagic(ctx, s, e, u, sub) {
     t = age * 0.13,
     r = u * e.size;
   const [x, y] = screen(e.x, e.y);
-  if (e.type === "salvo") return;
+  if (e.type === "salvo" || e.cancelled) return;
+  if (e.type === "hook") {
+    const holder = s.cats[e.owner];
+    if (!holder.hp || !holder.hookAt) return;
+    const [ox, oy] = screen(holder.x, holder.y);
+    const d = clearDistance(s, holder, e.angle, e.size);
+    for (const side of [-1, 1]) {
+      const path = curve(18, (k) => {
+        const w = side * hookWidth * (1 - 0.35 * Math.pow(k, 5));
+        return screen(
+          holder.x + sin(e.angle) * k * d + cos(e.angle) * w,
+          holder.y + cos(e.angle) * k * d - sin(e.angle) * w,
+        );
+      });
+      stroke(path, u * 0.09, "#764238");
+      stroke(path, u * 0.046, "#ffdd88");
+      for (let j = 0; j < 5; j++) {
+        const k = Math.floor(
+          Math.max(0, Math.min(1, f * 1.6 - j * 0.13)) * (path.length - 1),
+        );
+        basalt(
+          ...path[k],
+          u * (0.23 + f * 0.12),
+          e.angle + side * j,
+          "#f5bd67",
+        );
+      }
+    }
+    glow(ox, oy - u, u * 1.6 * f, "#ffc673");
+    return;
+  }
+  if (e.spin) {
+    const dir = e.swing === 2 ? -1 : 1;
+    const a = e.angle + dir * tau * f;
+    const [cx, cy] = screen(s.cats[e.owner].x, s.cats[e.owner].y);
+    g.save();
+    g.globalAlpha *= Math.min(1, (1 - f) * 5);
+    swirl(cx, cy, r, 0.79, 0, u * 0.055, "#ffd8868c", tau);
+    for (let j = 0; j < 3; j++) {
+      const path = curve(44, (k) => {
+        const theta = a - dir * k * (3.9 - j * 0.46),
+          d = r * (1 - 0.085 * j - 0.08 * k);
+        return [
+          cx + sin(theta) * d,
+          cy + cos(theta) * 0.79 * d - u * 0.56 * (1 - k),
+        ];
+      });
+      stroke(path, u * (0.32 - j * 0.07), j === 1 ? paper : "#e89644cb");
+    }
+    for (let j = 0; j < 9; j++) {
+      const b = (j * tau) / 9,
+        d = r * (0.76 + 0.24 * f);
+      basalt(
+        cx + sin(b) * d,
+        cy + cos(b) * 0.79 * d - u * sin(pi * f) * 0.6,
+        u * 0.27 * sin(pi * f),
+        b + f * 4,
+        "#f4bb70",
+      );
+    }
+    g.restore();
+    return;
+  }
+  if (e.type === "lanceHit") {
+    const ice = e.ids[0] === 0,
+      tone = ice ? "#61cfff" : "#ff8234";
+    g.save();
+    g.globalAlpha *= 1 - f;
+    const d = r * Math.sqrt(f);
+    swirl(x, y, d, 0.68, t, u * 0.15, tone, tau);
+    swirl(x, y, d * 0.89, 0.68, t, u * 0.055, paper, tau);
+    for (let j = 0; j < (e.last ? 12 : 7); j++) {
+      const a = j * 2.4,
+        h = u * (0.6 + sin(j) * 0.36) * sin(pi * f);
+      if (ice)
+        shard(
+          x + d * cos(a),
+          y + d * sin(a) * 0.72 - h,
+          u * 0.38 * (1 - f),
+          a + pi / 2,
+          "#bdfaff",
+        );
+      else
+        fire(
+          x + d * cos(a),
+          y + d * sin(a) * 0.72 - h,
+          u * 0.19 * (1 - f),
+          a,
+          t + j,
+        );
+    }
+    starBloom(x, y - u * 0.4, r * 0.65 * (1 - f));
+    g.restore();
+    return;
+  }
   if (
     e.type === "sword" ||
     e.type === "rake" ||
@@ -1686,7 +1814,74 @@ export function paintMagic(ctx, s, e, u, sub) {
       colors.indexOf(e.color),
       colors.indexOf(e.second),
     ]);
-    if (e.vapor) puff(x, y - u * f * 2, r * 0.54, "#effffff0", t);
+    const ids = e.elements || [];
+    g.save();
+    g.globalAlpha *= 1 - f;
+    if (e.vapor) {
+      for (let j = -2; j <= 2; j++)
+        puff(
+          x + j * r * 0.3 * f,
+          y - r * (0.3 + f * 0.9) + u * sin(j * 2),
+          r * (0.24 + f * 0.33),
+          "#effffff0",
+          t + j,
+        );
+    } else if (ids.includes(8)) {
+      for (let j = 0; j < 4; j++) {
+        const a = t * 2 + (j * pi) / 2;
+        swirl(
+          x,
+          y - r * f * 0.75,
+          r * (0.4 + f * 0.58),
+          0.63,
+          a,
+          u * 0.14,
+          j % 2 ? paper : colors[ids[0]],
+          2.3,
+        );
+        if (ids.includes(3))
+          fire(
+            x + r * cos(a) * f,
+            y + r * sin(a) * 0.6 * f,
+            u * 0.26,
+            a + pi / 2,
+            t,
+          );
+      }
+    } else if (ids.includes(4)) {
+      const d = r * (1 - f);
+      oval(x, y - d * 0.25, d * 0.46, d * 0.4, "#362454cc");
+      for (let j = 0; j < 7; j++)
+        starBloom(
+          x + d * cos(j * 2.4 + t),
+          y + d * sin(j * 2.4 + t) * 0.72,
+          u * 0.26,
+        );
+    } else if (ids.includes(5)) {
+      for (let j = 0; j < 10; j++) {
+        const a = j * 2.4 + f,
+          d = r * Math.sqrt(f);
+        petal(
+          x + cos(a) * d,
+          y + sin(a) * d * 0.72 - u * sin(pi * f),
+          u * 0.42,
+          a,
+          ids.includes(3) ? "#ffb047" : "#e2ef94",
+        );
+      }
+    } else if (ids.includes(0)) {
+      for (let j = 0; j < 8; j++) {
+        const a = (j * pi) / 4;
+        shard(
+          x + cos(a) * r * f,
+          y + sin(a) * r * f * 0.79,
+          u * 0.52,
+          a + pi / 2,
+          "#a6edff",
+        );
+      }
+    } else if (ids.includes(3)) fire(x, y - u * f, u * 0.72, -pi / 2, t);
+    g.restore();
     for (let i = 0; i < 2; i++)
       swirl(
         x,
@@ -2595,6 +2790,21 @@ export function accents(ctx, s, u, sub) {
           3.8,
         );
     }
+    if (c.tethered && c.grabbing != null) {
+      const target = s.cats[c.grabbing],
+        progress = (s.t + sub - c.grabStart) / hookPull;
+      const points = curve(20, (k) =>
+        screen(
+          c.x + (target.x - c.x) * k,
+          c.y + (target.y - c.y) * k,
+          0.95 + 0.25 * sin(k * 7 + progress * 4),
+        ),
+      );
+      stroke(points, u * 0.17, "#8f5b37");
+      stroke(points, u * 0.08, "#ffdf95");
+      for (let j = 1; j < points.length; j += 3)
+        basalt(...points[j], u * 0.24, j + progress, "#ffdb93");
+    }
     if (c.skin === 9) {
       if (c.form) {
         for (let j = 0; j < 3; j++) {
@@ -2614,7 +2824,8 @@ export function accents(ctx, s, u, sub) {
       }
       if (c.mirror) {
         const path = curve(34, (k) => {
-          const a = c.mirrorAngle + k * 2 * pi + (144 - c.mirror + sub) * 0.028;
+          const a =
+            c.mirrorAngle + k * 2 * pi + (mirrorTicks - c.mirror + sub) * 0.028;
           return [x + sin(a) * 2 * u, y + cos(a) * 1.58 * u];
         });
         stroke(path, u * 0.44, "#95e4ff83");

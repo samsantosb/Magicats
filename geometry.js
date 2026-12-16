@@ -12,6 +12,7 @@ export const shotTypes = [
   "root",
   "thorn",
   "orb",
+  "snowball",
   "fireball",
 ];
 export const cones = ["cone", "steam", "gust"];
@@ -26,6 +27,7 @@ export const shotRadius = (type) =>
     root: 0.42,
     thorn: 0.36,
     orb: 0.64,
+    snowball: 1.22,
   })[type];
 export function delivery(p, scale = 1) {
   const shot = shotTypes.includes(p.type),
@@ -39,7 +41,9 @@ export function delivery(p, scale = 1) {
     sphere,
     range:
       shot || line || sphere
-        ? arenaRadius * 2
+        ? p.type === "snowball"
+          ? p.range
+          : arenaRadius * 2
         : scale * p.range * (cone ? 1.9 : p.type === "tsunami" ? 1 : 1.15),
     width: sphere
       ? 1.85 * scale + bodyRadius

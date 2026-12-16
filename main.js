@@ -34,6 +34,7 @@ import {
   reachFor,
   leapHeight,
   grabHeight,
+  mirrorTicks,
   castState,
   liftHeight,
   mobilityE,
@@ -377,6 +378,9 @@ const signs = {
   storm:
     "M4 10Q19 3 36 10Q20 18 4 13M8 18Q24 23 31 16M12 24Q25 27 27 21M15 29L23 28L17 36",
   wall: "M4 30V13L12 9V30ZM16 30V7L24 5V30ZM28 30V11L36 15V30Z",
+  hook: "M9 4V23Q9 36 21 36Q33 36 33 21L36 23L33 12L24 20L29 19Q29 31 21 31Q14 31 14 22V4Z",
+  sword:
+    "M6 34L14 26M9 20L20 31M14 22L29 5L36 4L35 11L18 26ZM17 5Q5 6 4 17M23 35Q34 33 36 22",
   shield: "M20 4L34 10Q34 29 20 36Q6 29 6 10ZM20 9V30L29 14Z",
   fault: "M3 29L11 16L16 24L22 6L29 24L34 17L37 29ZM12 35L20 30L26 34",
   vine: "M18 35Q2 22 10 7Q20 12 18 21M20 31Q40 21 32 7Q23 10 22 20M20 36V17",
@@ -384,6 +388,8 @@ const signs = {
     "M20 15C6 -3 2 18 14 20C-6 31 19 40 20 25C23 40 45 30 26 20C40 16 31 -4 20 15Z",
   fang: "M5 9Q20 13 35 9L28 32L24 17H16L12 32Z",
   pulse: "M3 20H11L16 8L23 32L29 18H37M8 11Q20 -2 32 11M8 29Q20 42 32 29",
+  snowball:
+    "M24 7A13 13 0 1 0 24 33A13 13 0 1 0 24 7M17 19Q17 13 24 13M2 12H9M4 20H7M1 28H10",
   snow: "M20 5V35M7 12L33 28M7 28L33 12M12 4L20 10L28 4M12 36L20 30L28 36M4 17L10 20L4 23M36 17L30 20L36 23",
 };
 const signsByMage = [
@@ -392,14 +398,14 @@ const signsByMage = [
   "shield shrine",
   "orbit whirl",
   "whirl dash",
-  "rock shield",
+  "hook shield",
   "mark tree",
   "fang frenzy",
-  "lances wall",
-  "shield leap",
+  "lances snowball",
+  "sword leap",
 ].map((row) => row.split(" "));
 function skillIcon(id, i) {
-  const first = { 3: "comet", 0: "tidal", 1: "comet", 5: "staff", 8: "snow" }[
+  const first = { 3: "comet", 0: "tidal", 1: "comet", 5: "whirl", 8: "snow" }[
     id
   ];
   if (!i && !first) return emblem(affinity[id]);
@@ -950,7 +956,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v48-" + code,
+  let id = "magicats-sam-v49-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1209,6 +1215,7 @@ function requestSpell(index, automatic = false) {
   const c = game.s.cats[me];
   if (c.captive != null || c.grabbing != null || cast || !c.hp || c.freeze > 13)
     return;
+  if (index === 0 && c.mirror > 1) return;
   const remaining = index === 3 ? c.ultimate : c.slots[index].lock;
   if (remaining > (automatic ? 1 : tapBuffer)) {
     if (!automatic)
@@ -1455,7 +1462,7 @@ function tick() {
       !c.lift &&
       !c.stun &&
       (c.cd <= 1 || (skin === 7 && cast === kits[7][2].code && !c.form)) &&
-      (!basic || c.slots[0].lock <= 1);
+      (!basic || ((!c.mirror || c.mirror <= 1) && c.slots[0].lock <= 1));
     // Preserve the click position through recovery. Each auto-repeat
     // already samples the live cursor when it requests its next shot.
     const target = fire
@@ -1608,7 +1615,7 @@ function hud(s, now) {
         "Luas 1 s · Mísseis rápidos · Dano +10%",
         "Seis ondas · Desvie dos raios",
         "Queda da Montanha",
-        "Cerejeiras · Pétalas curam e ferem",
+        "Cerejeiras · Recarga +33% · Plantas 13 m",
         "Frenesi · Seis cortes com dreno",
         "Três acertos congelam por 1,5 s",
         "Espada mágica · Sangramento até ×8",
@@ -1767,6 +1774,10 @@ function hud(s, now) {
     c.slots.forEach(({ lock, total }, i) => {
       const node = $("keys").children[i];
       if (i === 0 && c.energy != null) lock = 0;
+      if (i === 0 && c.mirror > lock) {
+        lock = c.mirror;
+        total = mirrorTicks;
+      }
       node.classList.toggle("locked", !!lock);
       node.style.setProperty("--fill", (lock ? (100 * lock) / total : 0) + "%");
       node.classList.toggle("selected", selected === i);
@@ -1827,7 +1838,7 @@ function hud(s, now) {
           ? c.pounceCD || c.snare
             ? reachFor(c.skin)
             : pounceRange[c.skin]
-          : focus.guided
+          : focus.guided || focus.homingWind
             ? focus.range * (c.buff === 2 ? 1.25 : 1)
             : delivery(focus, c.buff === 2 ? 1.25 : 1).range +
               (shape.cone ? bodyRadius : 0);
@@ -1891,7 +1902,7 @@ function hud(s, now) {
     $("combo").textContent = "Valsa · " + (c.form / 60).toFixed(1) + "s";
   if (c.fury && !armed && !c.form)
     $("quick").textContent =
-      "Caçada · " + (c.fury / 60).toFixed(1) + "s · Velocidade ↑ · Dreno 45%";
+      "Caçada · " + (c.fury / 60).toFixed(1) + "s · Velocidade ↑ · Dreno 35%";
   if (
     !selected &&
     armed === null &&
@@ -1914,6 +1925,7 @@ function hud(s, now) {
       " · " +
       tag;
   }
+  if (c.mirror) $("combo").textContent = "Rebatendo · M1 bloqueado";
   if (castState(c)) $("combo").textContent = castState(c);
   if (armed === skyCode || (armed === 2 && aimedE(skin))) {
     $("combo").textContent = "M1 confirma · M2 ou C cancela";
@@ -1978,6 +1990,7 @@ function hud(s, now) {
   $("hud").classList.toggle(
     "cue",
     !!(
+      c.mirror ||
       feedback ||
       armed !== null ||
       skyAiming() ||
@@ -2031,6 +2044,7 @@ function hud(s, now) {
     if (b.bleed) timers.push("Sangramento ×" + b.bleed);
     if (b.wind) timers.push("Ventania " + (b.wind / 60).toFixed(1) + "s");
     if (b.blessed) timers.push("Aurora · recarga +50%");
+    if (b.brittle) timers.push("DEF −30%");
     if (b.mirror) timers.push("Reflexão " + (b.mirror / 60).toFixed(1) + "s");
     if (b.fury) timers.push("Caçada " + (b.fury / 60).toFixed(1) + "s");
     if (b.echo) timers.push("☾ Eco " + (b.echo / 60).toFixed(1) + "s");

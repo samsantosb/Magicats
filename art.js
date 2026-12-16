@@ -9,6 +9,7 @@ import {
   liftHeight,
   grabHeight,
   grabFrames,
+  hookPull,
   leapHeight,
   seasonAt,
   seasonTicks,
@@ -979,7 +980,7 @@ function cat(g, id, kind = 0) {
       );
   }
   if (id === 9) {
-    // Open visor, swept plume, scalloped pauldrons and kite shield.
+    // Open visor, swept plume, scalloped pauldrons and a two-handed greatsword.
     hat.clear();
     rod.clear();
     const silver = "#bfd9ea",
@@ -1018,35 +1019,57 @@ function cat(g, id, kind = 0) {
         0.9,
         14,
       );
-    const guard = group(g, 0.55, 0.74, 0.5);
-    for (const [size, z, col] of [
-      [1, 0, trim],
-      [0.9, 0.035, blue],
-      [0.76, 0.07, steel],
-    ])
-      shape(guard, col, 0, 0, z, 0.46 * size, 0.57 * size, 0.09, "rock");
-    shape(guard, trim, 0, 0, 0.17, 0.1, 0.42, 0.05, "rock");
-    shape(guard, trim, 0, 0.08, 0.17, 0.31, 0.075, 0.05, "rock");
-    shape(guard, gem, 0, 0.08, 0.21, 0.1, 0.105, 0.04, "rock");
-    disc(rod, blue, 0, 0.06, 0.55);
-    ornament(trim, 0, -0.29, 0, 0.1, 0.12, 0.1, "rock");
-    ornament(trim, 0, 0.26, 0, 0.39, 0.07, 0.083, "rock");
-    ornament(gem, 0, 0.26, 0.07, 0.09, 0.1, 0.08, "rock");
+    rod.position.set(-0.4, 0.76, 0.72);
+    disc(rod, blue, 0, 0.075, 0.93);
+    for (const side of [-1, 1]) {
+      ornament(steel, 0, side * 0.155, 0, 0.145, 0.135, 0.15);
+      ornament(silver, 0, side * 0.155, 0.055, 0.14, 0.1, 0.13);
+      ornament(
+        trim,
+        side * 0.29,
+        0.34,
+        0,
+        0.35,
+        0.072,
+        0.1,
+        "rock",
+      ).rotation.z = side * 0.22;
+    }
+    ornament(trim, 0, -0.47, 0, 0.14, 0.14, 0.14, "rock");
+    ornament(gem, 0, 0.34, 0.11, 0.14, 0.14, 0.1, "rock");
     const blade = group(rod, 0, 0.31, 0);
     shape(blade, silver, 0, 0.57, 0, 0.175, 1.18, 0.065, "cone", 0.78, 4);
     shape(blade, "!#dcfbff", 0, 1.33, 0, 0.14, 0.36, 0.055, "cone", 0.001, 4);
     shape(blade, "!#f6ffff", 0, 0.68, 0.055, 0.025, 0.63, 0.019);
+    blade.scale.set(1.65, 1.72, 1.5);
+    for (const side of [-1, 1])
+      shape(
+        blade,
+        "!#e6fcff",
+        side * 0.136,
+        0.56,
+        0.022,
+        0.015,
+        0.57,
+        0.018,
+      ).rotation.z = side * 0.04;
     g.userData.knight = (c) => {
-      const spinning = !!c.form;
-      guard.position.set(c.mirror ? 0 : 0.55, 0.78, c.mirror ? 1 : 0.5);
-      guard.scale.setScalar(c.mirror ? 1.45 : 1);
-      rod.rotation.z = spinning
+      const rebound = Math.max(0, 1 - (c.tick - (c.parryAt ?? -100)) / 13);
+      rod.position.set(
+        c.mirror ? 0.28 : -0.4,
+        c.mirror ? 0.84 : 0.69,
+        c.mirror ? 1.08 : 0.72,
+      );
+      rod.rotation.z = c.form
         ? Math.PI / 2
-        : 0.29 + (c.casting ? Math.sin(c.casting * 0.17) * 0.9 : 0);
-      rod.rotation.x = spinning ? 0 : rod.rotation.x;
-      blade.scale.y = spinning ? 3.55 : 1;
+        : c.mirror
+          ? -0.93 + 1.86 * Math.sin(rebound * Math.PI)
+          : 0.48 + (c.casting ? Math.sin(c.casting * 0.17) * 1.05 : 0);
+      if (c.form || c.mirror) rod.rotation.x = c.mirror ? 0.4 * rebound : 0;
+      blade.scale.y = c.form ? 3.55 : 1.72;
     };
   }
+  if (id === 5) g.userData.staff = rod;
   if (!playing) {
     // Facet glints on the staff and clasps.
     for (const node of [g, hat, rod]) {
@@ -1946,7 +1969,23 @@ export function draw(s, time, sub = 0) {
             vault * (c.glide && [0, 6, 8].includes(c.skin) ? -0.28 : 0.3);
           body.rotation.z += vault * (c.skin === 4 ? 0.46 : -0.12);
         }
-        if (castPose && (c.action === "claw" || c.action === "crush")) {
+        if (
+          c.skin === 5 &&
+          c.action === "crush" &&
+          hitAge >= 0 &&
+          hitAge < c.spinFrames &&
+          !c.rolling
+        ) {
+          const f = hitAge / c.spinFrames,
+            arc = Math.sin(Math.PI * f);
+          const staff = body.userData.staff;
+          body.rotation.y =
+            c.angle + (c.chain === 2 ? -1 : 1) * Math.PI * 2 * f;
+          body.rotation.z = (c.chain === 2 ? -1 : 1) * 0.21 * arc;
+          body.position.y += arc * (c.chain === 3 ? 0.46 : 0.12);
+          staff.rotation.z = 0.16 + 1.32 * Math.min(1, arc * 3);
+          staff.rotation.x = 0.12 * arc;
+        } else if (castPose && (c.action === "claw" || c.action === "crush")) {
           const swing = 1 - castPose / 19;
           body.rotation.y +=
             Math.sin(swing * Math.PI * 2) *
@@ -2004,7 +2043,11 @@ export function draw(s, time, sub = 0) {
         body.rotation.y += ((72 - c.lift) * Math.PI * 4) / 72;
         body.rotation.z += 0.45 * Math.sin((Math.PI * c.lift) / 72);
       }
-      if (c.grabbing != null || c.captive != null) {
+      if (c.tethered) {
+        const f = Math.min(1, (s.t + sub - c.grabStart) / hookPull);
+        body.rotation.x +=
+          (c.captive != null ? 0.85 : -0.48) * Math.sin(Math.PI * f);
+      } else if (c.grabbing != null || c.captive != null) {
         const f = Math.min(1, (s.t + sub - c.grabStart) / grabFrames);
         const arc = Math.sin(Math.PI * f);
         const spin = 2 * Math.PI * (f * f * (3 - 2 * f));

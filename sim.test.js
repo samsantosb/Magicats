@@ -1016,6 +1016,7 @@ test("every arena kit has three independent skills plus R", () => {
         continue;
       }
       assert.equal(c.ultimate, 0);
+      while (c.grabbing != null || c.hookAt) advanceDuel(s, 1);
       advanceDuel(s, c.cd - 1);
       if (i === 5) s.cats[1].x = 0;
       step(s, [[0, 0, 6, 0, 10], idle]);
@@ -1371,17 +1372,31 @@ test("Forest trees hit in pulses and slow without trapping", () => {
   assert.equal(t.hits, 4);
   assert.ok(t.slow && !t.snare);
 });
-test("Ice wall slows on contact", () => {
-  const s = arenaDuel(8),
-    t = s.cats[1];
-  fireSlot(s, 2);
-  const wall = s.effects.find((e) => e.type === "wall");
-  t.x = wall.x + 0.4;
-  advanceDuel(s, 1);
-  assert.ok(t.slow);
-  assert.ok(wall.hp > 0);
+test("Snowball wins projectile clashes in both seat orders and weakens the victim", () => {
+  for (const i of [0, 1]) {
+    const s = equip(start(0, i ? [1, 8] : [8, 1]));
+    const c = s.cats[i],
+      t = s.cats[1 - i];
+    Object.assign(c, { x: -4, y: 0 });
+    Object.assign(t, { x: 4, y: 0 });
+    const inputs = [
+      [0, 0, 8, 0, -4],
+      [0, 0, -8, 0, 1],
+    ];
+    step(s, i ? inputs.reverse() : inputs);
+    advanceDuel(s, 15);
+    assert.deepEqual(
+      s.shots.map((p) => p.type),
+      ["snowball"],
+    );
+    assert.ok(s.effects.some((e) => e.type === "clash"));
+    advanceDuel(s, 38);
+    assert.ok(t.stun && t.slow && t.brittle);
+    assert.equal(c.taken, 0);
+    advanceDuel(s, 240);
+    assert.equal(t.brittle, 0);
+  }
 });
-
 test("removed abilities cannot be cast by stale clients", () => {
   for (const [id, code] of [
     333, -4, 111, 111, 444, 444, 111, -1, 111,
@@ -1868,8 +1883,8 @@ test("Ice lances still break on hard control before release", () => {
   }
 });
 
-test("Fire and Ice resist direct hits, Terra breaks and rolling cancels all", () => {
-  for (const id of [1, 8, 5])
+test("Fire and Ice resist direct hits, rolling cancels both", () => {
+  for (const id of [1, 8])
     for (const roll of [true, false]) {
       const s = arenaDuel(id),
         [c, t] = s.cats;
@@ -1881,7 +1896,7 @@ test("Fire and Ice resist direct hits, Terra breaks and rolling cancels all", ()
       if (!roll) assert.ok(c.taken > 0);
       assert.equal(
         (t.numbers || []).filter((n) => n.amount > 1).length,
-        !roll && id !== 5 ? 5 : 0,
+        !roll ? 5 : 0,
       );
     }
 });
@@ -2060,7 +2075,7 @@ test("Metal parries shots and beams in all directions, including reflected owner
       assert.equal(c.taken, 0);
       assert.ok(t.taken > 0);
       assert.equal(c.slots[1].total, 600);
-      assert.equal(c.mirror, 113);
+      assert.equal(c.mirror, 161);
       if (front) assert.equal(c.dealt, t.taken);
     }
 });
@@ -2241,7 +2256,7 @@ test("Heroic Leap previews a safe landing inside range at walls and trunks", () 
   c.y = 8;
   t.x = -9;
   const tree = leapPoint(c, 12, 0, s);
-  assert.ok(Math.hypot(tree.x, tree.y - 8) <= 12);
+  assert.ok(Math.hypot(tree.x, tree.y - 8) <= 15);
   assert.ok(Math.hypot(tree.x - 12, tree.y - 8) >= 1.45 - 1e-6);
   const w = {
     type: "wall",
@@ -2274,12 +2289,12 @@ test("blocked movement does not spend E or grant a stationary shield", () => {
   }
 });
 test("full screen marks respect visibility and cover", () => {
-  for (const id of [1, 8, 5, 3]) {
+  for (const id of [1, 8, 4, 3]) {
     const s = arenaDuel(id),
       [c, t] = s.cats;
     c.x = -9;
     t.x = 9;
-    const i = id === 3 ? 0 : 1,
+    const i = id === 3 || id === 4 ? 0 : 1,
       p = arenaSpell(id, kits[id][i].code);
     assert.equal(
       selectTarget(s, c, { x: 0, y: 0 }, p.range, () => false).id,
@@ -2354,7 +2369,7 @@ test("late roll replays spinning cuts without duplicating bleed", () => {
   }
   assert.deepEqual(net.s, s);
 });
-test("stone shower cannot lock through cover", () => {
+test("Granite hook misses through cover and still costs cooldown", () => {
   const s = arenaDuel(5),
     t = s.cats[1];
   t.x = 1;
@@ -2376,7 +2391,7 @@ test("stone shower cannot lock through cover", () => {
   advanceDuel(s, 44);
   assert.equal(t.hits, 0);
   assert.equal(w.hp, 40);
-  assert.ok(!s.cats[0].slots[1].lock);
+  assert.ok(s.cats[0].slots[1].lock);
 });
 
 test("Fire lances resist stun", () => {
@@ -2787,26 +2802,78 @@ test("contact poses distinguish the three melee attacks and periodic damage pres
   }
 });
 
-test("Stone rain telegraphs and stuns for 120 ticks only on actual damage", () => {
-  for (const shield of [0, 55]) {
+test("Granite hook commits its angle, absorbs CC and only pulls inside the lane", () => {
+  for (const miss of [true, false]) {
     const s = arenaDuel(5),
-      t = s.cats[1];
-    t.guard = shield;
-    t.ward = 100;
+      [c, t] = s.cats;
     fireSlot(s, 1);
-    advanceDuel(s, 44);
-    assert.equal(t.hits, 0);
-    advanceDuel(s, 1);
-    assert.equal(t.stun || 0, shield ? 0 : 120);
-    if (!shield) {
-      advanceDuel(s, 119);
-      assert.equal(t.hits, 5);
-      assert.equal(t.stun, 1);
-      advanceDuel(s, 1);
-      assert.equal(t.stun, 0);
-    }
+    c.stun = 15;
+    c.freeze = 10;
+    assert.equal(castState(c), "Superarmadura");
+    if (miss) t.y = 2;
+    advanceDuel(s, 18);
+    assert.equal(c.grabbing != null, !miss);
+    advanceDuel(s, 12);
+    assert.equal(t.hits, miss ? 0 : 1);
+    assert.ok(c.grabbing == null && t.captive == null);
+    if (!miss) assert.ok(t.stun && Math.abs(t.x - c.x) < 2);
   }
 });
+test("Matabi checks rear contact throughout the swing without double hitting", () => {
+  for (let frame = 0; frame <= 16; frame++) {
+    const s = arenaDuel(5),
+      [c, t] = s.cats;
+    c.pounceCD = 80;
+    t.x = -12;
+    if (frame === 0) t.x = -6;
+    fireSlot(s, 0);
+    if (frame) advanceDuel(s, frame - 1);
+    t.x = -6;
+    advanceDuel(s, 17 - frame);
+    assert.equal(t.hits, frame === 16 ? 0 : 1);
+  }
+});
+test("Parry blocks all M1 attacks until guard expires and leap reaches 15 m", () => {
+  const s = arenaDuel(9),
+    [c, t] = s.cats;
+  t.x = 0;
+  fireSlot(s, 1);
+  for (let i = 1; i < 192; i++) fireSlot(s, 0);
+  assert.equal(t.hits, 0);
+  fireSlot(s, 0);
+  assert.equal(t.hits, 1);
+  assert.ok(Math.abs(leapPoint({ x: 0, y: 0 }, 22, 0).x - 15) < 1e-6);
+});
+test("Wind steers after a moving target and a roll breaks lock", () => {
+  const s = arenaDuel(4),
+    t = s.cats[1];
+  fireSlot(s, 0);
+  t.y = 3;
+  advanceDuel(s, 1);
+  assert.ok(s.shots[0].dy > 0);
+  step(s, [idle, [0, 1, 0, 1, rollCode]]);
+  assert.equal(s.shots.length, 0);
+});
+test("Cherry storm accelerates M1 and extends the guardians' lane", () => {
+  const s = arenaDuel(6),
+    [c, t] = s.cats;
+  c.form = 300;
+  fireSlot(s, 2);
+  t.x = 13;
+  advanceDuel(s, 22);
+  const grove = s.effects.find((e) => e.type === "copse");
+  assert.equal(grove.budRange, 13);
+  assert.ok(Number.isFinite(grove.aim));
+  advanceDuel(s, 12);
+  assert.ok(s.shots.some((p) => p.type === "thorn" && p.remaining > 12));
+  advanceDuel(s, 18);
+  assert.equal(grove.side, 1);
+  fireSlot(s, 0);
+  advanceDuel(s, 34);
+  assert.equal(c.slots[0].lock, 0);
+});
+test("Blood loses 30 percent of claw base damage", () =>
+  assert.equal(arenaSpell(7, 1).damage, 5.6));
 
 test("each shrine needs 120 ticks, affects the whole team and changes hands", () => {
   const s = equip(start(3, [1, 2, 4, 5])),
@@ -2938,4 +3005,40 @@ test("Blood loses the frenzy latch on escape, with no further damage or drain", 
   assert.equal(c.hp, hp);
   assert.equal(t.hits, 1);
   assert.ok(!c.frenzy && !c.form);
+});
+
+test("Ice can walk immediately behind snowball without passing it", () => {
+  const s = arenaDuel(8),
+    [c, t] = s.cats;
+  c.x = -9;
+  t.x = 17;
+  fireSlot(s, 2);
+  for (let i = 0; i < 100; i++) {
+    step(s, [[1, 0, 10, 0, 0], idle]);
+    const distance = s.shots[0].x - c.x;
+    assert.ok(distance > 0 && distance < 1.5);
+  }
+});
+
+test("A late sidestep cancels the predicted hook and restores both seats", () => {
+  const s = arenaDuel(5),
+    net = new Rollback(arenaDuel(5), [0, 1]);
+  const cmd = [0, 0, 6, 0, 4],
+    walk = [0, 1, 0, 1, 0];
+  for (let frame = 0; frame < 26; frame++) {
+    const a = frame === 0 ? cmd : idle,
+      b = frame < 15 ? walk : idle;
+    step(s, [a, b]);
+    net.put(frame, 0, a);
+    if (frame >= 15) net.put(frame, 1, b);
+    net.advance();
+  }
+  assert.equal(net.s.cats[0].grabbing, 1);
+  for (let frame = 0; frame < 15; frame++) net.put(frame, 1, walk);
+  net.put(26, 0, idle);
+  net.put(26, 1, idle);
+  net.advance();
+  step(s, [idle, idle]);
+  assert.ok(s.cats[1].captive == null);
+  assert.deepEqual(net.s, s);
 });

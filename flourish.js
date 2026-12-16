@@ -21,6 +21,7 @@ import {
 import {
   classes,
   grabHeight,
+  hookWidth,
   leapPoint,
   liftHeight,
   leapHeight,
@@ -501,6 +502,10 @@ function collisionArt(s) {
       for (const zone of contactZones(e, age))
         disc(zone, zone.size - bodyRadius, "#ff9371");
     }
+    if (e.spin) {
+      if (!e.cancelled) disc(e, e.size, gold, false);
+      continue;
+    }
     if (age > 10) continue;
     if (e.basicBlast) disc(e, e.size, gold, age > 0);
     if (e.swing) {
@@ -819,7 +824,17 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         scale = c.buff === 2 ? 1.25 : 1;
       const ratio = (screen(0, 1)[1] - screen(0, 0)[1]) / u;
       const shape = delivery(magic, scale);
-      if (magic.type === "dash") {
+      if (magic.type === "hook") {
+        const d = clearDistance(s, c, angle, magic.range);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(u, u * ratio);
+        ctx.rotate(Math.PI / 2 - angle);
+        ctx.strokeStyle = "#ffe9afaa";
+        ctx.lineWidth = 0.064;
+        ctx.strokeRect(0, -hookWidth, d, hookWidth * 2);
+        ctx.restore();
+      } else if (magic.type === "dash") {
         const length = clearDistance(s, c, angle, airDistance);
         ctx.save();
         ctx.translate(x, y);
@@ -873,14 +888,26 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         ctx.scale(1, ratio);
         ctx.rotate(Math.PI / 2 - angle);
         ctx.beginPath();
-        ctx.arc(0, 0, reachFor(c.skin) * u, -meleeHalfAngle, meleeHalfAngle);
+        ctx.arc(
+          0,
+          0,
+          reachFor(c.skin) * u,
+          c.skin === 5 ? -Math.PI : -meleeHalfAngle,
+          c.skin === 5 ? Math.PI : meleeHalfAngle,
+        );
         ctx.strokeStyle = magic.type === "claw" ? "#ff6485aa" : "#ffd268af";
         ctx.lineWidth = 3;
         ctx.stroke();
         ctx.lineWidth = 1.2;
         ctx.globalAlpha = 0.72;
         ctx.beginPath();
-        ctx.arc(0, 0, coreFor(c.skin) * u, -meleeHalfAngle, meleeHalfAngle);
+        ctx.arc(
+          0,
+          0,
+          coreFor(c.skin) * u,
+          c.skin === 5 ? -Math.PI : -meleeHalfAngle,
+          c.skin === 5 ? Math.PI : meleeHalfAngle,
+        );
         ctx.stroke();
         if (!c.pounceCD && !c.snare && !c.dodge && !c.glide && !c.push) {
           const reach = clearDistance(s, c, angle, pounceRange[c.skin]);
