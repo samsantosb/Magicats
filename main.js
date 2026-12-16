@@ -3,8 +3,8 @@ import {
   deliver,
   drain,
   Reconciliation,
-  facing,
-  clockRate,
+  sampleFacing,
+  HostClock,
 } from "./netplay.js";
 import {
   breeds,
@@ -130,7 +130,7 @@ let round = 0,
   rematch = new Set(),
   roomRequested = false,
   pendingSince = 0;
-let smoothing, loading, startAt, loadedAt;
+let hostClock, smoothing, loading, startAt, loadedAt;
 function syncStart() {
   if (!host || !loading || loading.size !== players.length) return;
   for (const link of links)
@@ -565,6 +565,7 @@ function launch(skins, humans, index, training = false) {
   returnTimer = undefined;
   pendingSince = 0;
   outbound.length = 0;
+  hostClock = new HostClock();
   smoothing = new Reconciliation();
   loading = peer ? new Set() : null;
   startAt = peer ? Infinity : 0;
@@ -914,6 +915,7 @@ function receiveInputs(c, m) {
     (row) => Array.isArray(row) && game.enqueue(row[0], i, row[1]),
   );
   if (!accepted.length) return;
+  if (!host && i === 0) hostClock.observe(accepted);
   c.inputAt = performance.now();
   if (host)
     for (const other of links)
@@ -935,7 +937,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v44-" + code,
+  let id = "magicats-sam-v45-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1409,7 +1411,7 @@ function tick() {
     }
     if (heldBasic && c.energy != null && !c.rolling && v[4] !== rollCode)
       v[5] = -1;
-    const input = peer ? facing(v) : v;
+    const input = peer ? sampleFacing(v, t, game.frames.get(t - 1)?.[me]) : v;
     game.put(t, me, input);
     if (peer) outbound.push([t, input]);
   }
@@ -2036,7 +2038,7 @@ function pump(now) {
   );
   const rate =
     peer && game && !host && !finished
-      ? clockRate(game.s.t, game.last[0], links[0]?.rtt)
+      ? hostClock.update(game.s.t, links[0]?.rtt, elapsed)
       : 1;
   if (peer && game && now < startAt) acc = 0;
   else acc += elapsed * rate;
@@ -2060,7 +2062,10 @@ function loop() {
   pump(now);
   const alpha = labPaused ? 0 : (acc * 60) / 1000;
   const view = labPaused && game ? game.s : game && interpolate(game, alpha);
-  if (peer && game && !finished && view !== game.s) smoothing.apply(view, dt);
+  if (peer && game && !finished && view !== game.s) {
+    smoothing.apply(view, dt);
+    smoothing.face(view, me, dt);
+  }
   if (game && !finished) {
     track(view);
     hud(view, now);

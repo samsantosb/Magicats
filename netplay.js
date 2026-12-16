@@ -20,11 +20,61 @@ export function openLane(link, receive) {
       } catch {
         return;
       }
-      if (Array.isArray(packet?.inputs)) receive(packet);
+      if (Array.isArray(packet?.inputs)) {
+        if (packet.inputs.length > 16) return;
+        unpack(packet.inputs);
+        receive(packet);
+      }
     };
   } catch {
     // Browsers without negotiated channels retain immediate reliable delivery.
   }
+}
+
+// Only canonical cursor directions have a compact representation. Aim
+// coordinates on any actual cast remain unmodified even at long range.
+const bearings = Array.from({ length: 128 }, (_, n) => {
+  const angle = (n * Math.PI) / 64;
+  return [
+    Math.round(1024 * Math.cos(angle)) || 0,
+    Math.round(1024 * Math.sin(angle)) || 0,
+  ];
+});
+const bearingIds = new Map(bearings.map(([x, y], id) => [x * 4096 + y, id]));
+// Consecutive movement samples often repeat the same command. A tick
+// number alone reuses the previous input within this datagram only.
+export function pack(rows) {
+  let last;
+  return rows.map((row) => {
+    const [tick, v] = row;
+    if (last && v.length === last.length && v.every((x, i) => last[i] === x))
+      return tick;
+    last = v;
+    if (v.length === 5 && !v[4] && Math.abs(v[3]) <= 1024) {
+      const id = bearingIds.get(v[2] * 4096 + v[3]);
+      if (id != null && v[2] === bearings[id][0] && v[3] === bearings[id][1])
+        return [tick, [v[0], v[1], id]];
+    }
+    return row;
+  });
+}
+export function unpack(rows) {
+  let last;
+  for (let j = 0; j < rows.length; j++) {
+    const r = rows[j];
+    if (Array.isArray(r)) {
+      last = r[1];
+      if (
+        Array.isArray(last) &&
+        last.length === 3 &&
+        Number.isInteger(last[2]) &&
+        bearings[last[2]]
+      ) {
+        r[1] = last = [last[0], last[1], ...bearings[last[2]], 0];
+      }
+    } else if (Number.isInteger(r) && last) rows[j] = [r, last];
+  }
+  return rows;
 }
 
 // Keep streams separate for guests relayed by the host. Repeat recent ticks
@@ -38,7 +88,7 @@ export class InputStream {
   }
   push(rows) {
     const payload = [...this.recent, ...rows];
-    this.recent = payload.slice(-2);
+    this.recent = payload.slice(-4);
     let sent = true;
     for (let k = 0; k < payload.length; k += 16)
       sent = this.quick(payload.slice(k, k + 16)) && sent;
@@ -67,7 +117,7 @@ export function deliver(link, round, i, rows) {
         )
           return false;
         try {
-          lane.send(JSON.stringify({ round, i, inputs }));
+          lane.send(JSON.stringify({ round, i, inputs: pack(inputs) }));
           return true;
         } catch {
           return false;
@@ -94,10 +144,39 @@ export function facing(v) {
   return [
     v[0],
     v[1],
-    Math.round(Math.cos(a) * 1024),
-    Math.round(Math.sin(a) * 1024),
+    Math.round(Math.cos(a) * 1024) || 0,
+    Math.round(Math.sin(a) * 1024) || 0,
     0,
   ];
+}
+
+// Coalesce tiny cursor drift on shared tick boundaries. Movement, attacks,
+// big turns, rolls and channelled beams always use this tick's input.
+export function sampleFacing(v, t, prev) {
+  const next = facing(v);
+  if (next === v || !prev || prev[4] || prev.length !== 5 || t % 3 === 0)
+    return next;
+  const dx = next[2] - prev[2],
+    dy = next[3] - prev[3];
+  if (dx * dx + dy * dy > 210 * 210) return next;
+  next[2] = prev[2];
+  next[3] = prev[3];
+  return next;
+}
+
+// Use the freshest host sample as the clock. Contiguous input confirmation
+// is still required by rollback, but a missing packet must not slow the clock.
+export class HostClock {
+  tick = -1;
+  rate = 1;
+  observe(rows) {
+    for (const [tick] of rows) this.tick = Math.max(this.tick, tick);
+  }
+  update(local, rtt, ms) {
+    const goal = clockRate(local, this.tick, rtt);
+    this.rate += (goal - this.rate) * (1 - Math.exp(-ms / 125));
+    return this.rate;
+  }
 }
 
 // The host runs at 60 Hz. Ease guest clocks toward its estimated tick,
@@ -115,6 +194,36 @@ export function clockRate(t, received, rtt) {
 
 export class Reconciliation {
   offsets = [];
+  headings = [];
+  // Use the shortest arc across ±π. Keep casts, grabs and rolls frame-exact.
+  face(view, me, dt) {
+    view.cats.forEach((c, i) => {
+      const a = this.headings[i];
+      if (
+        i !== me &&
+        a != null &&
+        c.hp &&
+        !c.casting &&
+        !c.rolling &&
+        !c.leap &&
+        !c.push &&
+        !c.pouncing &&
+        !c.form &&
+        !c.lift &&
+        !c.windup &&
+        !c.channelEnd &&
+        c.grabbing == null &&
+        c.captive == null &&
+        c.blinkAt !== view.t
+      ) {
+        const diff = c.angle - a;
+        c.angle =
+          a +
+          Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-dt / 38));
+      }
+      this.headings[i] = c.angle;
+    });
+  }
   correct(game, me) {
     if (game.dirty === Infinity) return;
     const old = game.s;
@@ -130,6 +239,9 @@ export class Reconciliation {
         cat.dodge ||
         cat.leap ||
         cat.push ||
+        cat.captive != null ||
+        cat.grabbing != null ||
+        cat.blinkAt !== prev.blinkAt ||
         prev.dodge ||
         prev.leap ||
         prev.push
@@ -139,13 +251,13 @@ export class Reconciliation {
       const y = prev.y - cat.y + (this.offsets[i]?.y || 0);
       const distance = Math.hypot(x, y);
       if (distance < 0.006 || distance > 1.8) return;
-      const scale = Math.min(1, (i === me ? 0.22 : 0.55) / distance);
+      const scale = Math.min(1, (i === me ? 0.22 : 0.85) / distance);
       return { x: x * scale, y: y * scale };
     });
   }
   apply(view, dt) {
     if (view.end) return view;
-    const decay = Math.exp(-dt / 42);
+    const decay = Math.exp(-dt / 45);
     // interpolate() has already made private copies of all render poses.
     this.offsets.forEach((o, i) => {
       if (!o) return;
@@ -154,6 +266,9 @@ export class Reconciliation {
         !cat.hp ||
         cat.dodge ||
         cat.push ||
+        cat.grabbing != null ||
+        cat.captive != null ||
+        cat.blinkAt === view.t ||
         cat.leap ||
         Math.hypot(o.x, o.y) < 0.006
       ) {

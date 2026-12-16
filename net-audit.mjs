@@ -54,3 +54,70 @@ for (const [rtt, jitter, loss] of [
     dualP95ms: p95(fast),
   });
 }
+
+// Same six-seat camera trace through both encoders. Relays reorder inputs
+// with four consecutive drops. Count only actual replays, never predictions.
+import { sampleFacing, pack, unpack, facing } from "./netplay.js";
+import { Rollback, start, step, equip, rollCode } from "./sim.js";
+for (const improved of [false, true]) {
+  const make = () => equip(start(4, [1, 5, 3, 7, 9, 2]));
+  const ref = make(),
+    net = new Rollback(make(), [0, 1, 2, 3, 4, 5], false, 24);
+  let prev = [],
+    bytes = 0,
+    waiting = 0,
+    replayed = 0;
+  const future = new Map(),
+    last = [];
+  const schedule = (tick, i, rows) => {
+    if (!future.has(tick)) future.set(tick, []);
+    future.get(tick).push([i, rows]);
+  };
+  function receive(t) {
+    for (const [i, rows] of future.get(t) || [])
+      for (const [k, v] of rows) net.enqueue(k, i, v);
+    if (net.dirty !== Infinity) replayed += net.s.t - net.dirty;
+    net.flush();
+  }
+  for (let t = 0; t < 1200; t++) {
+    const cmds = net.humans.map((i) => {
+      const a = 1.3 * Math.sin((t + 19 * i) / 53);
+      const v = [
+        Math.sign(Math.sin((t + i * 3) / 28)),
+        Math.sign(Math.cos((t + i * 7) / 36)),
+        8 * Math.cos(a),
+        8 * Math.sin(a),
+        t % 167 === i ? rollCode : t % 47 === i ? 1 : 0,
+      ];
+      return improved ? sampleFacing(v, t, prev[i]) : facing(v);
+    });
+    prev = cmds;
+    step(ref, cmds);
+    for (let i = 1; i < 6; i++) {
+      const row = [t, cmds[i]];
+      last[i] = [...(last[i] || []), row].slice(improved ? -5 : -3);
+      const inputs = improved ? pack(last[i]) : last[i];
+      const data = JSON.stringify({ round: 1, i, inputs });
+      bytes += data.length;
+      if ((t + i * 13) % 67 >= 4)
+        schedule(
+          t + 3 + ((t * 7 + i * 13) % 4),
+          i,
+          unpack(JSON.parse(data).inputs),
+        );
+      schedule(t + 13, i, [row]);
+    }
+    receive(t);
+    net.put(t, 0, cmds[0]);
+    if (!net.advance()) waiting++;
+  }
+  for (let t = 1200; t < 1220; t++) receive(t);
+  assert.deepEqual(net.s, ref);
+  console.log({
+    improved,
+    bytes,
+    corrections: net.corrections,
+    replayed,
+    waiting,
+  });
+}
