@@ -510,7 +510,7 @@ export const ultimates = [
   [
     "Impacto Matabi",
     30,
-    "Carregue por 1 s. O próximo M1 atinge um rival com força brutal e o arremessa longe.",
+    "Carregue por 1 s. O próximo M1 atinge um rival com força brutal e o atordoa por 1 s.",
     "#ffbe61",
     0,
   ],
@@ -538,7 +538,7 @@ export const ultimates = [
   [
     "Valsa das lâminas",
     32,
-    "Espada encantada por 4 s. Mova-se para acertar até 16 cortes em um raio de 6 m.",
+    "Gire por 4 s em um raio de 6 m. Cada corte acumula sangramento até 8 vezes e renova a duração de 2 s.",
     "#acdfff",
     240,
   ],
@@ -1119,7 +1119,7 @@ export const kits = [
       "Rochedo",
       5.5,
       6,
-      "Ergue e lança uma rocha que empurra o primeiro rival atingido.",
+      "Lança uma rocha gigante de 3,2 m de diâmetro que empurra o primeiro rival.",
     ],
     [
       -4,
@@ -1232,7 +1232,7 @@ export const skies = [
   ["copse", "Bosque vivo", "Árvores ferem e desaceleram", 6],
   ["carmine", "Lua rubra", "Gotas drenam vida em um anel que se fecha", 7],
   ["blizzard", "Granizo", "Cristais resfriam numa estrela de gelo", 7],
-  ["leap", "Salto heroico", "Mire o pouso e solte para saltar", 7],
+  ["leap", "Salto heroico", "Mire o pouso e confirme com M1", 7],
 ].map(([type, name, description, seconds], i) => ({
   type,
   name,
@@ -1668,7 +1668,7 @@ function raiseWall(s, c, p, n, scale) {
   wall.team = c.team;
   wall.builder = c.seat;
   for (const t of s.cats) {
-    if (!t.hp || t.dummy) continue;
+    if (!t.hp || t.dummy || t.leap) continue;
     const contact = wallOverlap(wall, t, bodyRadius + 0.38);
     if (!contact) continue;
     const { nx, ny } = contact;
@@ -1808,10 +1808,40 @@ function returnMagic(s, c, t, p) {
 }
 export const leapTicks = 23,
   spinRadius = 6;
-export function leapPoint(c, x, y) {
-  const k = Math.max(1, Math.hypot(x, y) / 12);
-  return aim(c.x, c.y, x / k, y / k);
+export const leapHeight = (ticks) =>
+  ticks ? 3.2 * Math.sin((Math.PI * ticks) / leapTicks) : 0;
+export function leapPoint(c, x, y, s) {
+  const length = Math.hypot(x, y);
+  const k = Math.max(1, length / 12);
+  const dest = aim(c.x, c.y, x / k, y / k);
+  if (!s || !length) return dest;
+  // Project the marker onto playable terrain before takeoff. Only the
+  // destination must be clear. A jump can cross trunks and raised walls.
+  const point = { ...dest, hp: 1 };
+  for (const tree of trunks) separate(point, tree);
+  resolveWalls(s, point);
+  if (
+    Math.hypot(point.x - c.x, point.y - c.y) <= 12.000001 &&
+    Math.hypot(point.x, point.y) <= radius
+  )
+    return { x: point.x, y: point.y };
+  for (let i = 1; i <= 60; i++) {
+    const f = 1 - i / 60,
+      p = { x: c.x + (dest.x - c.x) * f, y: c.y + (dest.y - c.y) * f };
+    if (
+      !trunks.some(
+        (t) => Math.hypot(p.x - t.x, p.y - t.y) < t.size + bodyRadius,
+      ) &&
+      !s.effects.some((w) => w.type === "wall" && wallOverlap(w, p))
+    )
+      return p;
+  }
+  return { x: c.x, y: c.y };
 }
+export const mobilityE = (skin, code) =>
+  (skin === 9 && code === skyCode) ||
+  ([4, 5, 7, 9].includes(skin) && code === kits[skin][2].code);
+
 // [ticks to next M1 (including recovery), base damage, stun, displacement, follow step]
 const strings = {
   5: [
@@ -1856,6 +1886,18 @@ function metalArea(s, c, r, damage, slow) {
       continue;
     const before = t.hits;
     hit(c, t, { ids: [10], damage });
+    if (!slow && t.hits > before && t.hp) {
+      // Refresh expiry without postponing the next damage tick.
+      t.bleeds ??= {};
+      const old = t.bleeds[c.seat];
+      const stacks = Math.min(8, (old?.stacks || 0) + 1);
+      t.bleeds[c.seat] = {
+        stacks,
+        next: old?.next ?? s.t + 60,
+        until: s.t + 120,
+      };
+      t.bleed = (t.bleed || 0) + stacks - (old?.stacks || 0);
+    }
     if (slow && t.hits > before) {
       t.slow = Math.max(t.slow, slow);
       displace(c, t, 12, 0.55);
@@ -2044,7 +2086,8 @@ function launch(s, c, i, p, ax, ay, release = false) {
     return;
   }
   if (p.type === "leap") {
-    const dest = leapPoint(c, ax, ay);
+    const dest = leapPoint(c, ax, ay, s);
+    c.glide = 0;
     c.jumpX = c.x;
     c.jumpY = c.y;
     c.landX = dest.x;
@@ -2128,16 +2171,14 @@ function launch(s, c, i, p, ax, ay, release = false) {
       }
     }
     if (victim) {
-      const d = Math.hypot(victim.x - c.x, victim.y - c.y) || 1;
       const before = victim.hits;
       hit(c, victim, { ...p, damage: 58 });
       if (victim.hits === before) return;
       if (!victim.dummy) {
-        victim.glide = 0;
-        victim.stun = Math.max(victim.stun || 0, 17);
-        victim.push = 18;
-        victim.vx = ((victim.x - c.x) * 0.63) / d;
-        victim.vy = ((victim.y - c.y) * 0.63) / d;
+        victim.glide = victim.push = 0;
+        victim.pouncing = victim.bash = false;
+        victim.vx = victim.vy = 0;
+        victim.stun = Math.max(victim.stun || 0, 60);
       }
       effect(s, victim, p, "tremorArt", 3.4, 23);
       signal(victim, "Matabi!");
@@ -2771,6 +2812,21 @@ export function step(s, inputs) {
       c.sampleY = c.y;
     }
   }
+  // Process all sources before movement so tick timing is independent of seat order.
+  for (const c of s.cats) {
+    if (!c.hp || !c.bleed) continue;
+    for (const [owner, wound] of Object.entries(c.bleeds)) {
+      if (s.t === wound.next) {
+        hurt(c, wound.stacks, s.cats[owner]);
+        c.bleeds[owner] = { ...wound, next: s.t + 60 };
+      }
+      if (s.t >= wound.until) {
+        c.bleed -= wound.stacks;
+        delete c.bleeds[owner];
+      }
+      if (!c.hp) break;
+    }
+  }
   spawn(s);
   climate(s);
   for (const e of s.effects) if (e.life === 1) plantBriar(s, e);
@@ -2899,7 +2955,7 @@ export function step(s, inputs) {
     c.moving = false;
     if (c.dummy) return;
     cool(c, s.t);
-    collect(s, c);
+    if (!c.leap) collect(s, c);
     if (c.windup) {
       if (c.freeze || c.lift || c.push || c.stun || !c.hp) {
         c.windup = c.casting = 0;
@@ -3175,7 +3231,9 @@ export function step(s, inputs) {
       )
         return;
       if (
-        (magic.type === "dash" || magic.type === "leap") &&
+        (magic.type === "dash" ||
+          magic.type === "leap" ||
+          (c.fixed && mobilityE(c.skin, command))) &&
         (c.snare || c.push || c.dodge)
       )
         return;
@@ -3293,7 +3351,7 @@ export function step(s, inputs) {
       }
     }
   }
-  for (const c of s.cats) resolveWalls(s, c);
+  for (const c of s.cats) if (!c.leap) resolveWalls(s, c);
   s.shots = s.shots.filter((p) => {
     const speed = Math.hypot(p.dx, p.dy);
     if (p.turnAt && p.life === p.turnAt) {
@@ -3448,6 +3506,25 @@ export function step(s, inputs) {
     const { target } = contact;
     p.x = contact.x;
     p.y = contact.y;
+    // The enlarged rock can touch a body on the far side before its center
+    // reaches cover. Check the segment between contact and the target too.
+    if (p.type === "boulder") {
+      const dx = target.x - p.x,
+        dy = target.y - p.y;
+      const cover = intercept(s, c.team, p, dx, dy);
+      if (cover) {
+        absorb(s, cover, p.damage);
+        return false;
+      }
+      const d = Math.hypot(dx, dy);
+      if (
+        clearDistance(s, { ...p, team: c.team }, Math.atan2(dx, dy), d) + 1e-6 <
+        d
+      ) {
+        effect(s, p, p, "tremorArt", 2, 18);
+        return false;
+      }
+    }
     if (reflects(target, -p.dx, -p.dy, p)) {
       parry(s, target);
       p.i = target.seat;
@@ -3848,6 +3925,7 @@ function snapshot(s) {
     shrines: s.shrines.map(copy),
     cats: s.cats.map((c) => ({
       ...c,
+      ...(c.bleeds && { bleeds: { ...c.bleeds } }),
       resist: c.resist.slice(),
       slots: c.slots.map((slot) => ({ ...slot, uses: slot.uses.slice() })),
     })),
@@ -3939,7 +4017,20 @@ export class Rollback {
         used,
         before: {
           cats: this.s.cats.map(
-            ({ x, y, casting, form, beamAngle, glide, dodge, rolling }) => ({
+            ({
+              x,
+              y,
+              casting,
+              form,
+              beamAngle,
+              glide,
+              dodge,
+              rolling,
+              leap,
+              windup,
+            }) => ({
+              leap,
+              windup,
               glide,
               dodge,
               rolling,

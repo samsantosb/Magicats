@@ -1316,8 +1316,12 @@ test("Rochedo pushes and the charged Matabi waits for one click", () => {
   const hp = t.hp;
   fireSlot(s, 0);
   assert.ok(!c.matabi && hp - t.hp > 40);
-  advanceDuel(s, 24);
-  assert.ok(t.x > 9);
+  assert.equal(t.stun, 59);
+  assert.equal(t.push, 0);
+  for (let i = 0; i < 58; i++) step(s, [idle, [1, 0, 0, 1, 0]]);
+  assert.equal(t.x, 1);
+  step(s, [idle, [1, 0, 0, 1, 0]]);
+  assert.ok(t.x > 1);
   assert.equal(t.hits, 2);
 });
 test("Forest trees hit in pulses and slow without trapping", () => {
@@ -2008,7 +2012,12 @@ test("Knight's fourth strike slows and spinning deals 16 pulses outside melee", 
   const r = arenaDuel(9);
   step(r, [[0, 0, 6, 0, 10], idle]);
   advanceDuel(r, 240);
-  assert.equal(r.cats[1].hits, 16);
+  assert.equal(r.cats[1].hits, 16 + 3); // 16 cuts, 3 independent bleed ticks
+  assert.equal(r.cats[1].bleed, 8);
+  const hp = r.cats[1].hp;
+  advanceDuel(r, 120);
+  assert.equal(hp - r.cats[1].hp, 16);
+  assert.equal(r.cats[1].bleed, 0);
 });
 test("Held rays drain, recharge and support a simultaneous M2 with rollback", () => {
   for (const id of [2, 3]) {
@@ -2110,3 +2119,148 @@ for (const [id, times, delay, knock] of [
     assert.deepEqual(net.s, s);
   });
 }
+
+import { leapTicks, leapPoint } from "./sim.js";
+test("Heroic Leap crosses a wall in continuous steps and lands at the preview", () => {
+  const s = arenaDuel(9),
+    [c, t] = s.cats;
+  c.x = -5;
+  t.x = 6;
+  const w = {
+    type: "wall",
+    angle: Math.PI / 2,
+    x: 0,
+    y: 0,
+    size: 3,
+    life: 100,
+    total: 100,
+    hp: 40,
+    ids: [6],
+    team: 1,
+    builder: 1,
+  };
+  s.effects.push(w);
+  const dest = leapPoint(c, 10, 0, s);
+  fireSlot(s, 2, 10);
+  for (let n = 1; n <= leapTicks; n++) {
+    advanceDuel(s, 1);
+    assert.ok(Math.abs(c.x - (-5 + (10 * n) / leapTicks)) < 0.00001);
+    if (n < leapTicks) assert.equal(t.hits, 0);
+  }
+  assert.equal(c.x, dest.x);
+  assert.ok(t.slow && t.hits === 1 && !c.dodge);
+});
+test("Heroic Leap previews a safe landing inside range at walls and trunks", () => {
+  const s = arenaDuel(9),
+    [c, t] = s.cats;
+  c.x = 0;
+  c.y = 8;
+  t.x = -9;
+  const tree = leapPoint(c, 12, 0, s);
+  assert.ok(Math.hypot(tree.x, tree.y - 8) <= 12);
+  assert.ok(Math.hypot(tree.x - 12, tree.y - 8) >= 1.45 - 1e-6);
+  const w = {
+    type: "wall",
+    angle: Math.PI / 2,
+    x: 4,
+    y: 8,
+    size: 3,
+    life: 100,
+    total: 100,
+    hp: 40,
+    ids: [6],
+    team: 1,
+    builder: 1,
+  };
+  s.effects.push(w);
+  const dest = leapPoint(c, 4, 0, s);
+  assert.ok(!wallOverlap(w, dest));
+  fireSlot(s, 2, 4);
+  advanceDuel(s, leapTicks);
+  assert.ok(Math.hypot(c.x - dest.x, c.y - dest.y) < 0.0001);
+});
+test("blocked movement does not spend E or grant a stationary shield", () => {
+  for (const id of [9, 5, 7, 4]) {
+    const s = arenaDuel(id),
+      c = s.cats[0];
+    c.snare = 20;
+    fireSlot(s, 2);
+    assert.equal(c.slots[2].lock, 0);
+    assert.ok(!c.wind && !c.guard && !c.dodge && !c.glide);
+  }
+});
+test("Rochedo hit footprint matches the giant stone and preview", () => {
+  const p = arenaSpell(5, kits[5][1].code);
+  assert.equal(delivery(p).width, 2.1);
+  for (const y of [2.09, 2.11]) {
+    const s = arenaDuel(5),
+      t = s.cats[1];
+    t.y = y;
+    fireSlot(s, 1);
+    advanceDuel(s, 30);
+    assert.equal(t.hits, y < 2.1 ? 1 : 0);
+  }
+});
+test("bleed ramps on contact, ticks while escaping, then expires", () => {
+  const s = arenaDuel(9),
+    [c, t] = s.cats;
+  step(s, [[0, 0, 6, 0, 10], idle]);
+  advanceDuel(s, 1);
+  assert.equal(t.bleed, 1);
+  advanceDuel(s, 15);
+  assert.equal(t.bleed, 2);
+  const hp = t.hp,
+    score = c.dealt;
+  t.x = 13;
+  advanceDuel(s, 120);
+  assert.equal(t.hp, hp - 4);
+  assert.equal(c.dealt, score + 4);
+  assert.equal(t.bleed, 0);
+  assert.ok(!t.stun);
+});
+test("absorbed cuts do not cause bleeding", () => {
+  const s = arenaDuel(9),
+    t = s.cats[1];
+  t.guard = t.guardCap = 50;
+  t.ward = 120;
+  step(s, [[0, 0, 6, 0, 10], idle]);
+  advanceDuel(s, 16);
+  assert.ok(t.guard < 50 && !t.bleed);
+});
+test("late roll replays spinning cuts without duplicating bleed", () => {
+  const s = arenaDuel(9),
+    net = new Rollback(arenaDuel(9), [0, 1]);
+  for (let n = 0; n < 160; n++) {
+    const a = n === 0 ? [0, 0, 6, 0, 10] : idle,
+      b = n === 30 ? [1, 0, 1, 0, rollCode] : idle;
+    step(s, [a, b]);
+    net.put(n, 0, a);
+    if (n !== 30) net.put(n, 1, b);
+    if (n === 85) net.put(30, 1, [1, 0, 1, 0, rollCode]);
+    net.advance();
+  }
+  assert.deepEqual(net.s, s);
+});
+test("giant boulder cannot hit through the near face of cover", () => {
+  const s = arenaDuel(5),
+    t = s.cats[1];
+  t.x = 1;
+  const w = {
+    type: "wall",
+    angle: Math.PI / 2,
+    x: 0,
+    y: 0,
+    size: 3,
+    life: 100,
+    total: 100,
+    hp: 40,
+    ids: [6],
+    team: 1,
+    builder: 1,
+  };
+  s.effects.push(w);
+  fireSlot(s, 1);
+  advanceDuel(s, 20);
+  assert.equal(t.hits, 0);
+  assert.ok(w.hp < 40);
+});

@@ -19,6 +19,7 @@ import {
 } from "./brush";
 import {
   leapPoint,
+  airDistance,
   canMark,
   beamContact,
   waveWidth,
@@ -404,7 +405,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
       ctx.fillText("Errou", mx + u, my);
       ctx.restore();
     }
-    if (mouse && c.hp && !c.windup && !s.end) {
+    if (mouse && c.hp && !c.windup && !c.leap && !s.end) {
       const [x, y] = screen(c.x, c.y),
         ax = mouse.x - c.x,
         ay = mouse.y - c.y;
@@ -412,8 +413,33 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
         scale = c.buff === 2 ? 1.25 : 1;
       const ratio = (screen(0, 1)[1] - screen(0, 0)[1]) / u;
       const shape = delivery(magic, scale);
-      if (["leap", "mirror", "windride"].includes(magic.type)) {
-        const dest = magic.type === "leap" ? leapPoint(c, ax, ay) : c;
+      if (magic.type === "dash" || (magic.type === "ward" && c.skin === 5)) {
+        const length = clearDistance(
+          s,
+          c,
+          angle,
+          magic.type === "dash" ? airDistance : 5.4,
+        );
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(u, u * ratio);
+        ctx.rotate(Math.PI / 2 - angle);
+        ctx.strokeStyle = magic.color;
+        ctx.lineWidth = 0.1;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(length, 0);
+        ctx.stroke();
+        ctx.strokeStyle = "#fff9da";
+        ctx.beginPath();
+        ctx.moveTo(length - 0.56, -0.36);
+        ctx.lineTo(length, 0);
+        ctx.lineTo(length - 0.56, 0.36);
+        ctx.stroke();
+        ctx.restore();
+      } else if (["leap", "mirror", "windride"].includes(magic.type)) {
+        const dest = magic.type === "leap" ? leapPoint(c, ax, ay, s) : c;
         const [px, py] = screen(dest.x, dest.y);
         ctx.save();
         ctx.translate(px, py);
@@ -423,6 +449,19 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
         if (magic.type === "leap") ctx.arc(0, 0, 4.1 * u, 0, tau);
         else if (magic.type === "windride") ctx.arc(0, 0, 2.3 * u, 0, tau);
         else ctx.arc(0, 0, 2 * u, -Math.PI / 3, Math.PI / 3);
+        if (magic.type === "leap") {
+          ctx.fillStyle = "#94dbff31";
+          ctx.fill();
+          ctx.moveTo(-0.27 * u, 0);
+          ctx.lineTo(0.27 * u, 0);
+          ctx.moveTo(0, -0.27 * u);
+          ctx.lineTo(0, 0.27 * u);
+        }
+        if (magic.type === "windride") {
+          ctx.moveTo(2.9 * u, -0.4 * u);
+          ctx.lineTo(3.5 * u, 0);
+          ctx.lineTo(2.9 * u, 0.4 * u);
+        }
         ctx.strokeStyle = "#def8ff";
         ctx.lineWidth = 2;
         ctx.stroke();

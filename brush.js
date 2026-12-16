@@ -1,4 +1,4 @@
-import { wallPoint } from "./geometry.js";
+import { wallPoint, shotRadius } from "./geometry.js";
 import { zones } from "./patterns.js";
 // Closed, tapered brush strokes in screen space. Position and phase come from simulation ticks.
 import { screen } from "./art";
@@ -1091,7 +1091,11 @@ function wave(e, x, y, r, u, f, t, actor) {
 }
 export function projectile(ctx, p, u, time) {
   g = ctx;
-  const [x, y] = screen(p.x, p.y, 0.72),
+  if (p.type === "boulder") {
+    const [sx, sy] = screen(p.x, p.y);
+    oval(sx, sy, u * 1.57, u * 0.69, "#3e273859");
+  }
+  const [x, y] = screen(p.x, p.y, p.type === "boulder" ? 1.6 : 0.72),
     angle = Math.atan2(p.dy * 0.79, p.dx);
   local(x, y, angle, () => {
     const t = time * (p.type === "orb" ? 15 : 11);
@@ -1169,18 +1173,23 @@ export function projectile(ctx, p, u, time) {
       }
     }
     if (p.type === "boulder") {
-      local(0, 0, t, () => {
-        basalt(0, u * 0.62, u * 0.91, 0.3, "#da9862");
-        swirl(0, 0, u * 0.78, 1, t, u * 0.055, "#ffe1a4");
-      });
-      for (let j = 0; j < 3; j++)
+      const r = u * shotRadius(p.type);
+      for (let j = 0; j < 7; j++) {
+        const z = (j * 0.38 + time * 2) % 1;
         basalt(
-          -u * (1 + j * 0.44),
-          u * 0.29 * sin(t + j),
-          u * 0.19,
-          j,
-          "#c68a5a",
+          -r * (0.8 + z * 1.5),
+          r * (0.2 + 0.67 * sin(j * 3.8 + t * 0.45)),
+          r * (0.31 - z * 0.23),
+          j - t * 0.5,
+          "#efb760",
         );
+      }
+      local(0, 0, t * 0.44, () => {
+        oval(0, 0, r * 0.95, r * 0.94, "#513440");
+        g.scale(1.14, 0.88);
+        basalt(0, r * 0.88, r * 1.27, 0, "#ffd174");
+      });
+      swirl(0, 0, r * 1.07, 0.94, t * 0.4, u * 0.065, "#ffe1a4", 4.3);
     } else if (p.type === "orb" && p.blast) {
       glow(0, 0, u, "#66dafa");
       oval(0, 0, u * 0.53, u * 0.53, "#4e9fdc");

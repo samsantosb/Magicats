@@ -31,7 +31,9 @@ Ande com WASD, mire com o mouse e role com Espaço. Segure M1 para atacar enquan
 | Ice | Bola de gelo | Lanças de gelo | Barreira de gelo | Nevasca |
 | Metal | Corte real | Escudo espelhado | Salto heroico | Valsa das lâminas |
 
-Toque E para usar a habilidade da tabela. Segure por 0,22 s e solte para mirar a alternativa nos seguintes magos.
+Com Metal, Terra, Sangue e Vento, aperte E, mire e confirme com M1. M2 ou C cancela. Para as áreas alternativas desses gatos use Shift+E e confirme com M1. Nos demais gatos, toque E para a técnica ou segure por 0,22 s e solte para a área.
+
+As habilidades de área alternativas são as seguintes.
 
 - Blue · Chuva — Cura aliados e desacelera em arco
 - Red · Chuva de brasas — Cometas queimam em uma espiral
@@ -59,11 +61,11 @@ A recuperação do último golpe vale mesmo quando ele erra. Escudos que absorve
 - **White** · Atravesse um aliado com o feixe para curar e atingir o rival atrás dele. Asas da aurora — Forma angelical por 4 s. Renova habilidades, acelera recargas e adiciona cura ao feixe, escudo e santuário.
 - **Dark** · Use o Vórtice para reunir inimigos e faça três luas caírem sobre eles. Asas do abismo — Por 4 s, raio sem custo, luas a cada 0,8 s, +30% de dano e recargas aceleradas.
 - **Wind** · Atravesse o alvo durante a ventania e empurre-o contra os tornados. Tempestade de raios — Seis ondas de raios miram os rivais por 4 s. Cada impacto atordoa.
-- **Terra** · Cada golpe sob a couraça recompõe 4 de escudo até o máximo inicial. Impacto Matabi — Carregue por 1 s. O próximo M1 atinge um rival com força brutal e o arremessa longe.
+- **Terra** · Cada golpe sob a couraça recompõe 4 de escudo até o máximo inicial. Impacto Matabi — Carregue por 1 s. O próximo M1 atinge um rival com força brutal e o atordoa por 1 s.
 - **Forest** · Ao atravessar o bosque, o broto cria uma flor que cura aliados. Tempestade de cerejeiras — Por 7 s as cerejeiras florescem no mapa. Pétalas ferem rivais e curam aliados a cada segundo.
 - **Blood** · Atordoe com M2 antes da investida para garantir a sequência. Frenesi carmesim — Avança 11 m. Ao alcançar um rival, prende-o durante seis garradas que drenam vida.
 - **Ice** · Cerque o rival com a barreira. Três pulsos da mesma Nevasca congelam por 1,2 s. Nevasca — Tempestade de 10 m de raio na mira por 5 s. Cada terceiro pulso acertado congela por 1,2 s.
-- **Metal** · Aponte o escudo para a ameaça. Salte e use R para manter inimigos no giro. Valsa das lâminas — Espada encantada por 4 s. Mova-se para acertar até 16 cortes em um raio de 6 m.
+- **Metal** · Aponte o escudo para a ameaça. Salte e use R para manter inimigos no giro. Valsa das lâminas — Espada encantada por 4 s. Cada corte que tira vida acumula sangramento até 8 vezes por atacante. Cada acúmulo causa 1 de dano por segundo. O efeito acaba 2 s após o último corte.
 
 ### Nona Vida
 

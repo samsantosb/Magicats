@@ -16,6 +16,8 @@ import {
   canMark,
   meleeCode,
   meleeReach,
+  leapHeight,
+  mobilityE,
   pounceRange,
   rollCode,
   rollCooldown,
@@ -297,6 +299,8 @@ function emblem(id) {
   ][id];
   return `<svg viewBox="0 0 40 40" aria-hidden="true" stroke="#ffeec2" stroke-width=".82" stroke-linecap="round" stroke-linejoin="round">${drawing}<path fill="#fff9cf" stroke="none" d="M8 4L9 8L12 9L9 10L8 14L7 10L4 9L7 8Z"/></svg>`;
 }
+const aimedE = (id) => mobilityE(id, kits[id][2].code);
+const altKey = (id) => (aimedE(id) ? "Shift+E" : "Segure E");
 const keyLabel = ["M1", "M2", "E"];
 // Painted element on the primary, silhouettes of the actual actions on M2 and E.
 const signs = {
@@ -421,8 +425,12 @@ buttons("skins", classes, (i) => {
   const sky = skies[i];
   if (sky.name !== kits[i][2].name)
     $("powers").lastElementChild.innerHTML +=
-      "<br>Segure E · " + sky.name + " " + sky.seconds + "s";
-  $("powers").lastElementChild.title += " · " + sky.description;
+      "<br>" + altKey(i) + " · " + sky.name + " " + sky.seconds + "s";
+  if (aimedE(i))
+    $("powers").lastElementChild.title +=
+      " · E e clique esquerdo para confirmar";
+  if (sky.name !== kits[i][2].name)
+    $("powers").lastElementChild.title += " · " + sky.description;
   $("recipes").textContent =
     move +
     " · " +
@@ -434,8 +442,11 @@ buttons("skins", classes, (i) => {
           `${keyLabel[k]} · ${name} (${seconds}s) — ${description}`,
       )
       .join("\n");
-  $("recipes").textContent +=
-    "\nSegure E · " + sky.name + " — " + sky.description;
+  if (aimedE(i))
+    $("recipes").textContent += "\nE · Mire e confirme com M1. C cancela.";
+  if (sky.name !== kits[i][2].name)
+    $("recipes").textContent +=
+      "\n" + altKey(i) + " · " + sky.name + " — " + sky.description;
   $("spellKeys").textContent =
     classes[i][0] + " Mage · R " + u[0] + " · " + u[1] + "s";
 });
@@ -526,8 +537,20 @@ function launch(skins, humans, index, training = false) {
   );
   if (skin === 2 || skin === 3)
     primary.querySelector(".rhythm").classList.add("energy");
-  $("keys").lastElementChild.title +=
-    " · Segure E para " + skies[skin].name + " (" + skies[skin].seconds + "s)";
+  $("moveHint").textContent = aimedE(skin)
+    ? "E → M1" + (skin === 9 ? "" : " · Shift+E → M1")
+    : "Segure E · Área";
+  if (aimedE(skin))
+    $("keys").lastElementChild.title += " · E e M1 para confirmar";
+  if (skin !== 9)
+    $("keys").lastElementChild.title +=
+      " · " +
+      altKey(skin) +
+      " para " +
+      skies[skin].name +
+      " (" +
+      skies[skin].seconds +
+      "s)";
   $("special").title = ultimates[skin][2];
   $("timer").textContent = "";
   $("special").style.setProperty("--ink", ultimates[skins[me]][3]);
@@ -785,7 +808,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v33-" + code,
+  let id = "magicats-sam-v34-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -836,7 +859,8 @@ const direction = () => [
   Number(directions.has("KeyS")) - Number(directions.has("KeyW")),
 ];
 const skyRepeatMs = 650;
-const skyAiming = () => eDown !== null && performance.now() - eDown >= 220;
+const skyAiming = () =>
+  armed === skyCode || (eDown !== null && performance.now() - eDown >= 220);
 const activeSkill = () =>
   skyAiming() || repeat?.source === "KeyE" ? skies[skin] : kits[skin][selected];
 onkeydown = (e) => {
@@ -877,9 +901,17 @@ onkeydown = (e) => {
     e.preventDefault();
     cancelBasic();
     if (!cast) {
-      armed = null;
       selected = 2;
-      eDown = performance.now();
+      if (aimedE(skin)) {
+        const c = game.s.cats[me];
+        eDown = null;
+        armed = null;
+        if (!c.hp || c.slots[2].lock > 9 || (skin === 9 && c.form)) return;
+        armed = e.shiftKey && skin !== 9 ? skyCode : 2;
+      } else {
+        armed = null;
+        eDown = performance.now();
+      }
     }
     return;
   }
@@ -927,7 +959,7 @@ function world() {
 // A cursor over a visible model refers to its feet on the ground plane.
 function spellTarget() {
   const ground = world();
-  if (skyAiming() || repeat?.source === "KeyE") return ground;
+  if (skin !== 9 && (skyAiming() || repeat?.source === "KeyE")) return ground;
   if (!mouse) return ground;
   const s = game.s,
     u = screen(1, 0)[0] - screen(0, 0)[0];
@@ -976,10 +1008,14 @@ function requestSpell(index, automatic = false) {
   }
   const cmd = kits[skin][index].code;
   // Preserve a basic tap in the last 150ms of recovery.
-  const buffer = automatic ? 1 : index === 0 ? 9 : 0;
+  const buffer = automatic ? 1 : index === 0 || mobilityE(skin, cmd) ? 9 : 0;
   if (c.slots[index].lock > buffer) return;
   const magic = spell(skin, cmd);
-  if (magic.type === "dash" && (c.snare || c.dodge || c.push)) return;
+  if (
+    mobilityE(skin, cmd) &&
+    (c.snare > 9 || c.push > 9 || (skin === 9 && c.form))
+  )
+    return;
   const point = spellTarget();
   if (
     magic.type === "mark" &&
@@ -1008,7 +1044,7 @@ function repeatReady(c) {
   selected = slot === 3 ? 0 : slot;
   if (source === "KeyE") {
     cast = skyCode;
-    pendingAim = world();
+    pendingAim = skin === 9 ? spellTarget() : world();
   } else requestSpell(slot, true);
 }
 onkeyup = (e) => {
@@ -1026,7 +1062,7 @@ onkeyup = (e) => {
     const c = game.s.cats[me];
     if (!c.hp || c.freeze > 13 || c.slots[2].lock) return;
     cast = skyCode;
-    pendingAim = world();
+    pendingAim = skin === 9 ? spellTarget() : world();
   }
 };
 onblur = () => {
@@ -1070,9 +1106,31 @@ $("hud").onmousedown = (e) => {
     }
     return;
   }
+  if (e.button === 2 && (armed === 2 || armed === skyCode) && aimedE(skin)) {
+    armed = null;
+    selected = 0;
+    return;
+  }
   if (e.button === 2) armed = null;
   if (e.button === 0 && armed !== null) {
     const i = armed;
+    if ((i === 2 || i === skyCode) && aimedE(skin)) {
+      const c = game.s.cats[me];
+      heldBasic = false;
+      if (
+        cast ||
+        !c.hp ||
+        c.freeze > 13 ||
+        c.slots[2].lock > 9 ||
+        (i === 2 && (c.snare > 9 || c.push > 9 || (skin === 9 && c.form)))
+      )
+        return;
+      pendingAim = spellTarget();
+      cast = i === skyCode ? skyCode : kits[skin][2].code;
+      armed = null;
+      selected = 0;
+      return;
+    }
     armed = null;
     heldBasic = i === 0;
     castAbility(i, "mouse");
@@ -1124,6 +1182,7 @@ function tick() {
     if (
       !cast &&
       heldBasic &&
+      armed === null &&
       !rollAim &&
       !c.rolling &&
       !c.pouncing &&
@@ -1137,11 +1196,20 @@ function tick() {
       requestSpell(0, true);
       if (repeat?.slot > 0) selected = previous;
     }
+    // Keep mobility queued through the tail of rolls, impacts and recovery.
+    const mobility = mobilityE(skin, cast);
+    if (mobility && (c.snare > 9 || c.push > 9 || (skin === 9 && c.form))) {
+      cast = 0;
+      pendingAim = null;
+    }
     const basic = cast === meleeCode || cast === kits[skin][0].code;
     const fire =
       !rollAim &&
       !c.rolling &&
       !c.pouncing &&
+      (cast !== skyCode || c.slots[2].lock <= 1) &&
+      (!mobility ||
+        (!c.leap && !c.snare && !c.push && !c.dodge && c.slots[2].lock <= 1)) &&
       cast &&
       !c.freeze &&
       !c.lift &&
@@ -1473,7 +1541,7 @@ function hud(s, now) {
       }
     }
     const eButton = $("keys").lastElementChild;
-    eButton.classList.toggle("aiming", skyAiming());
+    eButton.classList.toggle("aiming", skyAiming() || armed === 2);
     eButton.querySelector("label").textContent =
       skyAiming() || repeat?.source === "KeyE" || (c.skyCast && c.slots[2].lock)
         ? skies[skin].name
@@ -1523,12 +1591,20 @@ function hud(s, now) {
         ? "Carregando · " + Math.floor((100 * (s.t - c.matabi)) / 60) + "%"
         : "M1 · Impacto Matabi pronto";
   }
+  if ((armed === 2 || armed === skyCode) && aimedE(skin)) {
+    $("combo").textContent = "M1 confirma · M2 ou C cancela";
+    $("quick").textContent =
+      armed === 2 && (c.snare || c.push)
+        ? "Movimento bloqueado"
+        : activeSkill().name + " · Mire na arena";
+  } else if (mobilityE(skin, cast))
+    $("combo").textContent = "Movimento na fila";
   if (c.channelEnd)
     $("combo").textContent =
       "Conjurando · " + ((c.channelEnd - s.t) / 60).toFixed(1) + "s";
   s.cats.forEach((b, i) => {
     let bar = $("bars").children[i],
-      [x, y] = screen(b.x, b.y, 2.88);
+      [x, y] = screen(b.x, b.y, 2.88 + leapHeight(b.leap));
     const dot = $("radar").children[i];
     dot.hidden = !b.hp;
     dot.style.left = 50 + (47 * b.x) / radius + "%";
@@ -1555,6 +1631,7 @@ function hud(s, now) {
     ]
       .filter(([k]) => b[k])
       .map(([k, name]) => name + " " + Math.ceil(b[k] / 6) / 10 + "s");
+    if (b.bleed) timers.push("Sangramento ×" + b.bleed);
     if (b.wind) timers.push("Ventania " + (b.wind / 60).toFixed(1) + "s");
     if (b.mirror) timers.push("Reflexão " + (b.mirror / 60).toFixed(1) + "s");
     if (b.fury) timers.push("Caçada " + (b.fury / 60).toFixed(1) + "s");
@@ -1637,6 +1714,7 @@ function interpolate({ s, history }, alpha) {
           c.windup && old.windup > c.windup
             ? mix(old.windup, c.windup)
             : c.windup,
+        leap: old.leap > c.leap ? mix(old.leap, c.leap) : c.leap,
         glide: old.glide > c.glide ? mix(old.glide, c.glide) : c.glide,
         dodge: old.dodge > c.dodge ? mix(old.dodge, c.dodge) : c.dodge,
         rolling:

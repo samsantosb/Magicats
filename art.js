@@ -6,6 +6,7 @@ import {
   affinity,
   rollTicks,
   liftHeight,
+  leapHeight,
   seasonAt,
   seasonTicks,
   classes,
@@ -1761,8 +1762,7 @@ export function draw(s, time) {
         body.rotation.order = "YXZ";
         if (c.skin === 9) {
           body.userData.knight(c);
-          if (c.leap)
-            body.position.y += 3.2 * Math.sin((Math.PI * c.leap) / 23);
+          if (c.leap) body.position.y += leapHeight(c.leap);
           if (c.form) body.rotation.y = ((240 - c.form) * Math.PI * 2) / 15;
           else if (c.mirror) body.rotation.y = c.mirrorAngle;
           else if (c.action === "sword" && castPose) {
@@ -1790,7 +1790,7 @@ export function draw(s, time) {
         if (c.frenzy) body.rotation.y += Math.sin(c.frenzy * 0.52) * 1.1;
         const vault = c.glide
           ? Math.sin((Math.PI * c.glide) / 10)
-          : c.dodge && !c.rolling
+          : c.dodge && !c.rolling && !c.leap
             ? Math.sin((Math.PI * c.dodge) / 11)
             : 0;
         if (vault) {

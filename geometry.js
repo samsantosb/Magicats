@@ -21,7 +21,7 @@ export const shotRadius = (type) =>
     tornado: 1.1,
     bloodball: 0.8,
     moon: 1.16,
-    boulder: 0.82,
+    boulder: 1.6,
     fireball: 0.7,
     shards: 0.21,
     root: 0.42,
