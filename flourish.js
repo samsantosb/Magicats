@@ -19,10 +19,13 @@ import {
   accents,
 } from "./brush";
 import {
+  classes,
+  grabHeight,
   leapPoint,
   liftHeight,
   leapHeight,
   beamTicks,
+  bubbleWarning,
   meteorWarning,
   airDistance,
   canMark,
@@ -41,6 +44,8 @@ import {
   sanctuaries,
   shrineRadius,
 } from "./sim";
+import { incomingShot } from "./awareness.js";
+
 import { screen } from "./art";
 const layer = document.createElement("canvas"),
   ctx = layer.getContext("2d");
@@ -214,8 +219,46 @@ function contactArt(cat, x, y, u, t, me) {
       ctx.fillStyle = rim;
       ctx.fillRect(0, 0, innerWidth, innerHeight);
     }
+    if (hurt) {
+      // Point back along the incoming trajectory, not at the cursor.
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle + Math.PI);
+      ctx.translate(Math.max(38, u * 1.6) + 10 * ease, 0);
+      ctx.globalAlpha = 0.95 * (1 - f * f);
+      ctx.fillStyle = "#ff5253";
+      ctx.strokeStyle = "#fff2cf";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(9, 0);
+      ctx.lineTo(-5, 11);
+      ctx.lineTo(-1, 0);
+      ctx.lineTo(-5, -11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.translate(cx, cy);
     ctx.globalAlpha = (1 - f) ** 0.72;
+    if (own) {
+      ctx.save();
+      ctx.rotate(Math.PI / 4);
+      for (let k = 0; k < 4; k++) {
+        ctx.rotate(Math.PI / 2);
+        const d = (cat.impactHeavy ? 15 : 10) + 10 * (1 - ease);
+        ctx.beginPath();
+        ctx.moveTo(d, 0);
+        ctx.lineTo(d + (cat.impactHeavy ? 17 : 10), 0);
+        ctx.strokeStyle = "#5e2c20";
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.strokeStyle = "#fff1a1";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (!hurt) ctx.globalAlpha *= 0.4;
     halo(0, 0, r * (1.25 + f), tone);
     ctx.rotate(angle);
     const blade = cat.impactKind === "slash",
@@ -311,10 +354,11 @@ function contactArt(cat, x, y, u, t, me) {
     if (dt < 0 || dt >= 53) continue;
     const p = dt / (n.periodic ? 33 : 53),
       mine = n.source === me;
+    if (!mine && cat.seat !== me) continue;
     if (p >= 1) continue;
-    const side = x > innerWidth - 203 ? -1 : 1;
+    const side = x > innerWidth - 195 ? -1 : x < 195 || mine ? 1 : -1;
     const lane = n.seq % 3;
-    const size = n.periodic ? 16 : (mine ? 31 : 24) + (n.heavy ? 7 : 0);
+    const size = n.periodic ? 16 : (mine ? 31 : 28) + (n.heavy ? 7 : 0);
     const pop = 1 + 0.33 * Math.sin(Math.PI * Math.min(1, dt / 12));
     const xx =
       x + side * (Math.max(40, 1.3 * u) + Math.min(1, p * 4) * 42 + lane * 39);
@@ -329,7 +373,7 @@ function contactArt(cat, x, y, u, t, me) {
     ctx.strokeStyle = "#361728";
     ctx.shadowColor = "#281726aa";
     ctx.shadowOffsetY = 3;
-    const digits = String(n.amount);
+    const digits = mine ? String(n.amount) : "−" + n.amount;
     ctx.strokeText(digits, 0, 0);
     ctx.shadowOffsetY = 0;
     const fill = ctx.createLinearGradient(0, -size * 0.8, 0, 0);
@@ -340,7 +384,7 @@ function contactArt(cat, x, y, u, t, me) {
     ctx.fillText(digits, 0, 0);
     ctx.restore();
   }
-  if (block >= 0 && block < 30) {
+  if (block >= 0 && block < 30 && (cat.seat === me || cat.blockSource === me)) {
     const shield = cat.blockKind === "shield",
       label = shield ? "Escudo " + cat.blockAmount : "Esquiva";
     ctx.globalAlpha = Math.min(1, (30 - block) / 12);
@@ -441,7 +485,7 @@ function collisionArt(s) {
     // Persistent fields can be visible for many frames between damage pulses.
     const pulseAge =
       e.type === "bubble"
-        ? 27
+        ? bubbleWarning
         : e.type === "comet"
           ? meteorWarning
           : e.type === "whiteout"
@@ -474,6 +518,104 @@ function collisionArt(s) {
   for (const c of s.cats)
     if (c.hp) disc(c, bodyRadius, c.dodge ? "#ffffff" : "#50ecff");
   ctx.restore();
+}
+function edgeWarnings(s, me) {
+  const hero = s.cats[me];
+  if (!hero?.hp || s.end) return;
+  const w = innerWidth,
+    h = innerHeight,
+    used = [];
+  function mark(obj, text, urgent, ally = false) {
+    const [x, y] = screen(obj.x, obj.y, 1);
+    if (x >= 0 && x < w && y >= 0 && y < h) return;
+    const dx = x - w / 2,
+      dy = y - h / 2;
+    const k = Math.min(
+      (w / 2 - 60) / Math.abs(dx),
+      (h / 2 - 46) / Math.abs(dy),
+    );
+    let px = w / 2 + dx * k,
+      py = h / 2 + dy * k;
+    const side = px < 62 || px > w - 62;
+    const floor = Math.max(80, h - (Math.abs(px - w / 2) < 300 ? 174 : 125));
+    const top = px < 170 ? Math.min(h * 0.38, 218) : px > w - 316 ? 85 : 104;
+    py = Math.max(top, Math.min(floor, py));
+    const offset = [0, 1, -1, 2, -2, 3, -3].find((n) => {
+      const a = px + (side ? 0 : n * 103),
+        b = py + (side ? n * 29 : 0);
+      return (
+        a >= 54 &&
+        a <= w - 54 &&
+        b >= top &&
+        b <= floor &&
+        !used.some(
+          ([cx, cy]) => Math.abs(cx - a) < 102 && Math.abs(cy - b) < 28,
+        )
+      );
+    });
+    if (offset == null) return;
+    if (side) py += offset * 29;
+    else px += offset * 103;
+    used.push([px, py]);
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.fillStyle = urgent ? "#84213bee" : "#152b36e8";
+    ctx.strokeStyle = urgent ? "#ffdd92" : ally ? "#97edd5" : "#ffb294";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-44, -11, 88, 22, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = urgent ? "#fff7d2" : "#fff5de";
+    ctx.font = "bold 12px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText(text, 0, 4, 80);
+    const angle = Math.atan2(y - py, x - px);
+    ctx.rotate(angle);
+    ctx.translate(
+      Math.min(45 / Math.abs(Math.cos(angle)), 12 / Math.abs(Math.sin(angle))),
+      0,
+    );
+    ctx.beginPath();
+    ctx.moveTo(9, 0);
+    ctx.lineTo(0, -5);
+    ctx.lineTo(0, 5);
+    ctx.closePath();
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.fill();
+    ctx.restore();
+  }
+  for (const p of s.shots) {
+    const [x, y] = screen(p.x, p.y, 1);
+    if ((x < 0 || x > w || y < 0 || y > h) && incomingShot(s, me, p)) {
+      mark(p, "⚠ Projétil", true);
+      break;
+    }
+  }
+  for (const ally of [false, true])
+    for (const c of s.cats) {
+      if (!c.hp || c.seat === me || (hero.team === c.team) !== ally) continue;
+      const targeting =
+        c.channelEnd &&
+        s.effects.some(
+          (e) =>
+            e.type === "lances" &&
+            e.owner === c.seat &&
+            e.target === me &&
+            e.release === c.channelEnd,
+        );
+      const label = c.dummy ? "Treino" : classes[c.skin][0];
+      mark(
+        c,
+        (targeting ? "⚠ " : "") +
+          label +
+          " · " +
+          Math.round(Math.hypot(hero.x - c.x, hero.y - c.y)) +
+          "m",
+        targeting,
+        ally,
+      );
+    }
 }
 export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
   const density = Math.min(
@@ -593,45 +735,17 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
     }
     for (const p of s.shots) projectile(ctx, p, u, t);
     accents(ctx, s, u, sub);
+    edgeWarnings(s, me);
     for (const cat of s.cats) {
       const [x, y] = screen(
         cat.x,
         cat.y,
         1 +
+          grabHeight(cat, sub) +
           leapHeight(cat.leap) +
           (cat.lift ? liftHeight(cat.lift, cat.twister) : 0),
       );
       contactArt(cat, x, y, u, s.t + sub, me);
-      // A long roll can carry a duelist beyond the viewport in one quarter second.
-      if (
-        cat.hp &&
-        cat.seat !== me &&
-        s.cats.length === 2 &&
-        !s.practice &&
-        (x < 0 || x > innerWidth || y < 0 || y > innerHeight)
-      ) {
-        const dx = x - innerWidth / 2,
-          dy = y - innerHeight / 2;
-        const k = Math.min(
-          (innerWidth / 2 - 25) / Math.abs(dx),
-          (innerHeight / 2 - 33) / Math.abs(dy),
-        );
-        ctx.save();
-        ctx.translate(innerWidth / 2 + dx * k, innerHeight / 2 + dy * k);
-        ctx.rotate(Math.atan2(dy, dx));
-        ctx.beginPath();
-        ctx.moveTo(13, 0);
-        ctx.lineTo(-7, -9);
-        ctx.lineTo(-3, 0);
-        ctx.lineTo(-7, 9);
-        ctx.closePath();
-        ctx.strokeStyle = "#402038";
-        ctx.lineWidth = 4;
-        ctx.stroke();
-        ctx.fillStyle = "#ff907b";
-        ctx.fill();
-        ctx.restore();
-      }
       if (!cat.hp) continue;
       if (cat.reactionTime || cat.healTime) {
         ctx.save();

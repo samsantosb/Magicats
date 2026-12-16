@@ -1882,7 +1882,7 @@ export function draw(s, time, sub = 0) {
       const age = s.t + sub - c.impactAt;
       const flash =
         age >= 0 &&
-        age < (c.impactHeavy ? 4 : 2.5) &&
+        age < (c.impactHeavy ? 6 : 3.5) &&
         c.impactKind !== "beam" &&
         !c.rolling &&
         !c.leap;
@@ -1897,10 +1897,10 @@ export function draw(s, time, sub = 0) {
           : null,
       );
       const kick =
-        age >= 0 && age < 13
+        age >= 0 && age < 16
           ? (c.impactHeavy ? 1.12 : c.impactKind === "beam" ? 0.38 : 0.7) *
             Math.cos(age * 0.32) *
-            Math.pow(1 - age / 13, 2)
+            Math.pow(1 - age / 16, 2)
           : 0;
       body.userData.animate(time + i, a.userData.run, castPose, kick);
       if (!c.dummy) {

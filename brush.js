@@ -9,6 +9,7 @@ import {
   beamTicks,
   lanceWindup,
   lanceGap,
+  bubbleWarning,
   meteorWarning,
   affinity,
   ultimates,
@@ -1521,7 +1522,7 @@ function weatherArt(e, age, x, y, u, r) {
   }
   if (e.type === "bubble" || e.type === "fountain") {
     const well = e.type === "fountain",
-      a = well ? ((age + 15) % 30) / 30 : Math.min(1, age / 27);
+      a = well ? ((age + 15) % 30) / 30 : Math.min(1, age / bubbleWarning);
     oval(x, y, r, r * 0.79, well ? "#52ddcb48" : "#54aee362");
     for (let j = 0; j < 3; j++)
       swirl(x, y, r, 0.79, t + (j * tau) / 3, u * 0.091, paper, 2.32);

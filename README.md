@@ -26,7 +26,7 @@ Rode `node trios.mjs` para comparar 36 composições em 1.260 partidas espelhand
 
 ## Controles e habilidades
 
-Ande com WASD, mire com o mouse e role 10,5 m em 15 frames com Espaço. Segure M1 para atacar enquanto usa M2, E e R. O básico volta assim que a recuperação permite. White pode manter o feixe durante outras habilidades. Golpes diretos causam uma breve interrupção, com proteção contra interrupções em cadeia. Depois de atacar, há um intervalo curto antes de poder rolar.
+Ande com WASD, mire com o mouse e role 10,5 m em 15 frames com Espaço, com recarga de 1,3 s. No x1, a autocura das habilidades de Água, Luz e Floresta recebe uma redução de 12% com arredondamento acumulado. Treino, equipes e itens mantêm a cura integral. Segure M1 para atacar enquanto usa M2, E e R. O básico volta assim que a recuperação permite. White pode manter o feixe durante outras habilidades. Golpes diretos causam uma breve interrupção, com proteção contra interrupções em cadeia. Depois de atacar, há um intervalo curto antes de poder rolar.
 
 | Mago | M1 | M2 | E | R |
 | --- | --- | --- | --- | --- |
@@ -112,7 +112,7 @@ Use `node pacing.mjs --matchups` para medir os 21 confrontos entre corpo a corpo
 
 ### Leitura dos acertos
 
-Números dourados mostram seu dano no HP e os avermelhados mostram as outras fontes. Escudo aparece em azul. O placar mostra o dano acumulado e o DPS médio desde o primeiro dano no HP, com mínimo de um segundo. A absorção do escudo é contada à parte.
+Números dourados mostram seu dano no HP e os vermelhos mostram o HP que você perdeu. O resumo lateral separa as trocas por adversário e agrupa acertos consecutivos em até meio segundo. Uma faixa clara na barra mostra a perda recente. As bordas indicam a direção e distância dos gatos e alertam sobre projéteis em rota de colisão. Escudo aparece em azul. O placar mostra o dano acumulado e o DPS médio desde o primeiro dano no HP, com mínimo de um segundo. A absorção do escudo é contada à parte.
 
 O ataque básico tem assistência curta de mira até 1,8 unidade do cursor, limitada a 10 graus e com visão livre. Segurar o botão atualiza a mira até o disparo. Os bots usam uma posição observada há 100 a 183 ms para mirar o básico após os primeiros quadros e têm um pequeno desvio angular. A colisão continua igual para todos.
 
@@ -122,7 +122,7 @@ White canaliza o feixe enquanto M1 estiver pressionado. A barra cheia dura 3 s e
 
 Aperte Espaço nos últimos 100 ms de uma restrição para guardar uma rolagem. A direção fica definida no momento do comando. C cancela a fila. Abaixo do HP dos outros jogadores, ↝ mostra a recarga da rolagem e ✓ indica que aquela recarga terminou. Outros efeitos, como congelamento, ainda podem impedir o uso.
 
-O aviso vermelho destaca o impacto mais próximo de lanças, meteoros, raios da tempestade, bolha, salto e finalizadores que ameaçam a posição atual. O som de alerta tem prioridade sobre ataques básicos. Configure o volume dos efeitos em **Como jogar**. A música do YouTube tem controle independente. Alvorada no Bosque e Corrida dos Espinhos são faixas originais. A primeira interação libera o áudio. O painel Música permite ouvir cada faixa e regular o volume. A partitura e o renderizador estão em soundtrack/score.py.
+O aviso vermelho destaca o impacto mais próximo de lanças, meteoros, raios da tempestade, bolha, salto e finalizadores que ameaçam a posição atual. O som de alerta tem prioridade sobre ataques básicos. Configure o volume dos efeitos em **Como jogar**. A música do YouTube tem controle independente. Alvorada no Bosque e Corrida dos Espinhos são faixas originais. A primeira interação libera o áudio. O painel Música permite ouvir cada faixa e regular o volume. A partitura e o renderizador estão em soundtrack/score.py. O banco de 23 efeitos usa camadas de ruído filtrado, ressonância e reverberação curta. Recrie public/combat.ogg com python soundtrack/foley.py (NumPy, SciPy e FFmpeg com libopus).
 
 Lanças de Fogo leva 0,75 s para conjurar e tem recarga de 10 s. Dano e controle não interrompem as cinco lanças. A própria rolagem cancela a preparação. O alvo pode esquivar dos impactos ou usar uma barreira. Lanças de Gelo continua sujeita a interrupção por dano. As lanças e a chuva de pedras escolhem o alvo visível mais próximo da mira. Dano direto que tira vida interrompe Gelo, Terra e finalizadores em preparo. Durante a superarmadura, dano e golpes fatais continuam valendo.
 

@@ -64,7 +64,7 @@ export const builds = [
     style: "Marés",
     difficulty: 2,
     plan: "Alinhe o tsunami para curar e empurrar com uma onda. A bolha exige prever o próximo passo do rival.",
-    hp: 239,
+    hp: 275,
     def: 12,
     speed: 99,
     power: 101,
@@ -76,7 +76,7 @@ export const builds = [
     style: "Incendiário",
     difficulty: 1,
     plan: "As lanças miram sozinhas e resistem a interrupções. Use a barreira para fechar a saída.",
-    hp: 218,
+    hp: 251,
     def: 6,
     speed: 102,
     power: 106,
@@ -88,7 +88,7 @@ export const builds = [
     style: "Curandeiro",
     difficulty: 1,
     plan: "O escudo protege o time sem precisar mirar. Use o raio para curar um aliado e atingir quem está atrás.",
-    hp: 228,
+    hp: 262,
     def: 10,
     speed: 100,
     power: 97,
@@ -100,7 +100,7 @@ export const builds = [
     style: "Explosão",
     difficulty: 1,
     plan: "Os mísseis perseguem o alvo. Mantenha distância e use o vórtice quando alguém se aproximar.",
-    hp: 202,
+    hp: 232,
     def: 6,
     speed: 101,
     power: 80,
@@ -112,7 +112,7 @@ export const builds = [
     style: "Flanqueador",
     difficulty: 3,
     plan: "A rajada exige controle fino. Empurre o rival para o tornado e deixe uma rota de fuga.",
-    hp: 228,
+    hp: 262,
     def: 8,
     speed: 114,
     power: 110,
@@ -124,7 +124,7 @@ export const builds = [
     style: "Guardião",
     difficulty: 3,
     plan: "O bastão bate forte, mas o último golpe demora. Espere a esquiva do rival antes de agarrar.",
-    hp: 257,
+    hp: 296,
     def: 20,
     speed: 96,
     power: 88,
@@ -136,7 +136,7 @@ export const builds = [
     style: "Domínio de área",
     difficulty: 3,
     plan: "Antecipe a luta e plante o bosque. Marque o alvo dos guardiões com M1 ou atravesse o bosque para curar.",
-    hp: 232,
+    hp: 267,
     def: 9,
     speed: 103,
     power: 100,
@@ -148,7 +148,7 @@ export const builds = [
     style: "Duelista",
     difficulty: 2,
     plan: "As garras curam de perto. Espere o rival rolar antes de teleportar para as costas dele.",
-    hp: 240,
+    hp: 276,
     def: 15,
     speed: 114,
     power: 104,
@@ -160,7 +160,7 @@ export const builds = [
     style: "Controle",
     difficulty: 1,
     plan: "A bola de gelo desacelera e facilita o próximo acerto. Use a barreira para manter distância.",
-    hp: 250,
+    hp: 288,
     def: 14,
     speed: 96,
     power: 94,
@@ -172,7 +172,7 @@ export const builds = [
     style: "Iniciador",
     difficulty: 2,
     plan: "Mire o salto para desacelerar o grupo. Reflita os disparos na hora certa e entre no giro.",
-    hp: 268,
+    hp: 308,
     def: 20,
     speed: 101,
     power: 99,
@@ -285,7 +285,7 @@ function impact(t, kind, amount, source, spell) {
         spell.swing === chainSize(source.skin));
     // Copy on write: older rollback snapshots must keep the previous list.
     t.numbers = [
-      ...(t.numbers || []).filter((n) => t.tick - n.tick < 53).slice(-11),
+      ...(t.numbers || []).filter((n) => t.tick - n.tick < 90).slice(-23),
       {
         tick: t.tick,
         amount,
@@ -323,6 +323,7 @@ function impact(t, kind, amount, source, spell) {
     t.blockAngle = Math.atan2(source.x - t.x, source.y - t.y);
     t.blockAt = t.tick;
     t.blockKind = kind;
+    t.blockSource = source.seat;
     t.blockAmount = amount;
   }
 }
@@ -721,7 +722,7 @@ export const rollCode = 30,
   rollDistance = 10.5,
   airDistance = 7.5,
   rollTicks = 15,
-  rollCooldown = 60;
+  rollCooldown = 78;
 export const meleeCode = 20,
   meleeReach = 4.7,
   meleeHalfAngle = 1.1;
@@ -876,8 +877,7 @@ function special(s, c, i, ax, ay) {
     let best = Infinity;
     for (const t of s.cats) {
       const dx = t.x - c.x,
-        dy = t.y - c.y,
-        d = Math.hypot(dx, dy);
+        dy = t.y - c.y;
       if (!canMark(s, c, t, 13) || t.captive != null) continue;
       const score = Math.hypot(dx - ax, dy - ay);
       if (score < best) {
@@ -1116,6 +1116,12 @@ function crush(s, c) {
 }
 
 function restore(t, amount, source) {
+  // Carry fractions between small healing pulses without floating-point drift.
+  if (t.duelSupport && source === t && t.hp && t.hp < t.max && amount > 0) {
+    const units = amount * 88 + (t.healRemainder ?? 50);
+    t.healRemainder = units % 100;
+    amount = Math.floor(units / 100);
+  }
   const healed = Math.min(t.max - t.hp, amount);
   if (healed <= 0 || !t.hp) return;
   if (source && source !== t && source.team === t.team)
@@ -1387,7 +1393,7 @@ export const kits = [
       "Bolha",
       6,
       7,
-      "Suspende rivais por 1,5 s após um aviso de 0,45 s. Raio de 4,5 m.",
+      "Suspende rivais por 1,5 s após um aviso de 0,6 s. Raio de 4,5 m.",
     ],
     [
       -3,
@@ -1805,6 +1811,8 @@ export function selectTarget(s, c, point, range, visible = () => true) {
 export function equip(state) {
   for (const c of state.cats) {
     c.fixed = true;
+    c.duelSupport =
+      state.mode === 0 && !state.practice && builds[c.skin].role === "Support";
     if (isRay(c)) c.energy = 180;
     c.slots.length = kits[c.skin].length;
   }
@@ -1964,7 +1972,7 @@ function finisherHit(c, t, p) {
     case 3:
       if (c.lastPulseBonus === p.born) return;
       c.lastPulseBonus = p.born;
-      if (c.skin === 2) restore(c, 2);
+      if (c.skin === 2) restore(c, 2, c);
       else if (!c.form) c.slots[1].lock = Math.max(0, c.slots[1].lock - 18);
       break;
     case 4:
@@ -2098,7 +2106,7 @@ function hit(c, t, p) {
     if (c.fixed && c.skin === 3) {
       for (const slot of c.slots.slice(1))
         slot.lock = Math.max(0, slot.lock - 21);
-    } else c.hp = Math.min(c.max, c.hp + 3);
+    } else restore(c, 3, c);
     c.proc = 60;
   }
   if (c.fixed) {
@@ -2181,7 +2189,7 @@ function hit(c, t, p) {
   if (c.skin === 7)
     restore(c, Math.round(dealt * (c.form ? 0.55 : c.fury ? 0.45 : 0.25)));
   if ((c.form && c.skin === 2 && (!c.fixed || p.basic)) || p.beam)
-    restore(c, Math.round(dealt * (p.beam ? 0.3 : c.fixed ? 0.2 : 0.35)));
+    restore(c, Math.round(dealt * (p.beam ? 0.3 : c.fixed ? 0.2 : 0.35)), c);
   t.tint = p.color || colors[p.ids[0]];
 }
 // Separate read-only targeting from real impacts. Only a committed spell
@@ -2321,7 +2329,7 @@ function beamInput(s, c, i, ax, ay) {
   }
 }
 function launchMoon(s, c, p, angle) {
-  const speed = 0.49;
+  const speed = 0.43;
   s.shots.push({
     ...p,
     i: c.seat,
@@ -2331,7 +2339,7 @@ function launchMoon(s, c, p, angle) {
     dy: speed * Math.cos(angle),
     born: s.t,
     remaining: 72,
-    life: 148,
+    life: Math.ceil(72 / speed),
   });
 }
 
@@ -2408,7 +2416,7 @@ export const mobilityE = (skin, code) =>
   ([4, 9].includes(skin) && code === kits[skin][2].code);
 
 // [ticks to next M1 (including recovery), base damage, stun, displacement, follow step]
-const claw = [15, 8, 4, 0.08, 1.1];
+const claw = [15, 8, 0, 0, 1.1];
 const strings = {
   5: [
     [18, 7, 9, 0.23, 1.25],
@@ -2583,6 +2591,7 @@ function traceBeam(s, e) {
 }
 function missileSpeed(c, p) {
   return (
+    (c.fixed ? 0.87 : 1) *
     (p.type === "tornado"
       ? 0.26
       : p.type === "gustshot"
@@ -2591,7 +2600,8 @@ function missileSpeed(c, p) {
           ? 0.62
           : p.type === "shards"
             ? 0.53
-            : 0.42) * (c.buff === 2 ? 1.25 : 1)
+            : 0.42) *
+    (c.buff === 2 ? 1.25 : 1)
   );
 }
 export function assistBasic(s, c, ground) {
@@ -2748,7 +2758,9 @@ function launch(s, c, i, p, ax, ay, release = false) {
       });
       if (!move || t.hits === before) continue;
       if (sequence && swing === sequence.length - 1) c.meleeLink = s.t;
-      displace(c, t, move[2], move[3]);
+      // Rapid claws use ordinary hitstun and its immunity window. A tiny push
+      // on every claw used to cancel enemy movement even during that window.
+      if (!rapid) displace(c, t, move[2], move[3]);
       if (c.skin === 9 && swing === 4) t.slow = Math.max(t.slow, 48);
       if (x * dx + y * dy > d * 0.75) nearest = Math.min(nearest, d);
       if (sequence && swing === sequence.length) {
@@ -2801,7 +2813,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
       p,
       p.type,
       (bubble ? 4.5 : 4.6) * scale,
-      bubble ? 44 : 241,
+      bubble ? bubbleWarning + 17 : 241,
     );
     Object.assign(s.effects.at(-1), { owner: i, damage: p.damage });
     return;
@@ -3239,7 +3251,12 @@ export function imminent(s, me) {
       e.target === me &&
       attacker.channelEnd === e.release
     )
-      warn("Lanças", e.release - s.t, e.owner, attacker.x);
+      warn(
+        e.stones ? "Pedras" : "Lanças",
+        e.release - s.t,
+        e.owner,
+        attacker.x,
+      );
     if (
       !["comet", "bubble", "leap"].includes(e.type) ||
       Math.hypot(e.x - c.x, e.y - c.y) > e.size + bodyRadius
@@ -3247,7 +3264,7 @@ export function imminent(s, me) {
       continue;
     if (e.type === "comet")
       warn(e.electric ? "Raio" : "Meteoro", meteorWarning - age, e.owner, e.x);
-    if (e.type === "bubble") warn("Bolha", 27 - age, e.owner, e.x);
+    if (e.type === "bubble") warn("Bolha", bubbleWarning - age, e.owner, e.x);
     if (e.type === "leap") warn("Salto", leapTicks - age, e.owner, attacker.x);
   }
   for (const a of s.cats) {
@@ -3345,7 +3362,8 @@ export const liftHeight = (t, twister = false) =>
   Math.max(0, Math.min(1, t / 10, ((twister ? 72 : 91) - t) / 10));
 export const lanceWindup = 45,
   lanceGap = 7,
-  meteorWarning = 31;
+  bubbleWarning = 36,
+  meteorWarning = 42;
 function interruptLances(c) {
   c.channelEnd = 0;
   c.casting = 0;
@@ -3390,7 +3408,7 @@ function elementalTick(s, e) {
     c = s.cats[e.owner];
   if (e.type === "bubble" || e.type === "fountain") {
     const bubble = e.type === "bubble";
-    if (bubble ? age !== 27 : age % 30 !== 15) return;
+    if (bubble ? age !== bubbleWarning : age % 30 !== 15) return;
     for (const t of s.cats) {
       if (
         !t.hp ||
@@ -3753,7 +3771,8 @@ export function step(s, inputs) {
       s.effects.at(-1).owner = i;
     }
     const v =
-      ((builds[c.skin].speed / 100) *
+      ((c.fixed ? 0.9 : 1) *
+        (builds[c.skin].speed / 100) *
         (c.channelEnd
           ? 0.25
           : c.windup
@@ -3957,7 +3976,7 @@ export function step(s, inputs) {
         const finisher = advanceChain(c, s.t);
         if (c.chain === 2) c.linkCast = s.t;
         c.resetChain = s.t + ticks + (finisher ? 0 : 36);
-        const speed = c.form ? 0.68 : 0.51;
+        const speed = c.form ? 0.6 : 0.45;
         s.shots.push({
           ...magic,
           type: "missile",
@@ -4072,7 +4091,7 @@ export function step(s, inputs) {
         }
         if (index > 0 && !magic.lances) {
           c.recoil = 14;
-          c.cd = c.recovery = Math.max(c.cd, transformed(c) ? 21 : 28);
+          c.cd = c.recovery = Math.max(c.cd, transformed(c) ? 24 : 34);
         }
         if (magic.type === "fury" || (magic.type === "ward" && c.skin === 5)) {
           c.recoil = 0;

@@ -15,7 +15,13 @@ import {
   magePortrait,
 } from "./breeds.js";
 import { delivery, clearDistance, bodyRadius } from "./geometry.js";
-import { imminent, rollWait, placePlates } from "./awareness.js";
+import {
+  exchange,
+  recentLoss,
+  imminent,
+  rollWait,
+  placePlates,
+} from "./awareness.js";
 import { setupAudio, resetSounds, sounds } from "./audio";
 import {
   seasons,
@@ -479,7 +485,7 @@ buttons("skins", classes, (i) => {
   $("traits").innerHTML = "<b>" + b.style + "</b> · " + b.plan;
   $("stats").innerHTML = [
     ["Dano", b.power, 120, "%", "#ff9572"],
-    ["Vida", b.hp, 270, "", "#f36b82"],
+    ["Vida", b.hp, 310, "", "#f36b82"],
     ["Defesa", b.def, 20, "%", "#8dcfff"],
     ["Movimento", b.speed, 120, "%", "#91edbc"],
     ["Especial", specialScore(i), 10, "/10", "#ffe090"],
@@ -942,7 +948,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v45-" + code,
+  let id = "magicats-sam-v46-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1465,6 +1471,21 @@ function hud(s, now) {
         : ids.map((id) => elements[id]).join(" · ") + " +12%";
     $("health").style.setProperty("--level", (100 * c.hp) / c.max + "%");
     $("health").classList.toggle("critical", c.hp / c.max < 0.25);
+    exchange(s, me).forEach((row, side) => {
+      const line = $("exchange").children[side];
+      line.hidden = !row || finished;
+      if (line.hidden) return;
+      const other = s.cats[row.other],
+        name = !other
+          ? "Arena"
+          : other.dummy
+            ? "Espantalho"
+            : classes[other.skin][0];
+      line.querySelector("b").textContent = (side ? "−" : "") + row.amount;
+      line.querySelector("span").textContent =
+        name + (row.count > 1 ? " · " + row.count + " hits" : "");
+      line.style.opacity = Math.min(1, (90 - s.t + row.tick) / 18);
+    });
     $("vital").textContent = c.hp + " / " + c.max;
     const wait = rollWait(c);
     $("roll").textContent = rollAim
@@ -1962,6 +1983,10 @@ function hud(s, now) {
               : b.slow
                 ? " ↓"
                 : "");
+    bar.style.setProperty(
+      "--trail",
+      ((b.hp + recentLoss(b, s.t)) * 100) / b.max + "%",
+    );
     bar.querySelector("i").style.cssText =
       "width:" +
       (b.hp * 100) / b.max +

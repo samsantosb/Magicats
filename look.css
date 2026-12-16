@@ -1552,3 +1552,10 @@ main {
  #lobby #title{font-size:21px}
  #lobby #title span {font-size:11px;padding:3px 5px}
 }
+#bars .bar div {background:linear-gradient(to right,#ffebb3 var(--trail),#372836 var(--trail))}
+#exchange {position:absolute;right:16px;bottom:24px;display:grid;gap:5px;pointer-events:none;text-align:left}
+#exchange div:not([hidden]) {--accent:#ffe296;display:grid;grid-template-columns:1fr auto;gap:1px 12px;align-items:center;min-width:150px;padding:6px 12px;background:linear-gradient(105deg,#162430eb,#192532cf);border-left:3px solid var(--accent);border-radius:5px 13px 13px 5px;font:650 12px system-ui;color:var(--accent)}
+#exchange div:last-child:not([hidden]) {--accent:#ff9e8d}
+#exchange b{grid-column:2;grid-row:1/3;font:bold 23px Georgia}
+#exchange span{color:#fff5dc;font:12px system-ui}
+@media(max-width:925px){#exchange{bottom:165px;right:6px;transform:scale(.85);transform-origin:right bottom}}

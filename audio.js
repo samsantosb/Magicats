@@ -5,7 +5,8 @@ const gates = new Map();
 let scale = 1,
   priority = 0;
 // Audio lives outside rollback. Track cast ticks and damage counters, never object identity.
-let ac,
+let palette,
+  ac,
   bus,
   noise,
   enabled = true,
@@ -16,6 +17,16 @@ function wake() {
   if (!window.AudioContext) return;
   if (!ac) {
     ac = new AudioContext();
+    if (ac.decodeAudioData)
+      fetch("/combat.ogg")
+        .then((r) => r.arrayBuffer())
+        .then((data) => ac.decodeAudioData(data))
+        .then((buffer) => {
+          palette = buffer;
+        })
+        .catch(() => {
+          /* use synthesized fallback */
+        });
     bus = ac.createGain();
     bus.gain.value = enabled ? volume * 0.65 : 0;
     const limiter = ac.createDynamicsCompressor();
@@ -106,7 +117,7 @@ export function setupAudio(button) {
     button.setAttribute("aria-pressed", String(enabled));
   };
   addEventListener("click", (e) => {
-    if (e.target.closest("button")) voice(630, 970, 0.13, 0.14);
+    if (e.target.closest("button")) sample(21, 0.17, 1, 0, 0.12);
   });
   return () => ac;
 }
@@ -117,145 +128,95 @@ export function resetSounds() {
   gates.clear();
   notes([392, 587], 0.08, 0.1);
 }
-const pitch = [330, 196, 660, 147, 494, 110, 392, 247, 554, 440];
+// Each slot includes a silent guard; allow pitch variation without
+// playing into its neighbour. Never allocate an audio graph during replay.
+function sample(slot, gain, rate, pan, length = 0.775, delay = 0) {
+  if (!enabled || !ac || ac.state !== "running") return;
+  if (!palette) {
+    const f =
+      [
+        440, 180, 610, 155, 830, 160, 320, 1320, 2100, 1220, 1230, 1330, 1530,
+        220, 240, 250, 870, 560, 98, 660, 780, 370, 180,
+      ][slot] || 340;
+    voice(f, f * 0.68, Math.min(0.23, length), gain * 0.5, "noise", delay, pan);
+    return;
+  }
+  const now = ac.currentTime;
+  pending = pending.filter((t) => t > now);
+  if (pending.length >= (priority >= 8 ? 11 : priority >= 5 ? 9 : 6)) return;
+  const source = ac.createBufferSource(),
+    env = ac.createGain(),
+    panner = ac.createStereoPanner();
+  const start = now + delay,
+    end = start + length / rate;
+  source.buffer = palette;
+  source.playbackRate.value = rate;
+  panner.pan.value = pan;
+  env.gain.setValueAtTime(gain * scale, start);
+  env.gain.setValueAtTime(gain * scale, end - Math.min(0.08, length * 0.3));
+  env.gain.linearRampToValueAtTime(0, end);
+  source.connect(env).connect(panner).connect(bus);
+  source.start(start, slot * 0.85);
+  source.stop(end);
+  pending.push(end);
+}
 function play({ kind, pan, level, rank, c, enemy }) {
   scale = level;
   priority = rank;
-  const v = (a, b, d, g, w = "sine", delay = 0) =>
-    voice(a, b, d, g, w, delay, pan);
-  const hz = pitch[c.skin];
-  // Separate attack, material and contact. Alternate accents within a phrase.
-  const ratio =
-    [1, 1.059, 0.944, 1.122][
-      ((c.castTick || 0) + (c.paw || c.chain || 0)) % 4
-    ] || 1;
-  function color(id, amp, length, shift = 1) {
-    const tone = (a, b, d, g, w = "sine", delay = 0) =>
-      v(a * shift, b * shift, d * length, g * amp, w, delay);
-    switch (id) {
-      case 0:
-        tone(620, 190, 0.22, 0.15, "noise");
-        tone(265, 710, 0.165, 0.091);
-        tone(416, 806, 0.13, 0.067, "sine", 0.053);
-        break;
-      case 1:
-        tone(185, 42, 0.24, 0.16);
-        tone(1900, 125, 0.225, 0.26, "noise");
-        tone(3600, 780, 0.09, 0.17, "noise", 0.05);
-        break;
-      case 2:
-        tone(784, 780, 0.43, 0.08);
-        tone(1176, 1173, 0.31, 0.058, "sine", 0.045);
-        tone(1568, 1566, 0.28, 0.047, "sine", 0.09);
-        break;
-      case 3:
-        tone(210, 60, 0.23, 0.12, "triangle");
-        tone(1050, 265, 0.16, 0.105, "noise");
-        tone(125, 150, 0.24, 0.07, "sine", 0.043);
-        break;
-      case 4:
-        tone(810, 3040, 0.21, 0.25, "noise");
-        tone(2210, 390, 0.23, 0.165, "noise", 0.05);
-        tone(640, 1150, 0.22, 0.04);
-        break;
-      case 5:
-        tone(154, 41, 0.25, 0.18);
-        tone(530, 104, 0.16, 0.3, "noise");
-        tone(850, 266, 0.14, 0.21, "noise", 0.052);
-        break;
-      case 6:
-        tone(462, 363, 0.14, 0.12, "triangle");
-        tone(1400, 680, 0.12, 0.12, "noise");
-        tone(699, 680, 0.23, 0.064, "sine", 0.069);
-        break;
-      case 7:
-        tone(2950, 410, 0.13, 0.21, "noise");
-        tone(1060, 242, 0.1, 0.17, "noise", 0.027);
-        break;
-      case 8:
-        tone(3800, 990, 0.12, 0.16, "noise");
-        tone(1330, 1320, 0.29, 0.061);
-        tone(1980, 1972, 0.22, 0.044, "sine", 0.039);
-        break;
-      case 9:
-        tone(470, 3190, 0.135, 0.21, "noise");
-        tone(1100, 926, 0.27, 0.052, "triangle", 0.038);
-        tone(2110, 2070, 0.21, 0.036, "sine", 0.044);
-        break;
-    }
-  }
+  const variant = (c.hits || 0) % 3;
+  const pitch = [0.98, 1.04, 0.94, 1.08, 1][
+    Math.abs((c.castTick || 0) + (c.paw || c.chain || 0)) % 5
+  ];
+  const fire = (slot, gain, rate = 1, length, delay) =>
+    sample(slot, gain, rate, pan, length, delay);
   switch (kind) {
     case "warning":
-      v(680, 920, 0.16, 0.16);
-      v(940, 1160, 0.14, 0.11, "sine", 0.07);
+      fire(19, 0.41, 1, 0.37);
       break;
     case "ultimate":
-      color(c.skin, 1.16, 1.9, 0.75);
-      v(enemy ? 153 : 120, 44, 0.45, 0.17);
-      v(hz, hz * (enemy ? 0.67 : 1.5), 0.55, 0.15, "sine", 0.08);
-
+      fire(22, 0.47, enemy ? 0.94 : 1, 0.7);
+      fire(c.skin, 0.34, 0.82, 0.64, 0.08);
       break;
+    case "perfect":
     case "pickup":
-      v(587, 588, 0.24, 0.1);
-      v(880, 881, 0.3, 0.1, "sine", 0.075);
+      fire(20, 0.23, kind === "perfect" ? 1.13 : 1, 0.57);
       break;
     case "slam":
-      v(108, 32, 0.52, 0.29);
-      v(680, 80, 0.34, 0.37, "noise");
-      v(2050, 120, 0.31, 0.185, "noise", 0.079);
+      fire(18, 0.71, 0.91);
       break;
     case "hurt":
     case "landed": {
       const hurt = kind === "hurt",
-        heavy = c.impactHeavy,
-        body = hurt ? 142 : 228;
-      v(
-        body,
-        hurt ? 40 : 73,
-        heavy ? 0.225 : 0.119,
-        heavy ? 0.26 : hurt ? 0.19 : 0.14,
+        heavy = c.impactHeavy;
+      fire(
+        (hurt ? 13 : 10) + variant,
+        heavy ? 0.65 : 0.48,
+        heavy ? 0.81 : 1,
+        0.37,
       );
-      v(hurt ? 805 : 2380, 290, heavy ? 0.165 : 0.079, 0.195, "noise");
-      if (c.impactKind === "slash") v(1550, 1470, 0.2, 0.071, "triangle");
-      else if (c.impactKind === "claw")
-        v(3500, 860, 0.072, 0.19, "noise", 0.022);
-      else if (c.impactKind === "stone")
-        v(540, 141, 0.19, 0.32, "noise", 0.038);
-      else if (c.impactKind !== "beam") color(c.impactSkin, 0.5, 0.69, 1.17);
+      if (heavy || c.impactKind === "slash")
+        fire(c.impactSkin, 0.22, 0.92, 0.32, 0.012);
       break;
     }
     case "block":
-      v(3200, 580, 0.1, 0.24, "noise");
-      v(1030, 1028, 0.29, 0.093);
-      v(1535, 1534, 0.24, 0.053);
-      break;
-    case "perfect":
-      v(780, 1170, 0.18, 0.08);
-      v(1170, 1560, 0.24, 0.045);
+      fire(16, 0.39, 1, 0.43);
       break;
     case "roll":
-      v(320, 1520, 0.23, 0.18, "noise");
+      fire(17, 0.28, pitch, 0.32);
       break;
     case "clash":
-      v(1430, 370, 0.22, 0.12, "noise");
-      v(660, 659, 0.24, 0.08);
+      fire(8, 0.24, 0.8, 0.29);
       break;
     case "beam":
-      v(hz * 0.75, hz, 0.41, 0.1);
-      v(hz * 2, hz * 1.5, 0.35, 0.07, "noise");
+      fire(2, 0.2, 1, 0.54);
       break;
     case "basic":
-      color(c.skin, enemy ? 0.51 : 0.73, 0.84, ratio);
+      fire(c.skin, enemy ? 0.14 : 0.225, pitch * 1.1, 0.29);
       break;
     case "skill":
-      if (c.action === "bloodstep") {
-        v(190, 1600, 0.13, 0.29, "noise");
-        v(240, 47, 0.26, 0.17, "triangle", 0.07);
-      } else if (c.action === "lances")
-        v(hz * 0.65, hz * 2, 0.69, 0.086, "triangle");
-      else if (c.action === "mirror") v(740, 740, 0.45, 0.08);
-      else v(hz, hz * 0.48, 0.29, 0.091);
-      color(c.skin, 1.04, 1.35, c.skill === 2 ? 0.8 : 1.18);
+      if (c.action === "bloodstep") fire(17, 0.28, 1.33, 0.24);
+      if (c.action === "mirror") fire(16, 0.31, 0.86, 0.49);
+      else fire(c.skin, 0.31, c.skill === 2 ? 0.87 : 1, 0.52);
       break;
   }
   priority = 0;
@@ -305,7 +266,7 @@ export function sounds(s, me, finished) {
     const distance = Math.hypot(c.x - player.x, c.y - player.y);
     const near = self
       ? 1
-      : Math.max(0, 1 - distance / 22) * (ally ? 0.42 : 0.82);
+      : Math.max(0, 1 - distance / 22) * (ally ? 0.24 : 0.58);
     if (c.castTick > old.cast && c.action && c.action !== "prepare") {
       const ray = c.skill === 0 && c.action === "beam";
       if (c.action === "dash" || c.action === "windride")
@@ -316,18 +277,18 @@ export function sounds(s, me, finished) {
           c,
           9,
           14,
-          self ? 0.83 : ally ? 0.32 : Math.max(0.55, near),
+          self ? 0.84 : ally ? 0.24 : Math.max(0.35, near),
         );
       else if (ray) {
         if (c.castTick - (old.rayAt ?? -100) > 15) cue("beam", c, 4, 22, near);
         old.rayAt = c.castTick;
       } else if (c.skill === 0) {
-        if (!ally && distance < 13)
+        if (!ally && distance < 10)
           cue(
             "basic",
             c,
             self ? 4 : 1,
-            self ? 12 : 22,
+            self ? 14 : 30,
             near,
             self ? "local" : "remote",
           );
@@ -336,7 +297,16 @@ export function sounds(s, me, finished) {
     if (c.slamAt > lastTick) cue("slam", c, 9, 18, near);
     if (c.hits > old.hits && c.impactAt > lastTick) {
       const own = c.impactSource === me;
-      if (self) cue("hurt", c, 8, 15, c.impactHeavy ? 1 : 0.79);
+      if (self)
+        cue(
+          "hurt",
+          c,
+          8,
+          15,
+          c.impactHeavy ? 1 : 0.79,
+          "hurt",
+          s.cats[c.impactSource]?.x ?? c.x,
+        );
       else if (own)
         cue(
           "landed",
@@ -346,7 +316,8 @@ export function sounds(s, me, finished) {
           c.impactHeavy ? 1 : 0.85,
         );
     }
-    if (self && c.blockAt > lastTick) cue("block", c, 5, 21, 0.85);
+    if (self && c.blockAt > lastTick && c.blockKind === "shield")
+      cue("block", c, 5, 21, 0.85);
     if (self && c.pickups > old.pickups) cue("pickup", c, 7, 18, 0.9);
     old.hits = Math.max(old.hits, c.hits);
     old.cast = Math.max(old.cast, c.castTick ?? -1);
@@ -357,6 +328,7 @@ export function sounds(s, me, finished) {
   if (player.perfectAt > lastTick) cue("perfect", player, 9, 30, 1);
   lastTick = s.t;
   queue.sort((a, b) => b.rank - a.rank || b.level - a.level);
+  let budget = 2;
   for (const event of queue) {
     if ((gates.get(event.key) ?? -1) > s.t) continue;
     if (
@@ -370,5 +342,6 @@ export function sounds(s, me, finished) {
     if (event.rank >= 8) gates.set("quiet", s.t + 10);
     gates.set(event.key, s.t + event.gap);
     play(event);
+    if (!--budget) break;
   }
 }

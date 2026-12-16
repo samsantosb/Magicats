@@ -89,7 +89,7 @@ test("held rays do not restart the sound each pulse, warning survives a busy mix
     sounds(s, 0, false);
     sounds(s, 0, false);
   }
-  assert.equal(starts - baseline, 2);
+  assert.equal(starts - baseline, 1);
   resetSounds();
   const after = starts;
   s.t++;
@@ -105,11 +105,11 @@ test("held rays do not restart the sound each pulse, warning survives a busy mix
     },
   ];
   sounds(s, 0, false);
-  assert.equal(starts - after, 2);
+  assert.equal(starts - after, 1);
   s.t++;
   s.effects[0].life--;
   sounds(s, 0, false);
-  assert.equal(starts - after, 2);
+  assert.equal(starts - after, 1);
 });
 import { placePlates } from "./awareness.js";
 test("overlapping duel and team health bars keep the local anchor and separate", () => {
@@ -128,4 +128,56 @@ test("overlapping duel and team health bars keep the local anchor and separate",
           Math.abs(plates[i][1] - plates[j][1]) >= 74,
       );
     }
+});
+
+import { exchange, recentLoss } from "./awareness.js";
+test("personal HP feedback separates trades from unrelated hits and rewinds cleanly", () => {
+  const s = equip(start(3, [1, 2, 4, 5]));
+  const [me, other, ally] = s.cats;
+  s.t = 100;
+  me.hp -= 15;
+  me.numbers = [
+    { source: 1, tick: 91, amount: 10 },
+    { source: 1, tick: 97, amount: 5 },
+  ];
+  other.numbers = [
+    { source: 0, tick: 90, amount: 11 },
+    { source: 2, tick: 94, amount: 24 },
+  ];
+  ally.numbers = [{ source: 1, tick: 98, amount: 12 }];
+  const [dealt, taken] = exchange(s, 0);
+  assert.deepEqual([dealt.amount, taken.amount, taken.count], [11, 15, 2]);
+  assert.equal(recentLoss(me, s.t), 15);
+  me.numbers = [];
+  assert.equal(exchange(s, 0)[1], null);
+  s.t += 90;
+  assert.deepEqual(exchange(s, 0), [null, null]);
+});
+import { incomingShot } from "./awareness.js";
+test("incoming warnings ignore outgoing, friendly, short and occluded missiles", () => {
+  const s = equip(start(0, [0, 1])),
+    c = s.cats[0];
+  c.x = 3;
+  c.y = 0;
+  const p = {
+    i: 1,
+    x: -3,
+    y: 0,
+    dx: 0.4,
+    dy: 0,
+    life: 90,
+    remaining: 35,
+    type: "fireball",
+  };
+  assert.equal(incomingShot(s, 0, p), true);
+  for (const changes of [
+    { dx: -0.4 },
+    { i: 0 },
+    { life: 1 },
+    { remaining: 2 },
+    { y: 4 },
+  ])
+    assert.equal(incomingShot(s, 0, { ...p, ...changes }), false);
+  p.y = c.y = 16;
+  assert.equal(incomingShot(s, 0, p), false);
 });

@@ -1155,7 +1155,7 @@ test("Tsunami pushes once, bubble suspends after the warning", () => {
   assert.ok(t.x > 4 && t.wet);
   assert.equal(t.hits, 1);
   fireSlot(s, 1, t.x + 3);
-  advanceDuel(s, 26);
+  advanceDuel(s, 35);
   assert.ok(!t.lift);
   advanceDuel(s, 1);
   assert.equal(t.lift, 90);
@@ -1168,7 +1168,7 @@ test("Red ignites and repels enemies and forges a passing fireball only once", (
   fireSlot(s, 2);
   advanceDuel(s, 6);
   assert.ok(t.burn && t.push);
-  advanceDuel(s, 23);
+  advanceDuel(s, 29);
   t.x = 10;
   fireSlot(s, 0);
   advanceDuel(s, 9);
@@ -1191,7 +1191,7 @@ test("Vortex pulls into the lunar combo but rolling can escape", () => {
       t = s.cats[1];
     t.y = 3;
     fireSlot(s, 2);
-    advanceDuel(s, 28);
+    advanceDuel(s, 34);
     assert.ok(t.y < 2 && t.hits === 1);
     fireSlot(s, 1);
     step(s, [idle, evade ? [0, 1, 0, 1, rollCode] : idle]);
@@ -1482,7 +1482,7 @@ test("Angel and demon refresh all spells and shorten subsequent cooldowns", () =
     c.hp -= 30;
     fireSlot(s, 1);
     assert.ok(c.slots[1].lock <= kits[id][1].ticks * 0.5);
-    if (id === 2) assert.equal(c.hp, c.max - 24);
+    if (id === 2) assert.equal(c.hp, c.max - 25);
   }
 });
 test("rollback reproduces a late pounce and three-hit recovery", () => {
@@ -1590,11 +1590,11 @@ test("Blood and Terra buff in place and Terra runs faster even after losing guar
   assert.equal(hero.guard, 48);
   hero.guard = 0;
   step(t, [[1, 0, 6, 0, 0], idle]);
-  assert.ok(Math.abs(hero.x + 3 - 0.17 * 0.96 * 1.3) < 1e-6);
+  assert.ok(Math.abs(hero.x + 3 - 0.9 * 0.17 * 0.96 * 1.3) < 1e-6);
   advanceDuel(t, 170);
   const startX = hero.x;
   step(t, [[1, 0, 6, 0, 0], idle]);
-  assert.ok(Math.abs(hero.x - startX - 0.17 * 0.96) < 1e-6);
+  assert.ok(Math.abs(hero.x - startX - 0.9 * 0.17 * 0.96) < 1e-6);
 });
 test("Ninth Life consumes exactly one choice and only in duels", () => {
   for (const attack of [true, false]) {
@@ -1790,7 +1790,7 @@ test("Monsoon and fountain heal allies while rain slows only enemies", () => {
   const s = teamFight(0),
     [c, t, a] = s.cats;
   playTeam(s, -3);
-  playTeam(s, 0, 28);
+  playTeam(s, 0, 34);
   assert.equal(c.hp, c.max - 36);
   assert.equal(a.hp, a.max - 36);
   playTeam(s, 10);
@@ -1813,17 +1813,17 @@ test("Light beam and water wave cross an ally and an enemy exactly once", () => 
 test("Dark vortex and late guided missile replay identically", () => {
   const s = arenaDuel(3),
     net = new Rollback(arenaDuel(3), [0, 1]);
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 46; i++) {
     const cmd =
-      i === 0 ? [0, 0, 6, 0, 12, 1] : i === 28 ? [0, 0, 2, 0, 1, 1] : idle;
+      i === 0 ? [0, 0, 6, 0, 12, 1] : i === 34 ? [0, 0, 2, 0, 1, 1] : idle;
     step(s, [cmd, idle]);
     net.put(i, 1, idle);
-    if (i !== 28) net.put(i, 0, cmd);
+    if (i !== 34) net.put(i, 0, cmd);
     net.advance();
-    if (i === 34) net.put(28, 0, [0, 0, 2, 0, 1, 1]);
+    if (i === 40) net.put(34, 0, [0, 0, 2, 0, 1, 1]);
   }
   assert.deepEqual(net.s, s);
-  assert.equal(s.cats[1].hits, 2);
+  assert.equal(s.cats[1].hits, 3);
   assert.ok(s.effects.some((e) => e.type === "void"));
 });
 test("Lightning targets the map and does not apply the old weather debuff", () => {
@@ -1831,13 +1831,13 @@ test("Lightning targets the map and does not apply the old weather debuff", () =
   s.cats[1].x = 23;
   step(s, [[0, 0, 1, 0, 10], idle]);
   assert.ok(s.effects.some((e) => e.electric));
-  advanceDuel(s, 31);
+  advanceDuel(s, 42);
   assert.ok(s.cats[1].taken && !s.cats[1].stormDrag);
 });
 test("Broto creates one healing flower through its own trees", () => {
   const s = arenaDuel(6);
   fireSlot(s, 2);
-  advanceDuel(s, 28);
+  advanceDuel(s, 34);
   fireSlot(s, 0);
   advanceDuel(s, 8);
   assert.equal(s.effects.filter((e) => e.type === "flower").length, 1);
@@ -1991,7 +1991,7 @@ test("Meteor warnings lock on distant enemies and can be sidestepped", () => {
     t.x = 22;
     step(s, [[0, 0, 6, 0, 10], idle]);
     if (escape) t.y = 10;
-    advanceDuel(s, 31);
+    advanceDuel(s, 42);
     assert.equal(!!t.stun, !escape);
     assert.equal(!!t.taken, !escape);
   }
@@ -2578,9 +2578,9 @@ test("confirmed second fireball links into wall and back into ignition, miss pay
     advanceDuel(s, 19);
     assert.equal(!!c.linkUntil, confirmed);
     fireSlot(s, 2);
-    assert.equal(c.cd, confirmed ? 20 : 28);
+    assert.equal(c.cd, confirmed ? 26 : 34);
     assert.equal(c.linkUntil, 0);
-    advanceDuel(s, 27);
+    advanceDuel(s, 33);
     fireSlot(s, 0);
     assert.equal(c.finishAt, s.t);
   }
@@ -2875,7 +2875,55 @@ test("Blood bot does not claw at a distant target while waiting for a pounce", (
 
 test("every role offers all three menu difficulty levels", () => {
   for (const role of ["DPS", "Tank", "Support"]) {
-    const values = builds.filter((b) => b.role === role).map((b) => b.difficulty);
+    const values = builds
+      .filter((b) => b.role === role)
+      .map((b) => b.difficulty);
     assert.deepEqual(new Set(values), new Set([1, 2, 3]));
   }
+});
+
+test("duel support healing scales across small pulses, practice remains full", () => {
+  for (const [id, index, full] of [
+    [0, 2, 32],
+    [2, 1, 12],
+    [6, 3, 56],
+  ]) {
+    for (const training of [true, false]) {
+      const s = training ? equip(practice(id)) : arenaDuel(id),
+        c = s.cats[0];
+      c.hp -= 90;
+      step(s, [[0, 0, 2, 0, index === 3 ? 10 : kits[id][index].code], idle]);
+      advanceDuel(s, 430);
+      assert.equal(
+        90 + c.hp - c.max,
+        training ? full : Math.round(0.88 * full),
+      );
+    }
+  }
+});
+test("successive claws respect hitstun immunity and do not erase movement", () => {
+  const s = arenaDuel(7),
+    [c, t] = s.cats;
+  t.x = -1;
+  fireSlot(s, 0);
+  assert.ok(t.stun && !t.push);
+  advanceDuel(s, c.slots[0].lock - 1);
+  assert.ok(t.poise && !t.stun);
+  fireSlot(s, 0);
+  assert.equal(t.hits, 2);
+  assert.ok(!t.stun && !t.push);
+});
+test("Blood loses the frenzy latch on escape, with no further damage or drain", () => {
+  const s = arenaDuel(7),
+    [c, t] = s.cats;
+  c.hp -= 100;
+  step(s, [[0, 0, 6, 0, 10], idle]);
+  advanceDuel(s, 12);
+  assert.ok(c.frenzy && t.hits === 1);
+  const hp = c.hp;
+  t.x = 18;
+  advanceDuel(s, 65);
+  assert.equal(c.hp, hp);
+  assert.equal(t.hits, 1);
+  assert.ok(!c.frenzy && !c.form);
 });
