@@ -3,12 +3,30 @@ export const arenaRadius = 36,
   bodyRadius = 0.5,
   halfCone = Math.acos(0.83),
   fanAngles = [-0.19, 0, 0.19];
-export const shotTypes = ["shards", "root", "orb", "fireball", "boulder"];
+export const shotTypes = [
+  "gustshot",
+  "tornado",
+  "bloodball",
+  "moon",
+  "shards",
+  "root",
+  "orb",
+  "fireball",
+  "boulder",
+];
 export const cones = ["cone", "steam", "gust"];
 export const shotRadius = (type) =>
-  ({ boulder: 0.74, fireball: 0.62, shards: 0.21, root: 0.33, orb: 0.56 })[
-    type
-  ];
+  ({
+    gustshot: 0.65,
+    tornado: 1.1,
+    bloodball: 0.8,
+    moon: 1.16,
+    boulder: 0.82,
+    fireball: 0.7,
+    shards: 0.21,
+    root: 0.42,
+    orb: 0.64,
+  })[type];
 export function delivery(p, scale = 1) {
   const shot = shotTypes.includes(p.type),
     cone = cones.includes(p.type),
@@ -28,7 +46,7 @@ export function delivery(p, scale = 1) {
       : shot
         ? shotRadius(p.type) + bodyRadius
         : p.basic && p.type === "beam"
-          ? 0.65 + bodyRadius
+          ? 1.05 + bodyRadius
           : p.type === "chain"
             ? 1
             : 0.7 + 0.1 * p.ids.length,

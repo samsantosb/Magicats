@@ -126,7 +126,16 @@ let round = 0,
   roomRequested = false,
   pendingSince = 0;
 function nextRound() {
-  links.forEach((c) => c.send({ go: c.slot, round: round + 1 }));
+  // Ship the committed roster with the round so a late menu update cannot desync combat.
+  links.forEach((c) =>
+    c.send({
+      go: c.slot,
+      round: round + 1,
+      roster: players,
+      appearances: looks,
+      mode,
+    }),
+  );
   launch(
     players,
     players.map((_, i) => i),
@@ -187,6 +196,7 @@ $("again").onclick = () => {
   else $("play").click();
 };
 function results(s) {
+  heldBasic = false;
   repeat = null;
   eDown = null;
   running = false;
@@ -252,7 +262,8 @@ function buttons(id, data, select) {
 setupAudio($("audio"));
 setupMusic($);
 // Only the most recent button repeats. Replays receive ordinary one-tick casts.
-let repeat = null;
+let repeat = null,
+  heldBasic = false;
 function glyph(id) {
   const d = [
     "M20 3V37M5 12L35 28M5 28L35 12M14 7L20 12L26 7M14 33L20 28L26 33M6 18L12 16L11 10M29 30L28 24L34 22M6 22L12 24L11 30M29 10L28 16L34 18",
@@ -265,6 +276,7 @@ function glyph(id) {
     "M20 3C15 12 7 19 9 26C12 39 30 38 32 24Q32 18 20 3ZM14 24Q14 29 20 30",
     "M5 15H20C32 14 23 1 18 10M3 21H30C40 21 35 8 30 14M8 27H23C33 28 25 39 20 33",
     "M20 3Q31 18 31 24A11 11 0 1 1 9 24Q9 18 20 3ZM14 25Q15 30 20 30",
+    "M5 35L22 18L32 5L35 4L34 14L12 36ZM7 17L24 34",
   ][id];
   return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${d}" fill="${[0, 8].includes(id) ? "none" : "#ffffff44"}" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
@@ -281,12 +293,17 @@ function emblem(id) {
     '<path fill="#3fa7d5" d="M19 2C19 12 3 18 10 30Q18 40 29 32Q40 21 19 2Z"/><path fill="#71e0dc" d="M8 25Q10 11 23 19Q30 25 32 18Q35 32 22 33Q13 34 8 25"/><path fill="#fff9de" d="M10 20Q17 10 24 20Q29 27 32 18Q32 28 25 25Q16 15 10 20"/>',
     '<path fill="#97e5ba" d="M3 24Q28 21 32 5Q33 18 26 22L32 20Q27 28 16 27L22 30L8 29Z"/><path fill="#fff4d9" d="M4 18Q16 4 36 4Q29 12 18 14L21 15L8 19Z"/><path fill="none" d="M4 33Q18 27 28 32Q35 35 35 28"/>',
     '<path d="M20 3Q33 20 31 26A11 11 0 1 1 9 24Q9 18 20 3Z" fill="#ff4566"/><path d="M14 23Q14 30 21 30" fill="none" stroke="#fff4d8" stroke-width="3"/>',
+    '<path fill="#daefff" d="M4 34L24 14L35 4L32 16L9 38ZM7 17L24 34"/>',
   ][id];
   return `<svg viewBox="0 0 40 40" aria-hidden="true" stroke="#ffeec2" stroke-width=".82" stroke-linecap="round" stroke-linejoin="round">${drawing}<path fill="#fff9cf" stroke="none" d="M8 4L9 8L12 9L9 10L8 14L7 10L4 9L7 8Z"/></svg>`;
 }
 const keyLabel = ["M1", "M2", "E"];
 // Painted element on the primary, silhouettes of the actual actions on M2 and E.
 const signs = {
+  tree: "M20 3L8 16H13L4 28H17V36H23V28H36L27 16H32Z",
+  orbBlood: "M20 3Q-6 32 20 36Q46 32 20 3ZM13 24Q12 29 19 30",
+  leap: "M5 29Q14 -12 32 22L35 13M32 22L23 19M4 33H36",
+
   lamp: "M7 12L20 4L33 12ZM9 15Q5 21 11 29H29Q35 21 31 15ZM20 16L24 22L20 27L16 22ZM15 32H25M20 33V37",
   returning:
     "M7 29C-3 11 22 1 31 15L36 10L35 25L21 22L27 18Q12 9 7 29ZM13 32Q24 31 28 26Q26 34 13 32",
@@ -332,11 +349,12 @@ const signsByMage = [
   "lances blaze",
   "shield shrine",
   "orbit whirl",
-  "returning dash",
+  "whirl dash",
   "rock shield",
-  "mark vine",
-  "fang dash",
+  "mark tree",
+  "orbBlood dash",
   "lances wall",
+  "shield leap",
 ].map((row) => row.split(" "));
 function skillIcon(id, i) {
   const first = { 0: "tidal", 1: "comet", 5: "staff", 8: "snow" }[id];
@@ -396,12 +414,14 @@ buttons("skins", classes, (i) => {
     "Armadilhas",
     "Dreno",
     "Controle",
+    "Cavaleiro",
   ][i];
   $("title").textContent = classes[i][0] + " Mage · " + style;
   $("powers").innerHTML = powers(i);
   const sky = skies[i];
-  $("powers").lastElementChild.innerHTML +=
-    "<br>Segure E · " + sky.name + " " + sky.seconds + "s";
+  if (sky.name !== kits[i][2].name)
+    $("powers").lastElementChild.innerHTML +=
+      "<br>Segure E · " + sky.name + " " + sky.seconds + "s";
   $("powers").lastElementChild.title += " · " + sky.description;
   $("recipes").textContent =
     move +
@@ -439,6 +459,7 @@ function leave(reason = "") {
   looks = [];
   $("catPicker").disabled = false;
   game = null;
+  heldBasic = false;
   repeat = null;
   eDown = null;
   running = false;
@@ -476,6 +497,7 @@ function launch(skins, humans, index, training = false) {
   eDown = null;
   directions.clear();
   rollAim = null;
+  heldBasic = false;
   repeat = null;
   armed = null;
   $("reset").hidden = !training;
@@ -498,9 +520,12 @@ function launch(skins, humans, index, training = false) {
   const primary = $("keys").firstElementChild;
   primary.insertAdjacentHTML(
     "beforeend",
-    '<span class="rhythm" aria-hidden="true"><i></i><i></i><i></i></span>',
+    '<span class="rhythm" aria-hidden="true">' +
+      "<i></i>".repeat(skin === 9 ? 4 : 3) +
+      "</span>",
   );
-  primary.title += " · Após o terceiro ataque, M1 demora mais 0,75 s.";
+  if (skin === 2 || skin === 3)
+    primary.querySelector(".rhythm").classList.add("energy");
   $("keys").lastElementChild.title +=
     " · Segure E para " + skies[skin].name + " (" + skies[skin].seconds + "s)";
   $("special").title = ultimates[skin][2];
@@ -635,6 +660,7 @@ function listen(c, p) {
     } else if (!game) status("Recebendo o gato do jogador…");
   };
   c.on("open", enroll);
+  if (c.open) enroll();
   setTimeout(() => {
     if (p !== peer || game || !host || c.slot) return;
     removePlayer(c, p);
@@ -708,6 +734,14 @@ function listen(c, p) {
       m.round === round + 1
     ) {
       // An edit can cross the start message. Use the last confirmed roster.
+      if (
+        m.roster?.length === count(m.mode) &&
+        m.appearances?.length === m.roster.length
+      ) {
+        players = m.roster;
+        looks = m.appearances;
+        mode = m.mode;
+      }
       skin = players[me];
       breed = looks[me];
       launch(
@@ -751,7 +785,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v31-" + code,
+  let id = "magicats-sam-v32-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -821,6 +855,9 @@ onkeydown = (e) => {
     const c = game.s.cats[me];
     if (
       !c.rollCD &&
+      !c.recoil &&
+      !c.leap &&
+      !(c.skin === 7 && c.form) &&
       !c.dodge &&
       !c.freeze &&
       !c.stun &&
@@ -858,6 +895,7 @@ onkeydown = (e) => {
     cast = 0;
     pendingAim = null;
     selected = 0;
+    heldBasic = false;
     repeat = null;
   }
   if (e.code === "Escape") leave();
@@ -967,6 +1005,7 @@ function repeatReady(c) {
   const { slot, source } = repeat;
   // Simulation ticks down cooldowns before applying the command.
   if (slot !== 3 && c.slots[slot].lock > 1) return;
+  selected = slot === 3 ? 0 : slot;
   if (source === "KeyE") {
     cast = skyCode;
     pendingAim = world();
@@ -993,6 +1032,7 @@ onkeyup = (e) => {
 onblur = () => {
   armed = null;
   eDown = null;
+  heldBasic = false;
   repeat = null;
   directions.clear();
   rollAim = null;
@@ -1000,6 +1040,7 @@ onblur = () => {
   cast = 0;
 };
 onmouseup = (e) => {
+  if (e.button === 0) heldBasic = false;
   if (
     (e.button === 0 && repeat?.source === "mouse") ||
     (e.button === 2 && repeat?.source === "secondary")
@@ -1033,12 +1074,16 @@ $("hud").onmousedown = (e) => {
   if (e.button === 0 && armed !== null) {
     const i = armed;
     armed = null;
+    heldBasic = i === 0;
     castAbility(i, "mouse");
     return;
   }
   if (e.button === 2 && !e.target.closest("#radar"))
     castAbility(1, "secondary");
-  if (e.button === 0 && !e.target.closest("#radar")) castAbility(0, "mouse");
+  if (e.button === 0 && !e.target.closest("#radar")) {
+    heldBasic = true;
+    if (!repeat) castAbility(0, "mouse");
+  }
 };
 // Send all ticks produced by this frame together. No extra frame of delay.
 const outbound = [];
@@ -1076,6 +1121,22 @@ function tick() {
       armed = null;
     }
     repeatReady(c);
+    if (
+      !cast &&
+      heldBasic &&
+      !rollAim &&
+      !c.rolling &&
+      !c.pouncing &&
+      !c.leap &&
+      c.cd <= 1 &&
+      c.slots[0].lock <= 1 &&
+      eDown === null
+    ) {
+      const previous = selected;
+      selected = 0;
+      requestSpell(0, true);
+      if (repeat?.slot > 0) selected = previous;
+    }
     const basic = cast === meleeCode || cast === kits[skin][0].code;
     const fire =
       !rollAim &&
@@ -1088,12 +1149,12 @@ function tick() {
       c.cd <= 1 &&
       (!basic || c.slots[0].lock <= 1);
     const target = fire
-      ? repeat && cast !== 10
+      ? repeat && cast !== 10 && !basic
         ? spellTarget()
         : basic && pendingAim?.id !== undefined
           ? aimedAt(s, pendingAim, spell(skin, kits[skin][0].code))
           : pendingAim
-      : c.skin === 6 && c.form
+      : heldBasic && c.energy != null && selected === 0
         ? spellTarget()
         : world();
     const v = [...direction(), target.x - c.x, target.y - c.y, fire ? cast : 0];
@@ -1109,6 +1170,8 @@ function tick() {
       cast = 0;
       pendingAim = null;
     }
+    if (heldBasic && c.energy != null && !c.rolling && v[4] !== rollCode)
+      v[5] = -1;
     game.put(t, me, v);
     if (peer) outbound.push([t, v]);
   }
@@ -1161,7 +1224,7 @@ function hud(s, now) {
       : "Espaço · Rolar";
     $("roll").style.setProperty(
       "--fill",
-      100 * (1 - c.rollCD / (c.skin === 4 && c.form ? 30 : rollCooldown)) + "%",
+      100 * (1 - c.rollCD / rollCooldown) + "%",
     );
     if (c.ultimate || c.armor || c.form)
       $("timer").textContent = c.ultimate
@@ -1204,16 +1267,17 @@ function hud(s, now) {
         "Time +4 HP/s · Água, raio e gelo +25%",
         "Seis ondas · Saia dos círculos",
         "Cura ampliada · Recarga −50%",
-        "Dano +30% · Recarga −55%",
-        "Ar +25% · Rolagem 0,5 s",
+        "Luas 0,8 s · Raio sem custo",
+        "Seis ondas · Desvie dos raios",
         "Clique esquerdo · Esmagar",
-        "Siga com a mira · Dreno 30%",
-        "Dreno 55% · Movimento +18%",
+        "Cerejeiras · Pétalas curam e ferem",
+        "Frenesi · Seis cortes com dreno",
         "Três acertos congelam por 1,2 s",
+        "Espada mágica · Raio de 6 m",
       ][c.skin];
     }
     const warning = s.cats
-      .filter((b) => b.form && b.hp && [0, 1, 4].includes(b.skin))
+      .filter((b) => b.form && b.hp && [0, 1, 4, 6].includes(b.skin))
       .map((b) => ultimates[b.skin][0] + " " + Math.ceil(b.form / 60) + "s")
       .join(" · ");
     $("notice").textContent = warning
@@ -1322,12 +1386,17 @@ function hud(s, now) {
     if (c.shrines) $("quick").textContent += " · +" + c.shrines * 5 + "% dano";
     const radar = $("radar");
     const rhythm = $("keys").querySelector(".rhythm");
-    rhythm.classList.toggle("spent", c.chain === 3);
+    if (c.energy != null) {
+      rhythm.style.setProperty("--energy", c.energy / 1.8 + "%");
+      rhythm.classList.toggle("empty", !!c.exhausted);
+    }
+    rhythm.classList.toggle("spent", c.chain === (c.skin === 9 ? 4 : 3));
     rhythm
       .querySelectorAll("i")
       .forEach((node, i) => node.classList.toggle("lit", i < (c.chain || 0)));
     c.slots.forEach(({ lock, total }, i) => {
       const node = $("keys").children[i];
+      if (i === 0 && c.energy != null) lock = 0;
       node.classList.toggle("locked", !!lock);
       node.style.setProperty("--fill", (lock ? (100 * lock) / total : 0) + "%");
       node.classList.toggle("selected", selected === i);
@@ -1347,27 +1416,17 @@ function hud(s, now) {
     if (!route.width || route.width !== 280) route.width = route.height = 280;
     const pen = route.getContext("2d");
     pen.clearRect(0, 0, 280, 280);
-    if (
-      mouse &&
-      c.hp &&
-      (shape.line || shape.shot || shape.sphere || (c.skin === 6 && c.form))
-    ) {
+    if (mouse && c.hp && (shape.line || shape.shot || shape.sphere)) {
       const target = spellTarget(),
-        angle =
-          c.skin === 6 && c.form
-            ? c.beamAngle
-            : Math.atan2(target.x - c.x, target.y - c.y);
-      const d =
-        c.skin === 6 && c.form
-          ? 72
-          : clearDistance(
-              s,
-              c,
-              angle,
-              focus.returnAfter
-                ? focus.returnAfter * 0.53 * (c.buff === 2 ? 1.25 : 1)
-                : shape.range,
-            );
+        angle = Math.atan2(target.x - c.x, target.y - c.y);
+      const d = clearDistance(
+        s,
+        c,
+        angle,
+        focus.returnAfter
+          ? focus.returnAfter * 0.53 * (c.buff === 2 ? 1.25 : 1)
+          : shape.range,
+      );
       const k = 131.6 / radius;
       pen.beginPath();
       pen.moveTo(140 + c.x * k, 140 + c.y * k);
@@ -1408,7 +1467,7 @@ function hud(s, now) {
         else if (clearDistance(s, c, Math.atan2(dx, dy), d) < d)
           $("quick").textContent = "Alvo atrás de cobertura";
         else if (t.team === c.team && c.skin === 2)
-          $("quick").textContent = "Cura aliada · " + (c.form ? 11 : 7) + " HP";
+          $("quick").textContent = "Cura aliada · " + (c.form ? 4 : 2) + " HP";
         else if (t.guard)
           $("quick").textContent = "Escudo inimigo · " + t.guard;
       }
@@ -1430,7 +1489,9 @@ function hud(s, now) {
           : c.cd && !locked(c, skill.code)
             ? "Recuperando · " + (Math.ceil(c.cd / 6) / 10).toFixed(1) + "s"
             : locked(c, skill.code)
-              ? (!selected && c.chain === 3 ? "Fôlego · " : "Recarga · ") +
+              ? (!selected && c.chain === (c.skin === 9 ? 4 : 3)
+                  ? "Fôlego · "
+                  : "Recarga · ") +
                 (Math.ceil(c.slots[selected].lock / 6) / 10).toFixed(1) +
                 "s"
               : ["Clique esquerdo", "Clique direito", "Tecla E"][selected] +
@@ -1447,6 +1508,15 @@ function hud(s, now) {
           : "");
     }
   }
+  if (c.energy != null && !selected)
+    $("combo").textContent =
+      c.skin === 3 && c.form
+        ? "∞ Raio sem custo"
+        : (c.exhausted ? "Recarregando · " : "Energia · ") +
+          Math.round(c.energy / 1.8) +
+          "%";
+  if (c.skin === 9 && c.form)
+    $("combo").textContent = "Valsa · " + (c.form / 60).toFixed(1) + "s";
   if (c.matabi) {
     $("combo").textContent =
       s.t - c.matabi < 60
@@ -1485,6 +1555,9 @@ function hud(s, now) {
     ]
       .filter(([k]) => b[k])
       .map(([k, name]) => name + " " + Math.ceil(b[k] / 6) / 10 + "s");
+    if (b.wind) timers.push("Ventania " + (b.wind / 60).toFixed(1) + "s");
+    if (b.mirror) timers.push("Reflexão " + (b.mirror / 60).toFixed(1) + "s");
+    if (b.fury) timers.push("Caçada " + (b.fury / 60).toFixed(1) + "s");
     if (b.echo) timers.push("☾ Eco " + (b.echo / 60).toFixed(1) + "s");
     if (b.instinct) timers.push("Instinto +" + b.instinct);
     if (b.blessing)

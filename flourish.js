@@ -18,6 +18,7 @@ import {
   accents,
 } from "./brush";
 import {
+  leapPoint,
   canMark,
   beamContact,
   waveWidth,
@@ -389,7 +390,22 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
         scale = c.buff === 2 ? 1.25 : 1;
       const ratio = (screen(0, 1)[1] - screen(0, 0)[1]) / u;
       const shape = delivery(magic, scale);
-      if (["crush", "claw"].includes(magic.type)) {
+      if (["leap", "mirror", "windride"].includes(magic.type)) {
+        const dest = magic.type === "leap" ? leapPoint(c, ax, ay) : c;
+        const [px, py] = screen(dest.x, dest.y);
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.scale(1, ratio);
+        ctx.rotate(Math.PI / 2 - angle);
+        ctx.beginPath();
+        if (magic.type === "leap") ctx.arc(0, 0, 4.1 * u, 0, tau);
+        else if (magic.type === "windride") ctx.arc(0, 0, 2.3 * u, 0, tau);
+        else ctx.arc(0, 0, 2 * u, -Math.PI / 3, Math.PI / 3);
+        ctx.strokeStyle = "#def8ff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      } else if (["crush", "claw", "sword"].includes(magic.type)) {
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(1, ratio);
@@ -432,7 +448,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
         const well = magic.type === "fountain",
           point = well ? c : aim(c.x, c.y, ax, ay, scale);
         const [px, py] = screen(point.x, point.y),
-          r = (well ? 4.6 : 4.2) * scale * u;
+          r = (well ? 4.6 : 4.5) * scale * u;
         ctx.save();
         ctx.beginPath();
         ctx.ellipse(px, py, r, r * ratio, 0, 0, tau);
@@ -475,7 +491,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
             ...dest,
             type: magic.type,
             color: magic.color,
-            size: 4.2 * scale,
+            size: 4.5 * scale,
             angle,
           },
           u,
@@ -518,7 +534,9 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
         }
         ctx.restore();
       } else {
-        for (const offset of magic.type === "shards" ? fanAngles : [0]) {
+        for (const offset of ["shards", "tornado"].includes(magic.type)
+          ? fanAngles
+          : [0]) {
           const a = angle + offset;
           const range = clearDistance(
             s,

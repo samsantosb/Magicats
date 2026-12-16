@@ -92,6 +92,11 @@ export function resetSounds() {
 function cast(kind, pan) {
   const v = (a, b, d, g, w = "sine", offset = 0) =>
     voice(a, b, d, g, w, offset, pan);
+  if (["mirror", "leap", "whirlwind"].includes(kind)) {
+    notes([523, 784, 1046], 0.09, 0.04);
+    v(900, 180, 0.23, 0.13, "triangle");
+    return;
+  }
   v(550, 95, 0.26, 0.18, "noise");
   if (
     [
@@ -127,7 +132,7 @@ function cast(kind, pan) {
     v(3000, 590, 0.84, 0.2, "noise");
     return;
   }
-  if (["moons", "demon", "void", "beam", "sphere"].includes(kind)) {
+  if (["moon", "demon", "void", "beam", "sphere"].includes(kind)) {
     v(290, 39, 0.84, 0.22, "triangle");
     v(96, 430, 0.48, 0.115);
     v(2200, 240, 0.52, 0.21, "noise");
@@ -187,7 +192,7 @@ export function sounds(s, me, finished) {
     if (c.castTick > old.cast) {
       if (c.skill === 0 && c.action !== "dash") {
         // Short, school-specific notes leave space between rapid attacks.
-        const tone = [420, 196, 988, 147, 698, 92, 523, 233, 1175][c.skin];
+        const tone = [420, 196, 988, 147, 698, 92, 523, 233, 1175, 784][c.skin];
         voice(
           tone,
           tone * ([0, 2, 4, 6, 8].includes(c.skin) ? 1.45 : 0.48),

@@ -58,6 +58,13 @@ export const breeds = [
     eye: "#98c979",
     bib: "#fff7eb",
   },
+  {
+    name: "Azul russo",
+    fur: "#899bb4",
+    mark: "#425471",
+    eye: "#a6efab",
+    bib: "#d8efff",
+  },
 ];
 export const validBreed = (i) =>
   Number.isInteger(i) && i >= 0 && i < breeds.length;
@@ -80,6 +87,7 @@ export function portrait(i) {
     "",
     '<ellipse cx="30" cy="34" rx="17" ry="14" fill="#574049"/>',
     '<path fill="#f79843" d="M10 34Q13 13 31 16Q33 30 10 39"/><path fill="#383748" d="M34 16Q52 20 51 35L39 31Z"/>',
+    '<path d="M11 27Q30 6 49 27L40 21L30 26L20 21Z" fill="#657c99"/>',
   ][i];
   return `<svg viewBox="0 0 60 56" aria-hidden="true"><path d="${ear}" fill="${i === 7 ? mark : fur}" stroke="#452e35" stroke-width="2"/><path fill="#e78780" d="M11 14L14 26L20 21ZM49 14L46 26L40 21Z"/><ellipse cx="30" cy="33" rx="${i === 2 ? 19 : 23}" ry="18" fill="${fur}"/>${pattern}
  ${[1, 4, 5].includes(i) ? `<path fill="${mark}" d="M19 18L25 16L25 26ZM27 15H33L30 27ZM35 16L41 18L35 26ZM7 31L15 34L7 36ZM53 31L45 34L53 36Z"/>` : ""}
@@ -89,7 +97,7 @@ export function portrait(i) {
 }
 
 // Index by mage. An explicit zero keeps the original class-colored coat.
-export const signatureCats = [7, 4, 6, 2, 5, 1, 8, 3, 0];
+export const signatureCats = [7, 4, 6, 2, 5, 1, 8, 3, 0, 9];
 export function magePortrait(id, coat, fur, icon) {
   const face = portrait(id).replace(
     "viewBox=",

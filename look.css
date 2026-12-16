@@ -1405,3 +1405,14 @@ main {
 #keys .aiming label {color:#fff2bc}
 .bar div::before {content:"";position:absolute;inset:0 auto 0 0;width:var(--guard,0%);background:#a3f1ff;box-shadow:0 0 5px #57cfff;}
 #clock {max-width:65vw;white-space:normal;font-size:clamp(11px,1.2vw,15px)}
+
+/* Keep cooldowns, selection and changing skill names inside stationary slots. */
+#hud #keys{display:grid;grid-template-columns:repeat(3,90px);gap:2px;flex:none}
+#hud .rune{display:grid;justify-items:center;grid-template-rows:55px 25px;width:90px;min-width:0}
+#hud .rune label{font-size:11px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#hud #keys .jewel{transform:none;margin:0;transition:box-shadow .12s}
+#hud #belt{grid-row:4;gap:16px}
+#hud #combo,#hud #quick,#hud #ult,#hud #slots,#hud #commands{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+#hud .rhythm.energy{height:7px;width:70px;border-radius:6px;border:1px solid #ffe6ac;background:linear-gradient(90deg,var(--ink) var(--energy),#152431 var(--energy));box-shadow:0 1px 4px #172c3e;transition:background .1s}
+#hud .rhythm.energy.empty{--ink:#ff907b}
+#hud .energy i{display:none}

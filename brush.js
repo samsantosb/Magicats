@@ -157,6 +157,7 @@ const pigments = [
   "#79c9e3",
   "#a5e4cb",
   "#e66c89",
+  "#a8dfff",
 ];
 const pigment = (e, fallback) =>
   pigments[e.ids?.find((id) => id !== fallback)] ||
@@ -506,15 +507,18 @@ function torrent(e, u, age) {
     ? "#fff0c6"
     : pigment(e, bolt ? 1 : beam ? (dark ? 4 : 2) : wind ? 8 : flame ? 3 : 7);
   const strength =
-    beam && e.line && age >= beamTicks
-      ? 0.27 * (1 - f)
-      : Math.min(1, (1 - f) * 2.1);
+    beam && e.held
+      ? 1
+      : beam && e.line && age >= beamTicks
+        ? 0.27 * (1 - f)
+        : Math.min(1, (1 - f) * 2.1);
   g.globalAlpha *= strength;
   local(x, y, Math.atan2(dy, dx), () => {
     if (bolt) thunder(0, 0, L, 0, u, age, c);
     else if (beam) {
       const n = Math.ceil((L / u) * 2) + 8;
-      const width = u * (0.23 + 0.14 * sin(pi * f));
+      const width =
+        u * (e.line ? 0.75 + 0.08 * sin(pi * f) : 0.32 + 0.16 * sin(pi * f));
       const path = curve(n, (k) => [
         L * k,
         u * 0.07 * sin(((k * L) / u) * 1.9 - t),
@@ -525,7 +529,7 @@ function torrent(e, u, age) {
       for (let j = 0; j < 3; j++) {
         const ribbon = curve(n, (k) => [
           k * L,
-          width * 1.52 * sin((k * L) / u - t + j * 2.094),
+          width * 1.12 * sin((k * L) / u - t + j * 2.094),
         ]);
         stroke(ribbon, u * (j === 1 ? 0.082 : 0.043), j ? c : paper, 0.55);
       }
@@ -646,31 +650,31 @@ function fieldArt(e, age, u) {
     kind = e.type;
   const [cx, cy] = screen(e.x, e.y);
   const span = e.size * u;
-  if (kind === "moons") {
-    for (let i = 2; i >= 0; i--) {
-      const f = (age - i * 24) / 18;
-      if (f > 1) {
-        if (f < 1.33)
-          swirl(cx, cy, span * (f - 1) * 3, 0.62, t, 3, "#e0bcff", tau);
-        continue;
-      }
-      const a = (i * tau) / 3 + t * 0.38,
-        h = 1 - Math.max(0, f) ** 2,
-        x = cx + h * cos(a) * span * 0.65,
-        y = cy - h * (3.9 * u + span * 0.34 * sin(a)),
-        r = u * (0.62 + 0.42 * Math.max(0, f));
-      glow(x, y, r * 2.6, "#b589ff");
-      oval(x, y, r, r, "#412b62");
-      cel(x, y, r, a, () =>
+  if (kind === "copse") {
+    const rise = Math.min(1, age / 17, e.life / 12);
+    swirl(cx, cy, span, 0.79, t, 0.08 * u, "#afffbd", tau);
+    for (let j = 0; j < 6; j++) {
+      const a = (j * tau) / 6 + 0.25,
+        x = cx + cos(a) * span * 0.68,
+        y = cy + sin(a) * span * 0.53,
+        h = (2 + 0.35 * sin(j * 73) + 0.25 * impact) * u * rise;
+      glow(x, y, h, "#b8ffcb");
+      cel(x, y, h, 0.06 * sin(t + j), () => {
         wash(
-          "M-56 -83 A100 100 0 1 0 93 37 Q-43 59 -56 -83Z",
-          "#f5e2ff",
-          "#cda3f7",
-          6,
-        ),
-      );
-      swirl(x, y, r * 1.23, 0.46, a, 1.7, "#ffe4b0");
-      starBloom(x + r * 0.75, y - r * 0.56, 0.27 * r);
+          "M-22 0 Q10 -18 -10 -63 L-33 -80 L-8 -71 L6 -98 L8 -68 L35 -85 L12 -55 Q3 -15 22 0Z",
+          "#764d56",
+          "#512f43",
+          3,
+        );
+        for (let k = 0; k < 5; k++) {
+          const px = (k - 2) * 16,
+            py = -73 - 17 * cos((k - 2) * 0.82);
+          oval(px, py, 23, 19, "#387966");
+          oval(px, py - 6, 22, 17, k % 2 ? "#72bc83" : "#acd786");
+          oval(px - 4, py - 15, 11, 5, "#ffedb4", -0.3);
+        }
+      });
+      if (impact) starBloom(x, y, 0.4 * u * impact);
     }
     return;
   }
@@ -1091,6 +1095,59 @@ export function projectile(ctx, p, u, time) {
     angle = Math.atan2(p.dy * 0.79, p.dx);
   local(x, y, angle, () => {
     const t = time * (p.type === "orb" ? 15 : 11);
+    glow(0, 0, u * 1.7, p.color);
+    if (p.type === "gustshot") {
+      for (let k = 0; k < 3; k++)
+        stroke(
+          curve(18, (f) => [
+            (0.6 - k * 0.4 - 1.45 * (2 * f - 1) ** 2) * u,
+            (f - 0.5) * u * 1.55,
+          ]),
+          u * (0.22 - k * 0.05),
+          k === 1 ? paper : "#9fffe1",
+        );
+      return;
+    }
+    if (p.type === "tornado") {
+      local(0, 0, -angle, () => {
+        for (let k = 0; k < 9; k++) {
+          const f = k / 8,
+            a = t + k * 0.6,
+            w = u * (0.32 + f * 0.91);
+          swirl(
+            0.18 * u * sin(a),
+            u * (0.5 - 2.65 * f),
+            w,
+            0.33,
+            a,
+            u * 0.14,
+            k % 3 ? "#adffe6" : "#fffedc",
+            5.2,
+          );
+          petal(cos(a) * w, -u * f * 2, u * 0.27, a, "#80c686");
+        }
+      });
+      return;
+    }
+
+    if (p.type === "moon" || p.type === "bloodball") {
+      const moon = p.type === "moon",
+        r = u * (moon ? 1.16 : 0.74);
+      glow(0, 0, r * 2.4, moon ? "#be80ff" : "#ff4665");
+      oval(0, 0, r, r, moon ? "#45235d" : "#a71946");
+      cel(0, 0, r, 0.34 * sin(t), () =>
+        wash(
+          "M-56 -83 A100 100 0 1 0 93 37 Q-43 59 -56 -83Z",
+          moon ? "#f7dfff" : "#ff567c",
+          paper,
+          4,
+        ),
+      );
+      swirl(0, 0, 1.25 * r, 0.47, t, 2, paper);
+      starBloom(0.6 * r, -0.56 * r, r * 0.34);
+      return;
+    }
+
     for (const side of [-1, 1]) {
       const trail = curve(18, (k) => [
         -k * u * 3.2,
@@ -1334,6 +1391,21 @@ function barrage(s, e, age, u) {
 function weatherArt(e, age, x, y, u, r) {
   const t = age * 0.075,
     f = age / e.total;
+  if (e.type === "lightstrike") {
+    glow(x, y, r * 1.2, "#b2ebff");
+    thunder(x, y, u * 15, -pi / 2, u, t, "#9beaff");
+    swirl(x, y, r, 0.79, t, 3, paper, tau);
+    return;
+  }
+  if (e.electric && e.type === "comet") {
+    if (age < meteorWarning) {
+      oval(x, y, r, r * 0.79, "#5f88c44d");
+      swirl(x, y, r, 0.79, t, 3, "#bdffff", tau);
+      swirl(x, y, r * (1 - age / meteorWarning), 0.79, -t, 2, "#ffe4aa", tau);
+      starBloom(x, y, 0.32 * u);
+    }
+    return;
+  }
   if (e.type === "comet" && age < meteorWarning) {
     const a = age / meteorWarning,
       h = 1 - a * a;
@@ -1417,6 +1489,56 @@ export function paintMagic(ctx, s, e, u, sub) {
     t = age * 0.13,
     r = u * e.size;
   const [x, y] = screen(e.x, e.y);
+  if (e.type === "salvo") return;
+  if (
+    e.type === "sword" ||
+    e.type === "rake" ||
+    (e.type === "crush" && e.swing === 3 && !e.charged)
+  ) {
+    const rake = e.type === "rake",
+      slam = e.type === "crush";
+    for (let j = 0; j < 3; j++) {
+      const path = curve(34, (k) => {
+        const z = Math.min(1, age / 7) * k;
+        const a =
+          e.angle + (slam ? 0 : (e.swing % 2 ? 1 : -1) * (z * 2 - 1) * 1.1);
+        const d = r * (1 - j * 0.075) * (slam ? z : 1);
+        return [
+          x + d * sin(a),
+          y + d * 0.79 * cos(a) - u * (slam ? 2.2 * (1 - z) : 0.7 + j * 0.25),
+        ];
+      });
+      stroke(
+        path,
+        u * 0.34 * (1 - f),
+        rake ? "#ff477d99" : slam ? "#ffbe6599" : "#7dd8ff99",
+      );
+      stroke(path, u * 0.105 * (1 - f), paper);
+    }
+    if (slam)
+      swirl(
+        x + sin(e.angle) * r * 0.8,
+        y + cos(e.angle) * r * 0.63,
+        u * 2 * f,
+        0.79,
+        t,
+        3,
+        "#ffcf80",
+        tau,
+      );
+    return;
+  }
+  if (
+    ["leap", "parry", "landing", "moonburst", "bloodburst"].includes(e.type)
+  ) {
+    const warning = e.type === "leap",
+      d = warning ? r : r * (1 - (1 - f) ** 3);
+    glow(x, y, d, e.color);
+    swirl(x, y, d, 0.79, t, 3, e.color, tau);
+    swirl(x, y, d * 0.95, 0.79, -t, 1.5, paper, 4);
+    if (!warning) scatter(x, y, r, f, e.ids);
+    return;
+  }
   if (e.type === "lances") {
     g.save();
     barrage(s, e, age, u);
@@ -1434,7 +1556,7 @@ export function paintMagic(ctx, s, e, u, sub) {
     return;
   g.save();
   g.globalAlpha =
-    (0.9 - 0.1 * Number(areas.includes(e.type))) * Math.min(1, (1 - f) * 5);
+    (0.96 - 0.1 * Number(areas.includes(e.type))) * Math.min(1, (1 - f) * 5);
   if (["bolt", "beam", "cone", "steam", "gust"].includes(e.type))
     torrent(e, u, age);
   if (areas.includes(e.type) && !["sphere", "void"].includes(e.type))
@@ -1834,14 +1956,28 @@ export function sky(ctx, s, u, sub) {
   g = ctx;
   const w = innerWidth,
     h = innerHeight;
-  for (const id of [0, 1, 4]) {
+  for (const id of [0, 1, 4, 6]) {
     const owner = s.cats.find((c) => c.hp && c.form && c.skin === id);
     if (!owner) continue;
     const elapsed = ultimates[id][4] - owner.form + sub,
       t = (s.t + sub) / 60;
     g.save();
     g.globalAlpha = 0.74 * Math.min(1, elapsed / 30, owner.form / 36);
-    if (id === 0) {
+    if (id === 6) {
+      g.fillStyle = "#ff89b41f";
+      g.fillRect(0, 0, w, h);
+      for (let j = 0; j < 114; j++) {
+        const f = (j * 0.617 + t * (0.09 + 0.035 * sin(j))) % 1;
+        cherryPetal(
+          w * f + 42 * sin(t + j),
+          h * ((j * 0.417 + t * 0.11) % 1) + 24 * cos(j + t * 2),
+          4 + (j % 8),
+          t * 2 + j,
+          cos(t * 3 + j),
+          j % 2 ? "#ffc8db" : "#fff1da",
+        );
+      }
+    } else if (id === 0) {
       g.fillStyle = "#16386e42";
       g.fillRect(0, 0, w, h);
       for (let i = 0; i < 93; i++) {
@@ -2077,7 +2213,7 @@ function incarnation(c, u, sub) {
         pi / 2,
         "#ffac42",
       );
-  } else if (c.skin === 6) blossomRay(c, x, y, u, age);
+  } else if (c.skin === 6) flower(x, y, u * 1.6, t, "sakura");
   else if (c.skin === 7) {
     for (let j = 0; j < 3; j++) {
       const a = t * 1.6 + (tau * j) / 3;
@@ -2327,6 +2463,46 @@ export function accents(ctx, s, u, sub) {
   for (const c of s.cats) {
     if (!c.hp) continue;
     const [x, y] = screen(c.x, c.y, 1);
+    if (c.wind) {
+      for (let k = 0; k < 4; k++)
+        swirl(
+          x,
+          y + k * u * 0.26,
+          u * (2 - k * 0.23),
+          0.68,
+          (s.t + sub) * 0.32 + k,
+          0.14 * u,
+          k % 2 ? paper : "#74efca",
+          3.8,
+        );
+    }
+    if (c.skin === 9) {
+      if (c.form) {
+        for (let j = 0; j < 3; j++) {
+          const a = ((240 - c.form + sub) * tau) / 15 + (j * tau) / 3;
+          swirl(
+            x,
+            y,
+            u * (6 - j * 0.24),
+            0.79,
+            a,
+            u * (0.22 - 0.045 * j),
+            j === 0 ? "#acf3ff" : paper,
+            2.4,
+          );
+          starBloom(x + cos(a) * u * 5.8, y + sin(a) * u * 4.58, 0.32 * u);
+        }
+      }
+      if (c.mirror) {
+        const path = curve(34, (k) => {
+          const a = c.mirrorAngle + ((2 * k - 1) * pi) / 3;
+          return [x + sin(a) * 2 * u, y + cos(a) * 1.58 * u];
+        });
+        stroke(path, u * 0.44, "#95e4ff83");
+        stroke(path, u * 0.1, paper);
+        for (let j = 0; j < 4; j++) starBloom(...path[j * 10], u * 0.22);
+      }
+    }
     if (c.echo) moonPrint(c, u, s.t + sub, true);
     if (c.shade) moonPrint(c, u, s.t + sub, false);
     if (c.flare) {
