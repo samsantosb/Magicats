@@ -12,15 +12,16 @@
         <small>✦　 BOSQUE DO SOL　 ✦</small>
         <h1>Magicats</h1>
         <div class="rule">◆</div>
-        <h3>ESCOLHA SEU MAGO</h3>
+        <nav id="roles" aria-label="Filtrar magos por função"></nav>
         <div id="skins"></div>
         <h2 id="title"></h2>
-        <p id="signature"></p>
+
         <div id="traits"></div>
         <div id="stats"></div>
         <div id="powers"></div>
-        <div id="movement">WASD · Movimento　 Espaço · Rolagem</div>
+        <div id="skillInfo" aria-live="polite"></div>
         <div id="modes"></div>
+        <div id="modeGuide" hidden>Bots com uma função de cada. Composição livre nas salas.</div>
         <div id="training">
           <button id="play">Batalha com bots</button
           ><button id="dummy">Treino livre</button>
@@ -31,6 +32,7 @@
         </div>
         <div id="room" hidden>
           <b id="code"></b>
+          <div id="lineup" hidden></div>
           <div id="members" aria-live="polite"></div>
           <div id="roomActions">
             <button id="ready">Estou pronto</button>
@@ -41,7 +43,7 @@
         <p id="msg" role="status"></p>
       </section>
       <fieldset id="catPicker">
-        <legend>Gato deste mago</legend>
+        <legend>Aparência</legend>
         <div id="breeds"></div>
         <output id="breedName" aria-live="polite"></output>
       </fieldset>
@@ -86,12 +88,13 @@
     </div>
     <dialog>
       <h2>Como jogar</h2>
+      <p>◆ Tank protege e abre espaço. ✦ DPS pressiona e finaliza. ✚ Support cura e controla a luta. No 3v3, os trios começam juntos em lados opostos. A coluna da esquerda na sala é o time A e a da direita é o B. Vence o último time com vida.</p>
       <label class="effectsLevel">Volume dos efeitos <input id="effectsVolume" type="range" min="0" max="100" value="64"></label>
       <p>O aviso vermelho sobre seu gato indica uma ameaça na posição atual. Abaixo do HP dos outros gatos, ↝ mostra a recarga da rolagem em segundos. ✓ indica recarga concluída. Pressione Espaço nos últimos 0,15 s da recuperação para rolar assim que puder.</p>
       <p>
         <b>WASD</b> move o gato. Mire com o mouse. Segure
         <b>M1, M2 ou R</b> para repetir ao recarregar. M1 continua pressionado ao lançar outra habilidade. Luz e Trevas canalizam um raio até esgotar a barra. Solte M1 para recarregar. As pétalas dos outros gatos mostram o combo. <b>R</b> ativa a ultimate. Também dá para clicar no ícone e
-        depois na arena para lançar. C cancela a seleção. Espaço rola na direção
+        depois na arena para lançar. C cancela a seleção. Espaço rola 9 m em 15 frames na direção
         das teclas ou da mira.
       </p>
       <p>

@@ -52,6 +52,9 @@ import {
   elements,
   colors,
   modes,
+  teamMode,
+  botRoster,
+  teamRoles,
   count,
   start,
   arenaSpell as spell,
@@ -79,10 +82,15 @@ const catsByMage = signatureCats.map((fallback, id) => {
 });
 let breed = catsByMage[0],
   looks = [];
+const roleIcon = { DPS: "✦", Support: "✚", Tank: "◆" };
 function paintMage(button, id) {
   const [name, coat, fur] = classes[id],
     kind = catsByMage[id];
-  button.title = name + " Mage · " + breeds[kind].name;
+  const { role, style } = builds[id];
+  button.title =
+    name + " Mage · " + role + " · " + style + " · " + breeds[kind].name;
+  button.dataset.role = role;
+  button.dataset.icon = roleIcon[role];
   button.setAttribute("aria-label", button.title);
   button.innerHTML = magePortrait(kind, coat, fur, glyph(affinity[id]));
 }
@@ -239,18 +247,32 @@ function results(s) {
   $("scores").replaceChildren();
   s.cats
     .map((c, i) => ({ ...c, i }))
-    .sort((a, b) => b.hp - a.hp)
+    .sort((a, b) => (teamMode(mode) ? a.team - b.team : 0) || b.hp - a.hp)
     .forEach((c) => {
       const row = document.createElement("div"),
         hp = document.createElement("b");
       row.textContent =
         (c.team + 1 === s.end ? "★ " : "") +
-        (mode === 3 ? (c.team ? "B · " : "A · ") : "") +
+        (teamMode(mode) ? (c.team ? "B · " : "A · ") : "") +
         classes[c.skin][0] +
         " Mage" +
         (c.i === me ? " (você)" : "");
       hp.textContent = c.hp + " HP · " + c.dealt + " dano";
-      row.append(hp);
+      if (teamMode(mode)) {
+        const label = document.createElement("span");
+        label.textContent = row.textContent;
+        row.replaceChildren(label);
+        row.className = "teamScore";
+        const extra = document.createElement("small");
+        extra.textContent =
+          builds[c.skin].role +
+          " · " +
+          c.allyHealing +
+          " de cura em aliados · " +
+          c.blocked +
+          " absorvido";
+        row.append(hp, extra);
+      } else row.append(hp);
       $("scores").append(row);
     });
   $("again").textContent = peer ? "Voltar à sala" : "Jogar de novo";
@@ -390,33 +412,73 @@ function skillIcon(id, i) {
   return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${path}" stroke="#ffefc8" fill="var(--ink)" fill-opacity=".56" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.4"/></svg>`;
 }
 function powers(id) {
-  return kits[id]
-    .map(
-      ({ icon, name, seconds, description }, i) =>
-        `<b title="${description}" style="color:${colors[icon]}">${keyLabel[i]} · ${name}<br>${seconds}s</b>`,
-    )
-    .join("");
+  const [ultimate, seconds, description] = ultimates[id];
+  const moves = [...kits[id], { name: ultimate, seconds, description }];
+
+  const show = (i) => {
+    const info = $("skillInfo");
+    const m = moves[i];
+    const title = document.createElement("b");
+    title.textContent = m ? m.name : passives[id][0];
+    let detail = m ? m.description : passives[id][1];
+    if (i === 2 && aimedE(id)) detail += " Confirme com M1.";
+    if (i === 2 && skies[id].name !== m.name)
+      detail +=
+        " " +
+        altKey(id) +
+        " · " +
+        skies[id].name +
+        " (" +
+        skies[id].seconds +
+        " s).";
+    if (i === 0) detail += " " + finishers[id][1];
+    info.replaceChildren(title, " · " + detail);
+  };
+  const buttons = moves.map(({ name, seconds }, i) => {
+    const el = document.createElement("button");
+    el.style.setProperty("--ink", colors[affinity[id]]);
+    el.innerHTML =
+      (i === 3 ? emblem(affinity[id]) : skillIcon(id, i)) +
+      "<span>" +
+      (keyLabel[i] || "R") +
+      " · " +
+      seconds +
+      "s</span><strong>" +
+      name +
+      "</strong>";
+    el.setAttribute(
+      "aria-label",
+      (keyLabel[i] || "R") + " " + name + " " + seconds + " segundos",
+    );
+    el.onmouseenter = el.onfocus = el.onclick = () => show(i);
+    el.onmouseleave = el.onblur = () => show(-1);
+    return el;
+  });
+  $("powers").replaceChildren(...buttons);
+  show(-1);
+}
+for (const role of ["Todos", "DPS", "Support", "Tank"]) {
+  const btn = document.createElement("button");
+  btn.dataset.role = role;
+  btn.setAttribute("aria-pressed", String(role === "Todos"));
+  btn.textContent = roleIcon[role] ? roleIcon[role] + " " + role : role;
+  btn.onclick = () => {
+    for (const el of $("roles").children)
+      el.setAttribute("aria-pressed", String(btn === el));
+    for (const el of $("skins").children)
+      el.hidden = role !== "Todos" && el.dataset.role !== role;
+    if (!peer && $("skins").children[skin].hidden)
+      $("skins").querySelector("button:not([hidden])").click();
+  };
+  $("roles").append(btn);
 }
 buttons("skins", classes, (i) => {
   skin = i;
   showCat();
   const b = builds[i],
-    p = passives[i],
     u = ultimates[i];
-  $("signature").textContent = "R · " + u[0] + " · " + u[1] + " s";
   const [move, tip] = techniques[i];
-  $("traits").innerHTML =
-    u[2] +
-    "<br><b>" +
-    p[0] +
-    "</b> · " +
-    p[1] +
-    " · ✦ " +
-    elements[affinity[i]] +
-    " +15%<br><b>" +
-    move +
-    "</b> · " +
-    tip;
+  $("traits").innerHTML = "<b>" + b.style + "</b> · " + b.plan;
   $("stats").innerHTML = [
     ["Dano", b.power, 120, "%", "#ff9572"],
     ["Vida", b.hp, 270, "", "#f36b82"],
@@ -431,30 +493,25 @@ buttons("skins", classes, (i) => {
     .join("");
   $("stats").lastElementChild.title =
     "Cada ponto reduz em 1 s a recarga base de 37 s.";
-  const style = [
-    "Marés",
-    "Agressão",
-    "Suporte",
-    "Caça",
-    "Mobilidade",
-    "Corpo a corpo",
-    "Armadilhas",
-    "Dreno",
-    "Controle",
-    "Cavaleiro",
-  ][i];
-  $("title").textContent = classes[i][0] + " Mage · " + style;
-  $("powers").innerHTML = powers(i);
+  $("title").innerHTML =
+    classes[i][0] +
+    ' Mage <span data-role="' +
+    b.role +
+    '">' +
+    roleIcon[b.role] +
+    " " +
+    b.role +
+    "</span>";
+  powers(i);
   const sky = skies[i];
-  if (sky.name !== kits[i][2].name)
-    $("powers").lastElementChild.innerHTML +=
-      "<br>" + altKey(i) + " · " + sky.name + " " + sky.seconds + "s";
-  if (aimedE(i))
-    $("powers").lastElementChild.title +=
-      " · E e clique esquerdo para confirmar";
-  if (sky.name !== kits[i][2].name)
-    $("powers").lastElementChild.title += " · " + sky.description;
   $("recipes").textContent =
+    "Afinidade · " +
+    elements[affinity[i]] +
+    " +15%\n" +
+    u[0] +
+    " · " +
+    u[2] +
+    "\n" +
     move +
     " · " +
     tip +
@@ -474,11 +531,18 @@ buttons("skins", classes, (i) => {
   $("spellKeys").textContent =
     classes[i][0] + " Mage · R " + u[0] + " · " + u[1] + "s";
 });
-buttons("modes", modes, (i) => (mode = i));
+function modeGuide() {
+  $("modeGuide").hidden = mode !== 4;
+}
+buttons("modes", modes, (i) => {
+  mode = i;
+  modeGuide();
+});
 $("help").onclick = () => document.querySelector("dialog").showModal();
 $("close").onclick = () => document.querySelector("dialog").close();
 document.querySelectorAll(".exit").forEach((b) => (b.onclick = () => leave()));
 function leave(reason = "") {
+  modeGuide();
   $("result").hidden = true;
   roomRound = round = 0;
   clearTimeout(returnTimer);
@@ -596,12 +660,7 @@ function launch(skins, humans, index, training = false) {
     .join("");
 }
 $("dummy").onclick = $("reset").onclick = () => launch([skin, 0], [0], 0, true);
-$("play").onclick = () =>
-  launch(
-    Array.from({ length: count(mode) }, (_, i) => (skin + i) % classes.length),
-    [0],
-    0,
-  );
+$("play").onclick = () => launch(botRoster(mode, skin, round), [0], 0);
 function send(m, skip) {
   links.forEach((c) => {
     if (c !== skip && c.open) c.send(m);
@@ -629,16 +688,44 @@ function room() {
     players.length +
     "/" +
     count(mode);
+  $("modeGuide").hidden = true;
   $("members").replaceChildren();
+  $("lineup").hidden = !teamMode(mode);
+  if (teamMode(mode)) {
+    const allies = players
+      .filter((_, i) => i % 2 === me % 2)
+      .map((id) => builds[id].role);
+    $("lineup").innerHTML =
+      "Time " +
+      (me % 2 ? "B" : "A") +
+      "　" +
+      teamRoles
+        .map(
+          (role) =>
+            '<span data-role="' +
+            role +
+            '">' +
+            roleIcon[role] +
+            " " +
+            role +
+            " " +
+            allies.filter((r) => r === role).length +
+            "</span>",
+        )
+        .join("　");
+  }
   for (let i = 0; i < count(mode); i++) {
     const row = document.createElement("div");
     if (i < players.length) {
-      const team = mode === 3 ? (i % 2 ? "B · " : "A · ") : "";
+      const team = teamMode(mode) ? (i % 2 ? "B · " : "A · ") : "";
       row.classList.toggle("ready", ready[i]);
       row.innerHTML =
         portrait(looks[i]) +
-        `<span><b>${team}${classes[players[i]][0]}${i === me ? " · você" : ""}</b><small>${breeds[looks[i]].name}</small></span><em>${ready[i] ? "✓ Pronto" : "Escolhendo"}</em>`;
-    } else row.textContent = "Aguardando jogador";
+        `<span><b>${team}${classes[players[i]][0]}${i === me ? " · você" : ""}</b><small data-role="${builds[players[i]].role}">${roleIcon[builds[players[i]].role]} ${builds[players[i]].role} · ${breeds[looks[i]].name}</small></span><em>${ready[i] ? "✓ Pronto" : "Escolhendo"}</em>`;
+    } else
+      row.textContent =
+        (teamMode(mode) ? (i % 2 ? "B · " : "A · ") : "") +
+        "Aguardando jogador";
     $("members").append(row);
   }
   $("ready").textContent = ready[me] ? "Cancelar pronto" : "Estou pronto";
@@ -690,6 +777,7 @@ function removePlayer(c, p) {
   }
   for (const list of [players, looks, ready]) list.splice(c.slot, 1);
   for (const link of links) if (link.slot > c.slot) link.slot--;
+  if (teamMode(mode)) ready.fill(false);
   publishRoom();
 }
 function listen(c, p) {
@@ -869,7 +957,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v40-" + code,
+  let id = "magicats-sam-v41-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1851,6 +1939,9 @@ function hud(s, now) {
       Math.min(100, (b.guard / Math.max(1, b.max)) * 100) + "%",
     );
     bar.querySelector("span").textContent =
+      (teamMode(mode) && !s.practice
+        ? roleIcon[builds[b.skin].role] + " "
+        : "") +
       (b.dummy ? "Espantalho" : i === me ? "Você" : classes[b.skin][0]) +
       " · " +
       b.hp +

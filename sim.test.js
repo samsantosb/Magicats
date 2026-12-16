@@ -1,7 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Rollback, start, idle, step, count } from "./sim.js";
-for (let mode = 0; mode < 4; mode++)
+import {
+  Rollback,
+  start,
+  idle,
+  step,
+  count,
+  modes,
+  botRoster,
+  teamRoles,
+} from "./sim.js";
+for (let mode = 0; mode < modes.length; mode++)
   test("delayed inputs converge, mode " + mode, () => {
     let ids = Array.from({ length: count(mode) }, (_, i) => i);
     let a = new Rollback(start(mode, ids), ids),
@@ -70,7 +79,7 @@ test("wet then frost freezes, wet then lightning amplifies damage", () => {
     for (let i = 0; i < 12; i++) cast(s, 0);
     assert.equal(t.wet, 0);
     if (k === 1) assert.ok(t.freeze);
-    else assert.equal(t.hp, t.max - 33);
+    else assert.equal(t.hp, t.max - 32);
   }
 });
 test("barrier stops enemy beams and expires", () => {
@@ -141,7 +150,7 @@ test("rain telegraphs before damage, then expires", () => {
   step(s, [[0, 0, 3, 0, 333], idle]);
   assert.equal(s.cats[1].hp, s.cats[1].max);
   for (let i = 0; i < 97; i++) cast(s, 0);
-  assert.equal(s.cats[1].hp, s.cats[1].max - 24);
+  assert.equal(s.cats[1].hp, s.cats[1].max - 20);
   assert.equal(s.effects.length, 0);
 });
 test("delayed signature casts roll back consistently", () => {
@@ -583,7 +592,10 @@ test("armor lasts until destroyed and melee does not charge elements", () => {
   cast(s, 10);
   assert.equal(c.max, builds[5].hp + 65);
   cast(s, meleeCode);
-  assert.ok(t.taken > 48);
+  assert.equal(
+    t.taken,
+    Math.round(((50 * 1.15 * builds[5].power) / 100) * (1 - t.def / 100)),
+  );
   assert.ok(c.slots.every((slot) => !slot.uses.length));
   for (let i = 0; i < 100; i++) step(s, [idle, [0, 0, -1, 0, 1]]);
   assert.equal(c.armor, 0);
@@ -2544,4 +2556,88 @@ test("late penultimate input and woven E converge through the third ice projecti
   }
   assert.ok(direct.cats[0].finishAt);
   assert.deepEqual(net.s, direct);
+});
+
+test("3v3 fills both trios around the player's choice and deploys tanks in front", () => {
+  assert.equal(count(4), 6);
+  for (const id of builds.keys())
+    for (let n = 0; n < 6; n++) {
+      const ids = botRoster(4, id, n);
+      assert.equal(ids[0], id);
+      assert.equal(new Set(ids).size, 6);
+      const s = equip(start(4, ids));
+      for (const team of [0, 1]) {
+        const trio = s.cats
+          .filter((c) => c.team === team)
+          .sort((a, b) => Math.abs(a.x) - Math.abs(b.x));
+        assert.deepEqual(
+          trio.map((c) => builds[c.skin].role),
+          teamRoles,
+        );
+        for (const c of trio) {
+          assert.equal(c.x > 0, !!team);
+          assert.ok(
+            trunks.every(
+              (t) => Math.hypot(t.x - c.x, t.y - c.y) > t.size + 0.5,
+            ),
+          );
+        }
+      }
+    }
+});
+test("free compositions can win with just the final seat alive", () => {
+  const s = equip(start(4, [7, 7, 7, 7, 7, 7]));
+  const input = Array(6).fill(idle);
+  for (const c of s.cats.slice(0, 4)) c.hp = 0;
+  step(s, input);
+  assert.ok(!s.end);
+  s.cats[4].hp = 0;
+  step(s, input);
+  assert.equal(s.end, 2);
+});
+test("3v3 credits only effective allied healing and records shield absorption on its wearer", () => {
+  const s = equip(start(4, [2, 3, 7, 7, 9, 9])),
+    [light, dark, ally] = s.cats;
+  Object.assign(light, { x: -5, y: 0 });
+  Object.assign(ally, { x: -2, y: 0, hp: ally.hp - 1 });
+  Object.assign(dark, { x: 2, y: 0 });
+  light.hp -= 20;
+  const cmd = Array(6).fill(idle);
+  cmd[0] = [0, 0, 6, 0, 1];
+  step(s, cmd);
+  assert.equal(light.allyHealing, 1);
+  assert.equal(ally.hp, ally.max);
+  cmd[0] = [0, 0, 6, 0, 11];
+  step(s, cmd);
+  assert.equal(ally.guard, 7);
+  cmd[0] = idle;
+  cmd[1] = [0, 0, -6, 0, 1];
+  for (let i = 0; i < 15; i++) step(s, cmd);
+  assert.ok(ally.blocked > 0);
+  assert.equal(dark.blocked, 0);
+});
+test("Blood claws convert an ally's opening into extra damage", () => {
+  const strike = (mark) => {
+    const s = equip(start(4, [7, 5, 1, 8, 2, 3])),
+      [blood, target] = s.cats;
+    Object.assign(blood, { x: 0, y: 0 });
+    Object.assign(target, { x: 2, y: 0 });
+    if (mark)
+      Object.assign(target, { assistAt: 0, assistTeam: 0, assistSeat: 2 });
+    step(s, [[0, 0, 2, 0, 1], idle, idle, idle, idle, idle]);
+    return target.taken;
+  };
+  assert.equal(strike(true), strike(false) + 3);
+});
+test("Metal earns a landing shield only on a multi-target hit", () => {
+  for (const pair of [false, true]) {
+    const s = equip(start(4, [9, 1, 5, 3, 4, 2])),
+      [c, t, , b] = s.cats;
+    Object.assign(c, { x: -4, y: 0 });
+    Object.assign(t, { x: 1, y: 1 });
+    if (pair) Object.assign(b, { x: 1, y: -1 });
+    step(s, [[0, 0, 5, 0, kits[9][2].code], idle, idle, idle, idle, idle]);
+    while (c.leap) step(s, Array(6).fill(idle));
+    assert.equal(c.guard, pair ? 18 : 0);
+  }
 });

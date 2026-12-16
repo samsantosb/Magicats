@@ -10,13 +10,23 @@ Use Node 22, rode `npm ci` e `npm run dev`. Para validar, rode `npm test` e `npm
 
 Escolha o visual em **Gato deste mago**. O navegador guarda a escolha de cada mago para a próxima partida. Os dez visuais combinam com qualquer classe sem alterar atributos, colisões ou magias. A sala sincroniza os visuais antes do duelo e os preserva na revanche.
 
-Escolha o mago e o modo. Treine com bots ou crie uma sala e compartilhe o código com os outros participantes. Na sala, escolha o mago e a aparência e clique em **Estou pronto**. Trocar a seleção cancela só o seu pronto. O anfitrião também confirma e inicia quando todas as vagas estão preenchidas e prontas. Antes da partida, sair libera a vaga. No 2v2, as posições 1 e 3 enfrentam 2 e 4. A partida acaba com uma equipe sobrevivente ou empate aos 90 segundos.
+Escolha o mago e o modo. Treine com bots ou crie uma sala e compartilhe o código com os outros participantes. Na sala, escolha o mago e a aparência e clique em **Estou pronto**. Trocar a seleção cancela só o seu pronto. O anfitrião também confirma e inicia quando todas as vagas estão preenchidas e prontas. Antes da partida, sair libera a vaga. No 2v2, as posições 1 e 3 enfrentam 2 e 4. No 3v3, a coluna A (1, 3, 5) enfrenta B (2, 4, 6). Ao sair alguém de uma sala por equipes, os lugares mudam e todos confirmam de novo. A partida acaba com uma equipe sobrevivente ou empate aos 90 segundos.
 
 No placar online, **Revanche** reinicia com os mesmos gatos se todos votarem em até 12 segundos. **Voltar à sala** ou Esc devolve o grupo à seleção imediatamente. Se faltar algum voto, o retorno é automático. A sala mantém código e participantes. Todos precisam confirmar de novo. Se o anfitrião sair, a sala fecha.
 
+## Funções e trios
+
+No 3v3 com bots, cada time ganha um Tank, um DPS e um Support. Nas salas, os jogadores podem repetir magos e funções. Cada trio começa do seu lado do bosque, com o Tank na frente quando disponível. O placar mostra dano, cura efetiva em aliados e dano absorvido pelo próprio escudo.
+
+- DPS · Red incendeia áreas, Dark concentra dano no vórtice, Wind separa a equipe adversária e Blood finaliza alvos marcados pelos básicos dos aliados.
+- Support · Blue empurra e cura na mesma linha, White sustenta com raio e escudo e Forest controla o espaço e cura no bosque.
+- Tank · Terra protege o time com a Couraça, Metal inicia com o salto e Ice divide a arena com controle de terreno.
+
+Rode `node trios.mjs` para comparar 36 composições em 1.260 partidas espelhando os lados. A simulação usa bots e não mede latência de rede.
+
 ## Controles e habilidades
 
-Ande com WASD, mire com o mouse e role com Espaço. Segure M1 para atacar enquanto usa M2, E e R. O básico volta assim que a recuperação permite. White e Dark podem manter o feixe durante outras habilidades. Golpes diretos causam uma breve interrupção, com proteção contra interrupções em cadeia. Depois de atacar, há um intervalo curto antes de poder rolar.
+Ande com WASD, mire com o mouse e role 9 m em 15 frames com Espaço. Segure M1 para atacar enquanto usa M2, E e R. O básico volta assim que a recuperação permite. White e Dark podem manter o feixe durante outras habilidades. Golpes diretos causam uma breve interrupção, com proteção contra interrupções em cadeia. Depois de atacar, há um intervalo curto antes de poder rolar.
 
 | Mago | M1 | M2 | E | R |
 | --- | --- | --- | --- | --- |

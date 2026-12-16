@@ -57,59 +57,118 @@ export const seasonAt = (t, opening = 0) =>
   (Math.floor(t / seasonTicks) + opening) % 4;
 export const seasonBoost = (season, ids) =>
   seasons[season][1].some((id) => ids.includes(id)) ? 1.12 : 1;
+// One source of truth for selection, team formation, bot priorities and combat.
 export const builds = [
   {
-    hp: 246,
-    def: 14,
-    speed: 94,
+    role: "Support",
+    style: "Marés",
+    plan: "Alinhe um aliado e um rival no tsunami. Guarde a bolha para tirar quem mergulhar na sua linha de trás.",
+    hp: 239,
+    def: 12,
+    speed: 99,
     power: 101,
     basic: 3,
     rite: 333,
   },
   {
-    hp: 230,
-    def: 4,
-    speed: 103,
-    power: 109,
-    basic: 1,
-    rite: 111,
-  },
-  {
-    hp: 220,
-    def: 10,
-    speed: 98,
-    power: 96,
-    basic: 1,
-    rite: 111,
-  },
-  {
-    hp: 190,
+    role: "DPS",
+    style: "Incendiário",
+    plan: "Incendeie com M1 e feche a saída com a barreira. Lance as cinco lanças enquanto o alvo recua.",
+    hp: 218,
     def: 6,
+    speed: 102,
+    power: 106,
+    basic: 1,
+    rite: 111,
+  },
+  {
+    role: "Support",
+    style: "Curandeiro",
+    plan: "Atravesse um aliado ferido com o raio. Proteja o time antes do impacto e lute sob o anjo.",
+    hp: 228,
+    def: 10,
     speed: 100,
+    power: 97,
+    basic: 1,
+    rite: 111,
+  },
+  {
+    role: "DPS",
+    style: "Explosão",
+    plan: "Puxe com o vórtice, solte as luas e mantenha o raio no alvo para antecipar a próxima salva.",
+    hp: 202,
+    def: 6,
+    speed: 101,
     power: 100,
     basic: 1,
     rite: 111,
   },
   {
-    hp: 230,
+    role: "DPS",
+    style: "Flanqueador",
+    plan: "Entre pelo flanco, separe o suporte do time com a rajada e use o tornado para abrir a retirada.",
+    hp: 228,
     def: 8,
     speed: 114,
-    power: 108,
+    power: 110,
     basic: 4,
     rite: 444,
   },
   {
-    hp: 241,
-    def: 12,
-    speed: 97,
-    power: 94,
+    role: "Tank",
+    style: "Guardião",
+    plan: "Ative a Couraça perto do time. Intercepte o avanço e use o terceiro golpe para afastar o agressor.",
+    hp: 257,
+    def: 15,
+    speed: 96,
+    power: 88,
     basic: 4,
     rite: 444,
   },
-  { hp: 229, def: 6, speed: 102, power: 100, basic: 1, rite: 111 },
-  { hp: 248, def: 10, speed: 115, power: 102, basic: 1, rite: 111 },
-  { hp: 234, def: 13, speed: 95, power: 96, basic: 1, rite: 111 },
-  { hp: 260, def: 17, speed: 103, power: 101, basic: 1, rite: 111 },
+  {
+    role: "Support",
+    style: "Domínio de área",
+    plan: "Plante o bosque na disputa. Atravesse as árvores com M1 para curar os aliados próximos e prender quem avançar.",
+    hp: 232,
+    def: 9,
+    speed: 103,
+    power: 100,
+    basic: 1,
+    rite: 111,
+  },
+  {
+    role: "DPS",
+    style: "Duelista",
+    plan: "Espere a esquiva do alvo. Ative Caçada, atordoe com a esfera e recupere vida no corpo a corpo.",
+    hp: 240,
+    def: 9,
+    speed: 114,
+    power: 104,
+    basic: 1,
+    rite: 111,
+  },
+  {
+    role: "Tank",
+    style: "Controle",
+    plan: "Divida a luta com a muralha. Congele o primeiro rival que passar e guarde a nevasca para a disputa.",
+    hp: 250,
+    def: 14,
+    speed: 96,
+    power: 94,
+    basic: 1,
+    rite: 111,
+  },
+  {
+    role: "Tank",
+    style: "Iniciador",
+    plan: "Salte sobre o grupo, reflita a resposta e abra espaço para seu time com o giro.",
+    hp: 268,
+    def: 17,
+    speed: 101,
+    power: 99,
+    basic: 1,
+    rite: 111,
+  },
 ];
 export const allowed = (skin, code) =>
   !!builds[skin] && /^-?[1-4]{1,3}$/.test(code);
@@ -133,7 +192,10 @@ export const passives = [
     "Fotossíntese",
     "Cura 3 HP ao acertar com folha, uma vez por segundo, exceto no feixe solar.",
   ],
-  ["Sede rubra", "Recupera 25% do dano que causa."],
+  [
+    "Sede rubra",
+    "Rouba 25% de vida. Garras ganham +3 de dano por 1,5 s após o básico de um aliado de outra classe.",
+  ],
   ["Pelagem polar", "Frio e congelamento duram metade do tempo em você."],
   ["Fio real", "O quarto corte bate mais forte e desacelera por 0,6 s."],
 ];
@@ -333,8 +395,40 @@ export const classes = [
   ["Ice", "#64bfd5", "#e4f6ff", [0, 1, 7, 6]],
   ["Metal", "#506b93", "#76899f", [10, 1, 7, 6]],
 ];
-export const modes = ["1v1", "FFA · 3", "FFA · 4", "2v2"];
-export const count = (m) => [2, 3, 4, 4][m];
+export const modes = ["1v1", "FFA · 3", "FFA · 4", "2v2", "3v3"];
+export const count = (m) => [2, 3, 4, 4, 6][m];
+export const teamMode = (m) => m === 3 || m === 4;
+export const teamRoles = ["Tank", "DPS", "Support"];
+export function botRoster(mode, skin, round = 0) {
+  if (mode !== 4)
+    return Array.from(
+      { length: count(mode) },
+      (_, i) => (skin + i) % builds.length,
+    );
+  const roster = [skin];
+  const roles = [
+    builds[skin].role,
+    ...teamRoles.filter((role) => role !== builds[skin].role),
+  ];
+  for (let i = 1; i < 6; i++) {
+    const role = roles[Math.floor(i / 2)];
+    const pool = builds.flatMap((b, j) =>
+      b.role === role && !roster.includes(j) ? [j] : [],
+    );
+    roster.push(pool[(skin + round + i) % pool.length]);
+  }
+  return roster;
+}
+// Alternating seats keep team identity stable across rematches.
+function formation(skins, i) {
+  const sign = i % 2 ? 1 : -1;
+  const side = skins
+    .map((skin, seat) => ({ seat, rank: teamRoles.indexOf(builds[skin].role) }))
+    .filter((b) => b.seat % 2 === i % 2)
+    .sort((a, b) => a.rank - b.rank);
+  const rank = side.findIndex((b) => b.seat === i);
+  return { x: sign * [10, 14, 15][rank], y: sign * [0, 4, -4][rank] };
+}
 export const idle = [0, 0, 0, 0, 0];
 export const radius = arenaRadius;
 export const captureTicks = 120,
@@ -408,7 +502,10 @@ export function start(mode, skins, opening = 0) {
         seat: i,
         x: 13 * Math.cos(a),
         y: 13 * Math.sin(a),
-        team: mode === 3 ? i % 2 : i,
+        ...(mode === 4 ? formation(skins, i) : {}),
+        team: teamMode(mode) ? i % 2 : i,
+        allyHealing: 0,
+        blocked: 0,
         slots: Array.from({ length: 4 }, () => ({ uses: [], lock: 0 })),
         ultimate: 0,
         pickups: 0,
@@ -558,8 +655,8 @@ export const specialTypes = [
   "whirlwind",
 ];
 export const rollCode = 30,
-  rollDistance = 7.6,
-  earthDash = 6.3,
+  rollDistance = 9,
+  earthDash = 7.4,
   airDistance = 7.5,
   rollTicks = 15,
   rollCooldown = 60;
@@ -721,13 +818,10 @@ function climate(s) {
       frostPulse(s, c, false);
     if (c.drizzle) c.slow = Math.max(c.slow, 2);
     if (c.fixed && mask & 1) {
-      if (
-        s.cats.some(
-          (a) =>
-            a.team === c.team && a.skin === 0 && a.form && a.form % 60 === 59,
-        )
-      )
-        restore(c, 4);
+      const rain = s.cats.find(
+        (a) => a.team === c.team && a.skin === 0 && a.form % 60 === 59,
+      );
+      if (rain) restore(c, 4, rain);
     } else if (c.skin === 0 && c.form && c.form % 60 === 59) restore(c, 6);
     if (c.scorched) {
       c.burn = Math.max(c.burn, 3);
@@ -762,7 +856,7 @@ function natureBeam(s, c, ax, ay) {
 }
 // A committed approach. Aim is sampled once and the strike checks contact
 // only on landing, so a sidestep, roll or interruption can beat it.
-export const pounceRange = [0, 0, 0, 0, 0, 8.5, 0, 10, 0, 8.5];
+export const pounceRange = [0, 0, 0, 0, 0, 9, 0, 11.5, 0, 10];
 function pounce(s, c, i, ax, ay) {
   const reach = pounceRange[c.skin];
   if (
@@ -841,9 +935,11 @@ function crush(s, c) {
   }
 }
 
-function restore(t, amount) {
+function restore(t, amount, source) {
   const healed = Math.min(t.max - t.hp, amount);
   if (healed <= 0 || !t.hp) return;
+  if (source && source !== t && source.team === t.team)
+    source.allyHealing += healed;
   t.hp += healed;
   t.healAmount = healed;
   t.healTime = 24;
@@ -857,6 +953,15 @@ function tendGrove(s, e, owner, age) {
   if (!owner.hp) {
     e.life = 1;
     return;
+  }
+  if (age % 60 === 18) {
+    for (const ally of s.cats)
+      if (
+        ally !== owner &&
+        ally.team === owner.team &&
+        Math.hypot(ally.x - e.x, ally.y - e.y) <= e.size
+      )
+        restore(ally, 8, owner);
   }
   const phase = (age - 22) % 36;
   if (age < 22 || (phase !== 0 && phase !== 12)) return;
@@ -936,22 +1041,22 @@ function pulse(s, e) {
         e.ids.includes(2) &&
         (e.anchored || e.life % 12 === 0)
       )
-        restore(t, e.anchored ? 4 : 6);
+        restore(t, e.anchored ? 4 : 6, owner);
 
       if (e.type !== "sphere" && age % 24 === 18) {
         if (owner.fixed && e.type === "sun") {
           t.blessing = 181;
-          if (owner.form) restore(t, 4);
+          if (owner.form) restore(t, 4, owner);
         } else if (e.ids.includes(2)) {
-          restore(t, e.sky ? 4 : 5 + (owner.skin === 2 ? 4 : 0));
+          restore(t, e.sky ? 4 : 5 + (owner.skin === 2 ? 4 : 0), owner);
           t.confuse = 0;
         }
         if (e.ids.includes(7)) {
           t.burn = 0;
-          if (owner.fixed && owner.skin === 0) restore(t, 5);
+          if (owner.fixed && owner.skin === 0) restore(t, 5, owner);
         }
         if (owner.fixed && owner.skin === 6 && e.type === "garden")
-          restore(t, 3);
+          restore(t, 3, owner);
       }
       continue;
     }
@@ -1165,7 +1270,7 @@ export const kits = [
       "Luas negras",
       5.5,
       4,
-      "Dispara três luas largas em linha. Explodem no primeiro contato.",
+      "Dispara três luas em linha. Rivais na explosão recebem 70% do dano base se não forem o alvo direto.",
     ],
     [12, "Vórtice", 7, 4, "Atrai rivais e causa dano em quatro pulsos."],
   ],
@@ -1200,7 +1305,7 @@ export const kits = [
       "Couraça",
       8,
       6,
-      "Avança 6,3 m e empurra. Por 2,5 s, dá 21 de escudo. Com aliado em até 16 m, são 29 para você e 18 para ele.",
+      "Avança 7,4 m e empurra. Por 2,5 s, dá 21 de escudo. Com aliado em até 16 m, são 29 para você e 18 para ele.",
     ],
   ],
   [
@@ -1211,13 +1316,19 @@ export const kits = [
       5,
       "Marca o alvo dos guardiões. Cruzar o bosque cria uma flor curativa.",
     ],
-    [24, "Laço", 5, 5, "Prende e recua. Segure a lateral para saltar de lado"],
+    [
+      24,
+      "Laço",
+      5,
+      5,
+      "Prende e recua 5,6 m. Segure a lateral para saltar de lado",
+    ],
     [
       13,
       "Bosque vivo",
       6,
       5,
-      "O bosque desacelera. Dois guardiões atiram por 4 s e priorizam quem você acertar com Broto.",
+      "Por 4 s, desacelera e cura outros aliados na área em 8 HP/s. Guardiões priorizam a marca do Broto.",
     ],
   ],
   [
@@ -1238,7 +1349,13 @@ export const kits = [
     ],
   ],
   [
-    [1, "Bola de gelo", 0.7, 0, "Explode em 3,2 m e desacelera."],
+    [
+      1,
+      "Bola de gelo",
+      0.7,
+      0,
+      "Explode em 3,2 m e desacelera. Alvos secundários recebem 70% do dano base.",
+    ],
     [
       11,
       "Lanças de gelo",
@@ -1274,7 +1391,7 @@ export const kits = [
       "Salto heroico",
       7,
       10,
-      "Salta até 12 m e desacelera por 1,5 s em um raio de 3,6 m.",
+      "Salta até 12 m e desacelera por 1,5 s num raio de 3,6 m. Acertar dois rivais dá 18 de escudo.",
     ],
   ],
 ].map((row) =>
@@ -1647,6 +1764,7 @@ function hit(c, t, p) {
     const blocked = Math.min(t.guard, damage);
     t.guard -= blocked;
     c.absorbed += blocked;
+    t.blocked += blocked;
     impact(t, "shield", blocked, c);
     damage -= blocked;
     if (!damage) return;
@@ -1745,7 +1863,21 @@ function hit(c, t, p) {
     damage += 6;
     signal(c, "Riposta");
   }
+  const pack =
+    c.skin === 7 &&
+    c.fixed &&
+    p.basic &&
+    t.tick - t.assistAt <= 90 &&
+    t.assistTeam === c.team &&
+    t.assistSeat !== c.seat;
+  if (pack) damage += 3;
   const dealt = hurt(t, damage, c);
+  if (dealt && c.fixed && p.basic && c.skin !== 7) {
+    t.assistAt = t.tick;
+    t.assistTeam = c.team;
+    t.assistSeat = c.seat;
+  }
+  if (pack && dealt) signal(c, "Matilha");
   if (dealt) finisherHit(c, t, p);
   // A confirmed penultimate strike buys enough time for one spell in the string.
   if (
@@ -1861,7 +1993,7 @@ function reposition(s, c, i, index, range, x, y) {
       const side = input ? (x * across - y * forward) / input : 0;
       direction +=
         Math.PI - (Math.abs(side) > 0.58 ? Math.sign(side) * 1.22 : 0);
-      distance = 4.4;
+      distance = 5.6;
     }
   } else if (c.skin === 5) {
     distance = earthDash;
@@ -2043,6 +2175,7 @@ function displace(c, t, stun, distance) {
   t.glide = 0;
 }
 function metalArea(s, c, r, damage, slow) {
+  let contacts = 0;
   for (const t of s.cats) {
     if (!t.hp || t.team === c.team || t.dodge) continue;
     const dx = t.x - c.x,
@@ -2068,9 +2201,21 @@ function metalArea(s, c, r, damage, slow) {
       t.bleed = (t.bleed || 0) + stacks - (old?.stacks || 0);
     }
     if (slow && t.hits > before) {
+      contacts++;
       t.slow = Math.max(t.slow, slow);
       displace(c, t, 12, 0.55);
     }
+  }
+  if (contacts >= 2 && c.guard < 18) {
+    Object.assign(c, {
+      guard: 18,
+      guardCap: 18,
+      ward: 120,
+      resist: [],
+      wardColor: colors[10],
+      waterVeil: false,
+    });
+    signal(c, "Bastião");
   }
 }
 function bloodRush(s, c) {
@@ -2155,7 +2300,7 @@ function traceBeam(s, e) {
       continue;
     }
     if (t.team === caster.team)
-      restore(t, (caster.form ? 4 : 2) + (e.finisher ? 2 : 0));
+      restore(t, (caster.form ? 4 : 2) + (e.finisher ? 2 : 0), caster);
     else hit(caster, t, e);
   }
 }
@@ -2386,8 +2531,9 @@ function launch(s, c, i, p, ax, ay, release = false) {
       }
       t.ward = Math.max(t.ward, 240);
       t.aurora = 240;
+      t.auroraOwner = c.seat;
       t.auroraHeal = t === c ? 3 : 2;
-      if (c.form) restore(t, 6);
+      if (c.form) restore(t, 6, c);
       effect(s, t, p, "blessing", 1.6, 30);
     }
     return;
@@ -2645,13 +2791,13 @@ function launch(s, c, i, p, ax, ay, release = false) {
     }
     if (p.type === "heal") {
       if (t.team === c.team) {
-        restore(t, p.healing ?? 5 + n * 4 + (c.skin === 2 ? 4 : 0));
+        restore(t, p.healing ?? 5 + n * 4 + (c.skin === 2 ? 4 : 0), c);
         t.burn = t.confuse = 0;
         t.haste = 150;
       }
       c.cd = 33;
     } else if (t.team === c.team && t !== c && p.ids.includes(2))
-      restore(t, p.basic ? 4 : 10 + (c.skin === 2 ? 4 : 0));
+      restore(t, p.basic ? 4 : 10 + (c.skin === 2 ? 4 : 0), c);
     else hit(c, t, p);
   }
   if (shape.line || shape.cone) {
@@ -2745,7 +2891,7 @@ function sweep(s, e) {
       continue;
     e.lastPulse[i] = s.t;
     if (t.team === e.team) {
-      restore(t, e.finisher ? 8 : 4);
+      restore(t, e.finisher ? 8 : 4, owner);
       continue;
     }
     if (wave && reflects(t, -e.dx, -e.dy, e)) {
@@ -3007,7 +3153,7 @@ function elementalTick(s, e) {
       )
         continue;
       if (!bubble) {
-        if (t.team === c.team) restore(t, 4);
+        if (t.team === c.team) restore(t, 4, c);
       } else if (t.team !== c.team && !t.dodge) {
         hit(c, t, e);
         t.lift = 58;
@@ -3226,11 +3372,12 @@ export function step(s, inputs) {
     if (c.fixed && c.skin === 6 && c.form && c.form % 60 === 59) {
       for (const t of s.cats)
         if (t.hp) {
-          if (t.team === c.team) restore(t, 5);
+          if (t.team === c.team) restore(t, t === c ? 5 : 8, c);
           else if (!t.dodge) hit(c, t, { ids: [5], damage: 5, petals: true });
         }
     }
-    if (c.aurora && c.aurora % 60 === 1) restore(c, c.auroraHeal);
+    if (c.aurora && c.aurora % 60 === 1)
+      restore(c, c.auroraHeal, s.cats[c.auroraOwner]);
     if (!c.ward) c.guard = 0;
     if (c.burn && c.burn % 22 === 0) hurt(c, 1, s.cats[c.burnOwner]);
     c.casting = Math.max(0, (c.casting || 0) - 1);
@@ -3755,7 +3902,7 @@ export function step(s, inputs) {
               ally.team === c.team &&
               Math.hypot(ally.x - p.x, ally.y - p.y) <= 2.8
             )
-              restore(ally, 3);
+              restore(ally, ally === c ? 3 : 8, c);
           break;
         }
       }
@@ -3898,8 +4045,10 @@ export function step(s, inputs) {
           hit(
             c,
             t,
-            p.basic && p.type === "fireball" && t !== target
-              ? { ...p, damage: 7 }
+            t !== target &&
+              (p.type === "moon" ||
+                (p.basic && ["fireball", "orb"].includes(p.type)))
+              ? { ...p, damage: Math.round(p.damage * 0.7) }
               : p,
           );
       effect(s, p, p, "spark", blast);
@@ -3984,6 +4133,28 @@ export function bot(s, i) {
     .filter((b) => b.team !== c.team && b.hp)
     .sort((a, b) => dist(a) - dist(b))[0];
   if (!b) return idle;
+  const role = builds[c.skin].role;
+  const squad =
+    s.mode === 4
+      ? s.cats.filter((t) => t.hp && t !== c && t.team === c.team)
+      : [];
+  const support = squad.find((a) => builds[a.skin].role === "Support");
+  if (squad.length && role === "Tank" && support) {
+    const diver = s.cats.find(
+      (t) =>
+        t.hp &&
+        t.team !== c.team &&
+        dist(t) < 10 &&
+        Math.hypot(t.x - support.x, t.y - support.y) < 5,
+    );
+    if (diver) b = diver;
+  }
+  if (squad.length && role === "DPS" && dist(b) > 4) {
+    const weak = s.cats.find(
+      (t) => t.hp && t.team !== c.team && t.hp < t.max * 0.32 && dist(t) < 12,
+    );
+    if (weak) b = weak;
+  }
   if (s.t > 3600 && Math.hypot(c.x, c.y) > safeRadius(s) - 0.8)
     return [...steer(c, -c.x, -c.y, [], s.effects), b.x - c.x, b.y - c.y, 0];
   if (
@@ -4164,6 +4335,42 @@ export function bot(s, i) {
         rollCode,
       ];
   }
+  if (
+    !nearEdge &&
+    squad.length &&
+    c.skin === 6 &&
+    !c.cd &&
+    !c.slots[2].lock &&
+    d < 14
+  ) {
+    const ally = squad.find((a) => a.hp < a.max * 0.82 && dist(a) < 12);
+    if (ally) return [...movement, ally.x - c.x, ally.y - c.y, kits[6][2].code];
+  }
+  if (!nearEdge && squad.length && role === "Support" && d > 6) {
+    const front = squad.find((a) => builds[a.skin].role === "Tank") || squad[0];
+    if (dist(front) > 9)
+      movement = steer(c, front.x - c.x, front.y - c.y, [], s.effects);
+    const patient = squad.find(
+      (a) =>
+        a.hp < a.max * 0.65 &&
+        dist(a) < 13 &&
+        clearDistance(s, c, Math.atan2(a.x - c.x, a.y - c.y), dist(a)) >=
+          dist(a),
+    );
+    if (
+      patient &&
+      !c.cd &&
+      !c.slots[0].lock &&
+      [0, 2].includes(c.skin) &&
+      phase % 90 < 48
+    )
+      return [
+        ...movement,
+        patient.x - c.x,
+        patient.y - c.y,
+        kits[c.skin][0].code,
+      ];
+  }
   if (nearEdge) movement = steer(c, -c.x, -c.y, [], s.effects);
   else if (!c.armor && !away) {
     const prize = s.items.find(
@@ -4307,7 +4514,7 @@ export function bot(s, i) {
   }
   if (blockedLane) return command([111, 111, 111, 111, 444, 444, 123][c.skin]);
   const pattern =
-    s.mode === 3 && c.skin === 0 ? blueTeamSpells : botSpells[c.skin];
+    teamMode(s.mode) && c.skin === 0 ? blueTeamSpells : botSpells[c.skin];
   for (let j = 0; j < pattern.length; j++) {
     const code = pattern[(n + j) % pattern.length];
     if (locked(c, code)) continue;

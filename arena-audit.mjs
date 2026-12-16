@@ -48,7 +48,7 @@ globalThis.addEventListener = (type, fn) => {
 };
 setupAudio({});
 const quantile = (a, q) => a.sort((x, y) => x - y)[Math.floor(a.length * q)];
-for (let mode = 0; mode < 4; mode++) {
+for (let mode = 0; mode < modes.length; mode++) {
   const games = 60,
     times = [],
     rates = [],
