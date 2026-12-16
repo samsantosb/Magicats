@@ -26,7 +26,7 @@ Rode `node trios.mjs` para comparar 36 composições em 1.260 partidas espelhand
 
 ## Controles e habilidades
 
-Ande com WASD, mire com o mouse e role 12 m em 15 frames com Espaço. Segure M1 para atacar enquanto usa M2, E e R. O básico volta assim que a recuperação permite. White pode manter o feixe durante outras habilidades. Golpes diretos causam uma breve interrupção, com proteção contra interrupções em cadeia. Depois de atacar, há um intervalo curto antes de poder rolar.
+Ande com WASD, mire com o mouse e role 10,5 m em 15 frames com Espaço. Segure M1 para atacar enquanto usa M2, E e R. O básico volta assim que a recuperação permite. White pode manter o feixe durante outras habilidades. Golpes diretos causam uma breve interrupção, com proteção contra interrupções em cadeia. Depois de atacar, há um intervalo curto antes de poder rolar.
 
 | Mago | M1 | M2 | E | R |
 | --- | --- | --- | --- | --- |

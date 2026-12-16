@@ -708,7 +708,7 @@ export const specialTypes = [
   "whirlwind",
 ];
 export const rollCode = 30,
-  rollDistance = 12,
+  rollDistance = 10.5,
   airDistance = 7.5,
   rollTicks = 15,
   rollCooldown = 60;
