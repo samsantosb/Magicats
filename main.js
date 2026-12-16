@@ -48,6 +48,7 @@ import {
   skyCode,
   echoReady,
   leadTarget,
+  assistBasic,
   equip,
   radius,
   Rollback,
@@ -738,7 +739,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v28-" + code,
+  let id = "magicats-sam-v29-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -890,6 +891,8 @@ function spellTarget() {
     }
   }
   const skill = spell(skin, activeSkill().code);
+  if (skill.basic && point.id === undefined && !armed && !skyAiming())
+    point = assistBasic(s, s.cats[me], ground);
   if (point.id !== undefined && skill.type !== "mark")
     return aimedAt(s, point, skill);
   return skill.type === "mark"
@@ -1044,9 +1047,11 @@ function tick() {
       c.cd <= 1 &&
       (!basic || c.slots[0].lock <= 1);
     const target = fire
-      ? basic && pendingAim?.id !== undefined
-        ? aimedAt(s, pendingAim, spell(skin, kits[skin][0].code))
-        : pendingAim
+      ? basic && held && !selected
+        ? spellTarget()
+        : basic && pendingAim?.id !== undefined
+          ? aimedAt(s, pendingAim, spell(skin, kits[skin][0].code))
+          : pendingAim
       : held || (c.skin === 6 && c.form)
         ? spellTarget()
         : world();

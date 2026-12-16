@@ -1752,8 +1752,27 @@ function missileSpeed(c, p) {
     (c.buff === 2 ? 1.25 : 1)
   );
 }
-// Only when directly pointing at a moving cat. Aim once, never steer a
-// projectile after launch. Capping lead keeps manual prediction valuable.
+export function assistBasic(s, c, ground) {
+  const vx = ground.x - c.x,
+    vy = ground.y - c.y,
+    length = Math.hypot(vx, vy);
+  if (length < 1) return ground;
+  let best = 1.8,
+    point = ground;
+  for (const t of s.cats) {
+    if (!t.hp || t.team === c.team || t.dodge) continue;
+    const dx = t.x - c.x,
+      dy = t.y - c.y,
+      d = Math.hypot(dx, dy);
+    const gap = Math.hypot(t.x - ground.x, t.y - ground.y);
+    if (gap >= best || dx * vx + dy * vy < 0.985 * d * length) continue;
+    if (clearDistance(s, c, Math.atan2(dx, dy), d) < d) continue;
+    best = gap;
+    point = { x: t.x, y: t.y, id: t.seat };
+  }
+  return point;
+}
+// Estimate travel once at launch. Projectiles never steer in flight.
 export function leadTarget(c, t, prev, p) {
   if (!prev || !shotTypes.includes(p.type) || t.dodge || t.push || t.glide)
     return t;
@@ -2328,7 +2347,17 @@ function contactMove(s, c) {
 export function step(s, inputs) {
   if (s.end) return;
   s.t++;
-  for (const c of s.cats) c.tick = s.t;
+  for (const c of s.cats) {
+    c.tick = s.t;
+    // Two staggered samples keep bot vision 6–11 ticks behind movement.
+    // Store scalar coordinates so rollback never mutates an older sample.
+    if (c.fixed && (s.t - 1) % 6 === 0) {
+      c.observedX = c.sampleX ?? c.x;
+      c.observedY = c.sampleY ?? c.y;
+      c.sampleX = c.x;
+      c.sampleY = c.y;
+    }
+  }
   spawn(s);
   climate(s);
   for (const e of s.effects) if (e.life === 1) plantBriar(s, e);
@@ -2895,13 +2924,27 @@ export function bot(s, i) {
   const x = b.x - c.x,
     y = b.y - c.y,
     d = dist(b) || 1;
-  const command = (key = 0, move = movement) => [
-    ...move,
-    x,
-    y,
-    key,
-    ...([12, 24].includes(key) ? [s.cats.indexOf(b)] : []),
-  ];
+  const command = (key = 0, move = movement) => {
+    if (c.fixed && (key === kits[c.skin][0].code || key === meleeCode)) {
+      const dx = (b.observedX ?? b.x) - c.x,
+        dy = (b.observedY ?? b.y) - c.y;
+      // Small, repeatable hand drift. Neither rolls nor jukes retarget the shot.
+      const drift = 0.065 * Math.sin(s.t * 0.13 + i * 17 + s.seed);
+      return [
+        ...move,
+        dx * Math.cos(drift) - dy * Math.sin(drift),
+        dy * Math.cos(drift) + dx * Math.sin(drift),
+        key,
+      ];
+    }
+    return [
+      ...move,
+      x,
+      y,
+      key,
+      ...([12, 24].includes(key) ? [s.cats.indexOf(b)] : []),
+    ];
+  };
   const angle = Math.atan2(x, y),
     blockedLane = clearDistance(s, c, angle, d) < d;
   const nearEdge = Math.hypot(c.x, c.y) > safeRadius(s) - 3;

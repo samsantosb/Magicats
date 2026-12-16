@@ -117,4 +117,6 @@ Use `node pacing.mjs` para medir duração e ataques por segundo. A opção `--d
 
 Números dourados mostram seu dano no HP e os avermelhados mostram as outras fontes. Escudo aparece em azul. O placar mostra o dano acumulado e o DPS médio desde o primeiro dano no HP, com mínimo de um segundo. A absorção do escudo é contada à parte.
 
+O ataque básico tem assistência curta de mira até 1,8 unidade do cursor, limitada a 10 graus e com visão livre. Segurar o botão atualiza a mira até o disparo. Os bots usam uma posição observada há 100 a 183 ms para mirar o básico após os primeiros quadros e têm um pequeno desvio angular. A colisão continua igual para todos.
+
 Nos feixes básicos de White e Dark, o núcleo luminoso dura 8 quadros de simulação. A faixa de 0,65 m para cada lado soma o raio de 0,5 m do alvo. O anel dourado indica contato previsto, azul indica escudo e cinza indica esquiva. Um disparo sem contato mostra “Errou” ao fim da janela. No treino, o espantalho avisa quando recupera a vida após um golpe fatal. Cada rival pode ser atingido uma vez por feixe. Uma esquiva no contato protege contra o resto daquele feixe. Projéteis mirados diretamente no gato antecipam até 1,65 unidade de movimento antes de sair. A trajetória permanece livre para esquiva.

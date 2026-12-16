@@ -1852,3 +1852,46 @@ test("a beam just outside the footprint reports a miss after its last live frame
     assert.equal(t.hp, t.max);
   }
 });
+
+import { assistBasic, bot } from "./sim.js";
+test("M1 helps near the moving target but respects manual aim, cover and rolls", () => {
+  const s = arenaDuel(2),
+    [c, t] = s.cats;
+  t.x = 7;
+  const near = { x: 7, y: 1.4 };
+  assert.equal(assistBasic(s, c, near).id, t.seat);
+  assert.equal(assistBasic(s, c, { x: 7, y: 2 }).id, undefined);
+  assert.equal(assistBasic(s, c, { x: 5, y: 0 }).id, undefined);
+  t.dodge = 3;
+  assert.equal(assistBasic(s, c, near), near);
+  t.dodge = 0;
+  t.y = c.y = 16;
+  assert.equal(assistBasic(s, c, { x: 7, y: 16 }).id, undefined);
+});
+test("both beam bots can miss a lateral dodge and use the same damage rules as human inputs", () => {
+  for (const id of [2, 3]) {
+    let attempts = 0,
+      misses = 0;
+    for (let n = 0; n < 24; n++) {
+      const s = arenaDuel(id),
+        [a, b] = s.cats;
+      a.x = -5;
+      b.x = 5;
+      b.y = -1.5;
+      s.seed += n * 12;
+      a.slots[1].lock = a.slots[2].lock = 600;
+      for (let j = 0; j < 150; j++) {
+        const k = bot(s, 0);
+        if (k[4] === 1) attempts++;
+        step(s, [
+          [0, 0, ...k.slice(2)],
+          [0, (j + n) % 48 >= 24 ? 1 : -1, 0, 0, 0],
+        ]);
+      }
+      misses -= b.hits;
+      assert.equal(a.dealt, b.max - b.hp);
+    }
+    misses += attempts;
+    assert.ok(misses > 0 && misses < attempts);
+  }
+});
