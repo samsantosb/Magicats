@@ -1401,3 +1401,5 @@ main {
 .rhythm i{width:7px;height:7px;border:1px solid #ffdc99;background:#24484d;border-radius:70% 20%;transform:rotate(45deg);box-shadow:0 1px 2px #203336}
 .rhythm i.lit{background:#fff4b1;box-shadow:0 0 5px #ffbd69}
 .rhythm.spent i{background:#ff826d;box-shadow:0 0 6px #f77452}
+#keys .aiming .jewel {box-shadow:0 0 0 3px #ffe7aa,0 0 18px var(--ink)}
+#keys .aiming label {color:#fff2bc}

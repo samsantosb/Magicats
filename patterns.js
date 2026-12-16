@@ -1,3 +1,4 @@
+import { bodyRadius } from "./geometry.js";
 // Shared by hit tests, ground telegraphs and aim preview. Coordinates are
 // local to the target. Each node is [lateral, forward, radius] in field units.
 export const hybrids = {
@@ -20,6 +21,8 @@ const core = [0, 0, 0.36];
 export function footprint(type, age = 0) {
   const t = age / 96;
   switch (type) {
+    case "carmine":
+      return ring(7, 1.08 - t, 0.47, t * 2.6);
     case "blizzard":
       return [core, ...ring(6, 0.66, 0.38, t * 1.6)];
     case "storm":
@@ -81,4 +84,10 @@ export function zones(e, age) {
     y: e.y - x * s + y * c,
     size: r * e.size,
   }));
+}
+
+// A cat is hit when its feet are inside this expanded silhouette.
+// Only collision and the painted outline use this margin, never the VFX.
+export function contactZones(e, age) {
+  return zones(e, age).map((z) => ({ ...z, size: z.size + bodyRadius }));
 }

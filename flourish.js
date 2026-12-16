@@ -8,7 +8,7 @@ import {
   halfCone,
   bodyRadius,
 } from "./geometry.js";
-import { zones } from "./patterns.js";
+import { contactZones } from "./patterns.js";
 import {
   cherryWind,
   projectile,
@@ -19,6 +19,8 @@ import {
 } from "./brush";
 import {
   canMark,
+  waveWidth,
+  bandMargin,
   meleeReach,
   meleeHalfAngle,
   seasonAt,
@@ -79,7 +81,7 @@ function seal(x, y, r, color, t) {
   ctx.restore();
 }
 // Trace only exposed arcs, so overlapping petals share one silhouette.
-function rim(nodes, u) {
+function rim(nodes, u, ratio) {
   ctx.beginPath();
   for (const a of nodes) {
     let arcs = [[0, tau]];
@@ -117,15 +119,16 @@ function rim(nodes, u) {
     const [x, y] = screen(a.x, a.y),
       r = a.size * u;
     for (const [i, j] of arcs) {
-      ctx.moveTo(x + r * Math.cos(i), y + 0.79 * r * Math.sin(i));
-      ctx.ellipse(x, y, r, r * 0.79, 0, i, j);
+      ctx.moveTo(x + r * Math.cos(i), y + ratio * r * Math.sin(i));
+      ctx.ellipse(x, y, r, r * ratio, 0, i, j);
     }
   }
   ctx.strokeStyle = "#fff9daaa";
   ctx.stroke();
 }
 function paintField(e, u, age, preview = false) {
-  const nodes = zones(e, age),
+  const ratio = (screen(0, 1)[1] - screen(0, 0)[1]) / u,
+    nodes = contactZones(e, age),
     c = e.color;
   ctx.save();
   const pulse = 1 - Math.abs((age % 24) - 18) / 18;
@@ -138,15 +141,15 @@ function paintField(e, u, age, preview = false) {
     const [x, y] = screen(node.x, node.y),
       r = u * node.size;
     ctx.moveTo(x + r, y);
-    ctx.ellipse(x, y, r, r * 0.79, 0, 0, tau);
+    ctx.ellipse(x, y, r, r * ratio, 0, 0, tau);
   }
   ctx.fill();
-  if (preview) rim(nodes, u);
+  if (preview) rim(nodes, u, ratio);
   else {
     ctx.globalAlpha *= 0.38 + 0.25 * pulse;
     ctx.setLineDash([2, 6]);
     ctx.lineDashOffset = -age * 0.27;
-    rim(nodes, u);
+    rim(nodes, u, ratio);
   }
   ctx.restore();
 }
@@ -290,7 +293,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
         scale = c.buff === 2 ? 1.25 : 1;
       const ratio = (screen(0, 1)[1] - screen(0, 0)[1]) / u;
       const shape = delivery(magic, scale);
-      if (c.armor || ["crush", "claw"].includes(magic.type)) {
+      if (["crush", "claw"].includes(magic.type)) {
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(1, ratio);
@@ -301,8 +304,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
         ctx.lineWidth = 3;
         ctx.stroke();
         ctx.restore();
-      }
-      if (magic.type === "mark") {
+      } else if (magic.type === "mark") {
         const target = s.cats[mouse.id];
         if (target) {
           const [px, py] = screen(target.x, target.y),
@@ -338,8 +340,8 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
         ctx.ellipse(
           lx,
           ly,
-          u * 1.85 * scale,
-          u * 1.85 * scale * ratio,
+          u * shape.width,
+          u * shape.width * ratio,
           0,
           0,
           tau,
@@ -368,7 +370,16 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
         ctx.scale(u, u * ratio);
         ctx.rotate(-angle);
         ctx.fillStyle = magic.color + "40";
-        ctx.fillRect(-w.size, -wallDepth, 2 * w.size, wallDepth * 2);
+        const edge = magic.type === "firewall" ? bandMargin : bodyRadius;
+        ctx.beginPath();
+        ctx.roundRect(
+          -w.size - edge,
+          -wallDepth - edge,
+          2 * (w.size + edge),
+          2 * (wallDepth + edge),
+          edge,
+        );
+        ctx.fill();
         ctx.strokeStyle = "#fff1b5";
         ctx.lineWidth = 0.045;
         ctx.beginPath();
@@ -408,27 +419,39 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
           ctx.lineWidth = 1.45 / u;
           ctx.beginPath();
           if (magic.type === "tsunami") {
-            ctx.fillRect(
+            const w = waveWidth * scale + bandMargin;
+            ctx.roundRect(
               0,
-              -3.2 * scale,
-              Math.min(range, 21 * scale),
-              6.4 * scale,
+              -w,
+              range + wallDepth + bandMargin,
+              w * 2,
+              bandMargin,
             );
+            ctx.fill();
+            ctx.stroke();
           } else if (shape.cone) {
-            ctx.moveTo(0, 0);
-            for (let j = 0; j <= 48; j++) {
-              const b = (j / 24 - 1) * halfCone,
-                r = clearDistance(s, c, a - b, range);
-              ctx.lineTo(r * Math.cos(b), r * Math.sin(b));
+            // The side condition in directedHit is d*sin(|angle|-halfCone) <= bodyRadius.
+            ctx.moveTo(0, -bodyRadius / Math.cos(halfCone));
+            for (let j = 0; j <= 80; j++) {
+              const b = (j / 80 - 0.5) * Math.PI;
+              const edge = Math.abs(b) - halfCone;
+              const limit =
+                edge > 0
+                  ? Math.min(range + bodyRadius, bodyRadius / Math.sin(edge))
+                  : range + bodyRadius;
+              const reach = clearDistance(s, c, a - b, limit);
+              ctx.lineTo(reach * Math.cos(b), reach * Math.sin(b));
             }
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
           } else {
             const w = shape.width;
-            ctx.moveTo(0.62, 0);
-            ctx.bezierCurveTo(2, -w, range * 0.62, -w * 0.35, range, 0);
-            ctx.bezierCurveTo(range * 0.62, w * 0.35, 2, w, 0.62, 0);
+            ctx.rect(0, -w, range, 2 * w);
+            ctx.save();
+            ctx.globalAlpha = 0.38;
+            ctx.stroke();
+            ctx.restore();
             ctx.fill();
             for (let i = 1 + ((t * 3) % 3); i < range; i += 3) {
               ctx.beginPath();

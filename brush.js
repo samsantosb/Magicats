@@ -675,6 +675,23 @@ function fieldArt(e, age, u) {
         5.6,
       );
     switch (kind) {
+      case "carmine": {
+        const d = r * (0.32 + 0.12 * sin(a));
+        const h = y - u * fall * 5;
+        stroke(
+          [
+            [x + u * fall, y - u * fall * 9],
+            [x + 0.1 * u, h - 0.3 * u],
+            [x, h],
+          ],
+          d * 0.62,
+          "#f1789ac4",
+        );
+        oval(x, h, d * 0.65, d, "#a7355f", 0.16);
+        oval(x - d * 0.17, h - d * 0.3, d * 0.21, d * 0.36, "#ffdaaf", 0.25);
+        if (impact) swirl(x, y, r * impact, 0.72, a, u * 0.12, "#ff7190");
+        break;
+      }
       case "caldera":
       case "meteor": {
         const px = x + u * fall * 2.8,
@@ -992,7 +1009,11 @@ function wave(e, x, y, r, u, f, t, actor) {
           else if (actor.skin === 4) swift(a, h, w * 1.55, 0, t + j);
           else if (actor.skin === 8) shard(a, h, w * 1.6, pi + t, tint);
           else if (actor.skin === 3) nightWings(a, h, w * 0.69, t + j);
-          else cherryPetal(a, h, w, t + j, cos(j + t), tint);
+          else if (actor.skin === 2) starBloom(a, h, w * 1.5);
+          else if (actor.skin === 5) basalt(a, h, w * 1.42, t + j, "#df995a");
+          else if (actor.skin === 7)
+            petal(a, h, w * 1.55, 0.2 + side * 0.3, "#ff5e81");
+          else sakura(a, h, w * 1.43, t + j, 0.88);
         }
       }
     });
@@ -1982,6 +2003,45 @@ function castBloom(c, x, y, u, sub) {
   if (ring) swirl(x, y + u * 0.6, radius, 0.52, turn, u * 0.057, ink, 5.4);
   g.restore();
 }
+function moonPrint(c, u, t, echo) {
+  const [x, y] = screen(echo ? c.echoX : c.shadeX, echo ? c.echoY : c.shadeY);
+  const time = echo ? c.echo : c.shade;
+  const tone = echo ? "#ffd786" : "#d6a5ff";
+  const r = u * (echo ? 1.3 : 0.96);
+  g.save();
+  g.globalAlpha = Math.min(0.94, time / 14);
+  oval(x, y, r, r * 0.79, echo ? "#93552870" : "#38235691");
+  swirl(
+    x,
+    y,
+    r,
+    0.79,
+    -pi / 2,
+    u * 0.068,
+    tone,
+    (tau * time) / (echo ? 240 : 120),
+  );
+  const h = y - u * (0.46 + 0.12 * sin(t * 0.12));
+  glow(x, h, u * 0.88, tone);
+  if (echo) {
+    stroke(
+      curve(24, (k) => [
+        x + u * 0.45 * cos(pi * k - 0.27),
+        h + u * 0.45 * sin(pi * k - 0.27),
+      ]),
+      u * 0.17,
+      paper,
+    );
+    starBloom(x - u * 0.11, h - u * 0.1, 0.23 * u);
+  } else {
+    nightWings(x, h, u * 0.55, t * 0.1);
+  }
+  for (let j = 0; j < 3; j++) {
+    const a = t * 0.04 + (j * tau) / 3;
+    starBloom(x + r * cos(a), y + r * 0.79 * sin(a), u * 0.13);
+  }
+  g.restore();
+}
 export function accents(ctx, s, u, sub) {
   g = ctx;
   for (const e of s.effects) {
@@ -2023,6 +2083,24 @@ export function accents(ctx, s, u, sub) {
   for (const c of s.cats) {
     if (!c.hp) continue;
     const [x, y] = screen(c.x, c.y, 1);
+    if (c.echo) moonPrint(c, u, s.t + sub, true);
+    if (c.shade) moonPrint(c, u, s.t + sub, false);
+    if (c.flare) {
+      const f = 1 - c.flare / 25;
+      g.save();
+      g.globalAlpha = 1 - f;
+      for (let j = 0; j < 7; j++) {
+        const a = (j * tau) / 7 + f;
+        starBloom(
+          x + u * (0.6 + f) * cos(a),
+          y + u * ((0.6 + f) * sin(a) - f),
+          u * 0.25,
+        );
+      }
+      g.restore();
+    }
+    if (c.rolling && c.skin === 2)
+      wings(x, y, u * 1.55, s.t * 0.32, false, u * 0.25);
     castBloom(c, x, y, u, s.t + sub - c.castTick);
     incarnation(c, u, c.armor ? s.t + sub : sub);
     if (c.reactionTime > 20) {

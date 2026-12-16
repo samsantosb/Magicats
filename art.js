@@ -958,7 +958,20 @@ function cat(g, id, kind = 0) {
       new Set([...eyes, ...feet, ...ears, ...wings, rod, hat, tail]),
     );
   g.userData.animate = (time, moving, cast, hit) => {
-    const stride = Math.sin(g.userData.stride || 0),
+    const cycle = g.userData.stride || 0,
+      stride = Math.sin(cycle),
+      bound = 0.5 - 0.5 * Math.cos(cycle),
+      stepLift = [
+        bound,
+        Math.abs(stride),
+        0,
+        bound,
+        Math.sqrt(bound),
+        Math.abs(stride) ** 2,
+        bound ** 2,
+        bound,
+        0,
+      ][id],
       run = Number(moving),
       phase = cast ? 1 - cast / 20 : 1,
       lift = Math.sin(Math.PI * phase) ** 2,
@@ -991,7 +1004,15 @@ function cat(g, id, kind = 0) {
     tail.rotation.z =
       0.084 * Math.sin(time * 2.6 + id) + 0.1 * lift - 0.1 * stride * run;
     feet.forEach((o, j) => {
-      const gait = stride * (j < 2 ? 1 : -1) * run;
+      const side = j < 2 ? 1 : -1;
+      const gait =
+        run *
+        (id === 7
+          ? Math.sin(cycle + (j % 2) * 2.45 + side * 0.29)
+          : id === 6
+            ? Math.sin(cycle + side * 0.36)
+            : stride * side);
+      o.rotation.x = run * (id === 2 ? 0.48 : id === 8 ? 0.09 : 0.24 * gait);
       o.position.z = (j % 2 ? 0.24 : 0.12) + gait * reach;
       o.position.y = 0.13 + Math.max(0, gait) * 0.16;
     });
@@ -1012,7 +1033,16 @@ function cat(g, id, kind = 0) {
     tail.rotation.z += beat * 0.21;
     rod.position.y = 0.54 + lift * 0.31;
     g.rotation.x = run * lean - lift * 0.24 + hit * 0.13;
-    g.rotation.z = run * stride * 0.079 + 0.024 * Math.sin(time * 2);
+    g.rotation.z =
+      run *
+        stride *
+        [0.12, 0.06, 0.055, 0.11, 0.2, 0.055, 0.14, 0.08, 0.22][id] +
+      0.024 * Math.sin(time * 2);
+    if (id === 2 || id === 4)
+      tail.rotation.z += run * 0.29 * Math.sin(time * 4);
+    if (id === 5) rod.rotation.x += run * 0.23 * (1 - stepLift);
+    if (id === 8) rod.rotation.z += run * 0.52 * stride;
+    if (id === 7) g.rotation.x += run * 0.15 * Math.cos(cycle);
     g.scale.y =
       g.scale.x *
       (1 +
@@ -1024,7 +1054,7 @@ function cat(g, id, kind = 0) {
     g.position.y =
       0.042 +
       0.036 * Math.sin(time * 3) +
-      run * bounce * Math.abs(stride) +
+      run * (id === 2 ? 0.31 + 0.08 * Math.sin(time * 5) : bounce * stepLift) +
       lift * [0.12, 0.16, 0.24, 0.08, 0.28, 0.035, 0.17, 0.09, 0.055][id] +
       hit * 0.22;
   };
@@ -1588,8 +1618,10 @@ export function draw(s, time) {
       a.visible = !!c.hp;
 
       const body = a.children[0],
-        delta = c.angle - body.rotation.y;
-      body.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * blend;
+        facing = a.userData.facing ?? c.angle,
+        delta = c.angle - facing;
+      body.rotation.y = a.userData.facing =
+        facing + Math.atan2(Math.sin(delta), Math.cos(delta)) * blend;
       const mantle = a.userData.mantle;
       if (mantle) {
         const f = (a.userData.rise =
@@ -1635,14 +1667,35 @@ export function draw(s, time) {
         if (c.rolling) {
           const progress = 1 - c.rolling / rollTicks;
           const arc = Math.sin(progress * Math.PI);
-          const spin = progress * Math.PI * 2;
+          const spin = progress * Math.PI * 2,
+            id = c.skin;
+          body.position.x = body.position.z = 0;
           body.rotation.y = c.angle;
-          body.rotation.x = spin;
-          body.scale.y *= 1 - 0.25 * arc;
-          const pivot = 1.22 * body.scale.y;
-          body.position.y += pivot * (1 - Math.cos(spin)) + 0.3 * arc;
-          body.position.x = -pivot * Math.sin(spin) * Math.sin(c.angle);
-          body.position.z = -pivot * Math.sin(spin) * Math.cos(c.angle);
+          // Tuck, bank or stretch around the root, keeping the feet readable.
+          if (id === 1 || id === 6) {
+            const sign = id === 6 ? -1 : 1;
+            body.rotation.x = spin * sign;
+            body.scale.y *= 1 - 0.28 * arc;
+            const pivot = 1.12 * body.scale.y;
+            body.position.y +=
+              pivot * (1 - Math.cos(spin)) + (id === 6 ? 0.72 : 0.33) * arc;
+            body.position.x =
+              -pivot * Math.sin(spin) * Math.sin(c.angle) * sign;
+            body.position.z =
+              -pivot * Math.sin(spin) * Math.cos(c.angle) * sign;
+          } else {
+            body.position.y +=
+              arc * [0.22, 0, 0.85, 0.03, 1.05, 0.05, 0, 0.56, 0.08][id];
+            body.rotation.x +=
+              arc * [0.56, 0, -0.14, 0.42, 0.18, 0.36, 0, 0.71, -0.18][id];
+            body.rotation.z +=
+              arc * [0.12, 0, -0.2, 0.28, 0.52, 0.05, 0, -0.15, 0.32][id];
+            body.scale.y *=
+              1 - arc * [0.36, 0, -0.04, 0.64, 0.1, 0.2, 0, 0.21, 0.06][id];
+            if (id === 4) body.rotation.y += spin;
+            if (id === 8) body.rotation.y -= 1.27 * arc;
+            if (id === 0) body.rotation.z += 0.35 * Math.sin(spin);
+          }
         } else body.position.x = body.position.z = 0;
       }
       if (c.skin === 2 || c.skin === 3)

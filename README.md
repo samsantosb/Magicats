@@ -32,6 +32,28 @@ Cada ataque básico acende uma pétala, mesmo quando erra. O terceiro acrescenta
 | Blood | Garra 0.65s | Presa 4.5s | Caçada 4.5s | Lua da caçada 29s |
 | Ice | Orbe 0.7s | Leque 3.5s | Miragem 7s | Inverno de vidro 32s |
 
+### E e movimento
+
+Toque E para a técnica da tabela acima. Segure por 0,22 s para mirar uma área e solte para lançar. C cancela. As duas opções dividem a recarga de E. A borda mostra onde o centro dos pés do rival precisa estar no primeiro impacto. As formas móveis continuam mudando a cada pulso.
+
+| Mago | E segurado | Efeito | Movimento da técnica curta ou do M2 |
+| --- | --- | --- | --- |
+| Blue | Chuva (7s) | Cura aliados e desacelera em arco | Guie a curva com WASD. Apaga fogo e remove lentidão |
+| Red | Chuva de brasas (8s) | Cometas queimam em uma espiral | Explode no impacto. Segure para trás ao disparar para recuar |
+| White | Santuário (8s) | Cura e purifica aliados, fere rivais | Cura e acelera. Ande em direção à Lanterna parada para voar até ela (até 5 m) |
+| Dark | Vórtice (7s) | Atrai rivais para o centro | Avança e deixa sombra por 2 s. Espaço sem WASD volta até 6,6 m |
+| Wind | Ciclone (7s) | Rajadas giratórias empurram rivais | Salta e recupera a rolagem. Vire no ar com WASD |
+| Terra | Abalo (7s) | Fratura em linha, ativa seu Muro | Avança com armadura e empurra o primeiro rival |
+| Forest | Jardim (7s) | Pétalas curam e raízes prendem | Prende e recua. Segure a lateral para saltar de lado |
+| Blood | Lua rubra (7s) | Gotas drenam vida em um anel que se fecha | Salta e freia perto da presa. Limpa lentidão e acelera por 1,25 s |
+| Ice | Nevasca (7s) | Cristais resfriam numa estrela de gelo | Deixa uma flor congelante e recua com escudo. Use a lateral para patinar |
+
+Red e Forest usam M2 para o movimento da última coluna. As curvas de velocidade das rolagens mudam entre gatos, com a mesma duração e alcance base.
+
+### Nona Vida
+
+No 1v1, a primeira rolagem com até 35% de vida deixa uma lua por 4 s. Acertar um ataque básico novo que atravesse o escudo drena até 16 HP. Voltar ao círculo a partir de 0,65 s recupera E e remove queimadura, umidade, lentidão e confusão. Só vale a primeira escolha. O rival também vê a lua.
+
 ### Técnicas
 
 - **Blue · Surf** — Mergulhe pela crista do tsunami para ganhar 15 de escudo.

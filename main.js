@@ -42,6 +42,9 @@ import {
   arenaSpell as spell,
   selectTarget,
   kits,
+  skies,
+  skyCode,
+  echoReady,
   equip,
   radius,
   Rollback,
@@ -98,6 +101,7 @@ let skin = 0,
   game,
   me = 0,
   pendingAim,
+  eDown = null,
   selected = 0,
   cast = 0,
   mouse,
@@ -179,6 +183,7 @@ $("again").onclick = () => {
   else $("play").click();
 };
 function results(s) {
+  eDown = null;
   running = false;
   finished = true;
   const win = s.end === s.cats[me].team + 1;
@@ -379,6 +384,10 @@ buttons("skins", classes, (i) => {
   ][i];
   $("title").textContent = classes[i][0] + " Mage · " + style;
   $("powers").innerHTML = powers(i);
+  const sky = skies[i];
+  $("powers").lastElementChild.innerHTML +=
+    "<br>Segure E · " + sky.name + " " + sky.seconds + "s";
+  $("powers").lastElementChild.title += " · " + sky.description;
   $("recipes").textContent =
     move +
     " · " +
@@ -390,6 +399,8 @@ buttons("skins", classes, (i) => {
           `${keyLabel[k]} · ${name} (${seconds}s) — ${description}`,
       )
       .join("\n");
+  $("recipes").textContent +=
+    "\nSegure E · " + sky.name + " — " + sky.description;
   $("spellKeys").textContent =
     classes[i][0] + " Mage · R " + u[0] + " · " + u[1] + "s";
 });
@@ -413,6 +424,7 @@ function leave(reason = "") {
   looks = [];
   $("catPicker").disabled = false;
   game = null;
+  eDown = null;
   running = false;
   finished = false;
   host = false;
@@ -445,6 +457,7 @@ function launch(skins, humans, index, training = false) {
   $("radar").dataset.pickups = "";
   $("radar").innerHTML = skins.map(() => "<i></i>").join("");
 
+  eDown = null;
   directions.clear();
   rollAim = null;
   held = 0;
@@ -472,6 +485,8 @@ function launch(skins, humans, index, training = false) {
     '<span class="rhythm" aria-hidden="true"><i></i><i></i><i></i></span>',
   );
   primary.title += " · Após o terceiro ataque, M1 demora mais 0,75 s.";
+  $("keys").lastElementChild.title +=
+    " · Segure E para " + skies[skin].name + " (" + skies[skin].seconds + "s)";
   $("special").title = ultimates[skin][2];
   $("timer").textContent = "";
   $("special").style.setProperty("--ink", ultimates[skins[me]][3]);
@@ -720,7 +735,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v24-" + code,
+  let id = "magicats-sam-v25-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -770,6 +785,8 @@ const direction = () => [
   Number(directions.has("KeyD")) - Number(directions.has("KeyA")),
   Number(directions.has("KeyS")) - Number(directions.has("KeyW")),
 ];
+const skyAiming = () => eDown !== null && performance.now() - eDown >= 220;
+const activeSkill = () => (skyAiming() ? skies[skin] : kits[skin][selected]);
 onkeydown = (e) => {
   if (document.querySelector("dialog[open]")) return;
   if (finished && e.code === "Escape")
@@ -782,6 +799,7 @@ onkeydown = (e) => {
     return;
   }
   if (e.code === "Space") {
+    eDown = null;
     const c = game.s.cats[me];
     if (!c.rollCD && !c.dodge && !c.freeze && !c.snare && !c.push) {
       const [x, y] = direction(),
@@ -792,13 +810,24 @@ onkeydown = (e) => {
     return;
   }
 
-  const slot = { KeyE: 2, KeyR: 3 }[e.code];
+  if (e.code === "KeyE") {
+    e.preventDefault();
+    if (!cast && !game.s.cats[me].slots[2].lock) {
+      cancelBasic();
+      armed = null;
+      selected = 2;
+      eDown = performance.now();
+    }
+    return;
+  }
+  const slot = { KeyR: 3 }[e.code];
   if (slot) {
     e.preventDefault();
     castAbility(slot, e.code);
     return;
   }
   if (e.code === "KeyC") {
+    eDown = null;
     armed = null;
     cast = 0;
     pendingAim = null;
@@ -817,6 +846,7 @@ function cancelBasic() {
   }
 }
 function castAbility(slot, source) {
+  eDown = null;
   armed = null;
   cancelBasic();
   if (slot === 3) requestUltimate();
@@ -840,6 +870,7 @@ function world() {
 // A cursor over a visible model refers to its feet on the ground plane.
 function spellTarget() {
   const ground = world();
+  if (skyAiming()) return ground;
   if (!mouse) return ground;
   const s = game.s,
     u = screen(1, 0)[0] - screen(0, 0)[0];
@@ -855,7 +886,7 @@ function spellTarget() {
       point = { x: cat.x, y: cat.y, id: s.cats.indexOf(cat) };
     }
   }
-  const skill = spell(skin, kits[skin][selected].code);
+  const skill = spell(skin, activeSkill().code);
   return skill.type === "mark"
     ? selectTarget(s, s.cats[me], point, skill.range)
     : point;
@@ -894,11 +925,24 @@ function requestSpell(index, source) {
   held = index === 0 ? cast : 0;
 }
 onkeyup = (e) => {
+  if (e.code === "KeyE" && eDown !== null) {
+    const sky = skyAiming();
+    eDown = null;
+    if (!running || finished || !game || rollAim || cast) return;
+    if (!sky) return castAbility(2, e.code);
+    const c = game.s.cats[me];
+    if (!c.hp || c.freeze > 13 || c.slots[2].lock) return;
+    cast = skyCode;
+    pendingAim = world();
+    channel = e.code;
+    return;
+  }
   directions.delete(e.code);
   if (channel === e.code) held = 0;
 };
 onblur = () => {
   armed = null;
+  eDown = null;
   directions.clear();
   rollAim = null;
   pendingAim = null;
@@ -915,6 +959,10 @@ $("hud").oncontextmenu = (e) => e.preventDefault();
 $("hud").onmousedown = (e) => {
   if (!running || e.target.closest("button")) return;
   mouse = [e.clientX, e.clientY];
+  if (eDown !== null) {
+    eDown = null;
+    return;
+  }
   const rune = e.target.closest(".rune");
   if (e.target.closest("footer")) {
     held = 0;
@@ -1072,7 +1120,10 @@ function hud(s, now) {
     );
     $("ult").textContent = u[0] + (c.ultimate || c.cd ? "" : " · PRONTA");
     $("ult").style.color = c.ultimate ? "#bdc4c7" : u[3];
-    const skill = kits[c.skin][selected];
+    const skill =
+      selected === 2 && c.skyCast && c.slots[2].lock
+        ? skies[c.skin]
+        : activeSkill();
     $("quick").textContent = skill.description;
     if ([5, 7].includes(c.skin))
       $("roll").textContent +=
@@ -1089,7 +1140,7 @@ function hud(s, now) {
       $("quick").textContent = [
         "+6 HP/s · Água +25%",
         "Queimadura · Defesa −20%",
-        "Roubo de vida 35% · Recarga −60%",
+        "Roubo de vida 20% · Recarga −60%",
         "Dano +45% · Recarga −75%",
         "Ar +25% · Rolagem 0,5 s",
         "Clique esquerdo · Esmagar",
@@ -1140,6 +1191,15 @@ function hud(s, now) {
       );
       $("radar").classList.toggle("closing", s.t >= 3600);
     } else $("radar").classList.remove("closing");
+    if (c.shade)
+      $("roll").textContent += " · Sombra " + (c.shade / 60).toFixed(1) + "s";
+    if (echoReady(s, c))
+      $("notice").textContent = "☾ Nona Vida · role para deixar um eco";
+    if (c.echo)
+      $("notice").textContent =
+        "☾ " +
+        (c.echo / 60).toFixed(1) +
+        "s · Acerte M1 para drenar ou volte ao eco para recuperar E";
     if (s.practice) {
       const t = s.cats[1];
       $("clock").textContent =
@@ -1207,7 +1267,7 @@ function hud(s, now) {
       c.armor && !selected
         ? "Esmagar · 0.9s"
         : skill.name + " · " + skill.seconds + "s";
-    const focus = spell(c.skin, skill.code);
+    const focus = spell(c.skin, activeSkill().code);
     const shape = delivery(focus);
     const route =
       radar.querySelector("canvas") ||
@@ -1260,8 +1320,16 @@ function hud(s, now) {
           ? "Fora de alcance ou sem visão"
           : "Aponte sobre um inimigo";
     }
-    $("combo").textContent =
-      armed !== null
+    const eButton = $("keys").lastElementChild;
+    eButton.classList.toggle("aiming", skyAiming());
+    eButton.querySelector("label").textContent =
+      skyAiming() || (c.skyCast && c.slots[2].lock)
+        ? skies[skin].name
+        : kits[skin][2].name;
+    if (skyAiming()) $("quick").textContent = skies[skin].description;
+    $("combo").textContent = skyAiming()
+      ? "Solte E · C cancela"
+      : armed !== null
         ? "Clique para lançar · C cancela"
         : !c.hp
           ? "Espectador"
@@ -1301,6 +1369,7 @@ function hud(s, now) {
     ]
       .filter(([k]) => b[k])
       .map(([k, name]) => name + " " + Math.ceil(b[k] / 6) / 10 + "s");
+    if (b.echo) timers.push("☾ Eco " + (b.echo / 60).toFixed(1) + "s");
     if (b.instinct) timers.push("Instinto +" + b.instinct);
     if (b.eclipse) timers.push("☾ Marca " + (b.eclipse / 60).toFixed(1) + "s");
     if (b.rime) timers.push("❄ " + b.rimeCount + "/2");
@@ -1315,7 +1384,12 @@ function hud(s, now) {
         timers.push("★ " + Math.ceil(b.ultimate / 60) + "s");
       b.slots.forEach(({ lock }, j) => {
         if (j && lock)
-          timers.push(kits[b.skin][j].name + " " + Math.ceil(lock / 60) + "s");
+          timers.push(
+            (j === 2 && b.skyCast ? skies[b.skin] : kits[b.skin][j]).name +
+              " " +
+              Math.ceil(lock / 60) +
+              "s",
+          );
       });
     }
     bar.querySelector("small").textContent = timers.join(" · ");
@@ -1354,6 +1428,8 @@ function interpolate({ s, history }, alpha) {
       const old = prev.cats[i];
       return {
         ...c,
+        glide: old.glide > c.glide ? mix(old.glide, c.glide) : c.glide,
+        dodge: old.dodge > c.dodge ? mix(old.dodge, c.dodge) : c.dodge,
         rolling:
           old.rolling > c.rolling ? mix(old.rolling, c.rolling) : c.rolling,
         beamAngle:
@@ -1409,7 +1485,7 @@ function loop(now) {
     now / 1000,
     me,
     !game || finished || !mouse ? null : spellTarget(),
-    spell(skin, kits[skin][selected].code),
+    spell(skin, activeSkill().code),
     alpha,
   );
   requestAnimationFrame(loop);

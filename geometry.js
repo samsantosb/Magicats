@@ -20,7 +20,7 @@ export function delivery(p, scale = 1) {
     range:
       shot || line || sphere
         ? arenaRadius * 2
-        : scale * (cone ? p.range * 1.9 : p.range * 1.15),
+        : scale * p.range * (cone ? 1.9 : p.type === "tsunami" ? 1 : 1.15),
     width: sphere
       ? 1.85 * scale + bodyRadius
       : shot

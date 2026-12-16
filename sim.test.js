@@ -1426,3 +1426,158 @@ test("rollback reproduces a late pounce and three-hit recovery", () => {
     assert.deepEqual(net.s, s);
   }
 });
+import { skies, skyCode, rollDistance, waveReach, echoReady } from "./sim.js";
+import { contactZones } from "./patterns.js";
+test("both E branches share a lock, sky casts do not spend movement", () => {
+  for (const [id, sky] of skies.entries()) {
+    const s = arenaDuel(id),
+      c = s.cats[0];
+    step(s, [[0, 0, 6, 0, skyCode], idle]);
+    assert.equal(c.slots[2].lock, sky.ticks);
+    assert.ok(s.effects.some((e) => e.sky && e.type === sky.type));
+    assert.ok(!c.dodge && !c.glide && !c.shade);
+    advanceDuel(s, 24);
+    fireSlot(s, 2);
+    assert.equal(c.castTick, 1);
+    const other = arenaDuel(id);
+    fireSlot(other, 2);
+    advanceDuel(other, 24);
+    step(other, [[0, 0, 6, 0, skyCode], idle]);
+    assert.ok(!other.effects.some((e) => e.sky));
+  }
+});
+test("all nine field edges match the first pulse within .01 units", () => {
+  for (const [id, sky] of skies.entries()) {
+    for (const inside of [false, true]) {
+      const s = arenaDuel(id),
+        t = s.cats[1];
+      t.dummy = true;
+      step(s, [[0, 0, 6, 0, skyCode], idle]);
+      const e = s.effects.find((e) => e.sky);
+      const z = contactZones(e, 18).sort(
+        (a, b) => b.x + b.size - (a.x + a.size),
+      )[0];
+      t.x = z.x + z.size + (inside ? -0.01 : 0.01);
+      t.y = z.y;
+      advanceDuel(s, 17);
+      assert.equal(t.hits, 0, sky.name);
+      advanceDuel(s, 1);
+      assert.equal(t.hits, Number(inside), sky.name);
+    }
+  }
+});
+test("the tsunami centre travels the exact displayed distance", () => {
+  const s = arenaDuel(0);
+  s.cats[1].y = 7;
+  fireSlot(s, 1);
+  const wave = s.effects.find((e) => e.type === "tsunami");
+  advanceDuel(s, wave.total - 1);
+  assert.equal(delivery(arenaSpell(0, 23)).range, waveReach);
+  assert.ok(Math.abs(wave.x + 3 - waveReach) < 1e-6);
+});
+test("distinct roll curves preserve full travel and lockout", () => {
+  const starts = [];
+  for (const [id] of kits.entries()) {
+    const s = arenaDuel(id),
+      c = s.cats[0];
+    step(s, [[0, 0, 0, 1, rollCode], idle]);
+    starts.push(c.y);
+    advanceDuel(s, rollTicks - 1);
+    assert.ok(Math.abs(c.y - rollDistance) < 1e-6);
+    assert.equal(c.rolling, 0);
+  }
+  assert.equal(new Set(starts).size, 9);
+});
+test("Forest and Ice can sidestep, Red can recoil, Wind banks harder than Blue", () => {
+  for (const id of [6, 8]) {
+    const s = arenaDuel(id);
+    step(s, [[0, 1, 6, 0, kits[id][id === 6 ? 1 : 2].code, 1], idle]);
+    advanceDuel(s, 10);
+    assert.ok(s.cats[0].y > 3);
+  }
+  const r = arenaDuel(1);
+  step(r, [[-1, 0, 6, 0, 11], idle]);
+  advanceDuel(r, 10);
+  assert.ok(r.cats[0].x < -5);
+  const bank = [0, 4].map((id) => {
+    const s = arenaDuel(id);
+    fireSlot(s, 2);
+    for (let i = 0; i < 11; i++) step(s, [[0, 1, 6, 0, 0], idle]);
+    return s.cats[0].y;
+  });
+  assert.ok(bank[0] > 1 && bank[1] > bank[0] + 1);
+});
+test("Dark can spend a roll to retrace a mark, Blood brakes, Terra pushes, White flies to light", () => {
+  const d = arenaDuel(3);
+  fireSlot(d, 2);
+  advanceDuel(d, 12);
+  step(d, [[0, 0, 6, 0, rollCode], idle]);
+  advanceDuel(d, 14);
+  assert.ok(Math.abs(d.cats[0].x + 3) < 0.01 && !d.cats[0].shade);
+  const b = arenaDuel(7);
+  fireSlot(b, 2);
+  advanceDuel(b, 11);
+  assert.ok(b.cats[0].x > 0 && b.cats[0].x < 2.1);
+  const t = arenaDuel(5);
+  fireSlot(t, 2);
+  advanceDuel(t, 10);
+  assert.ok(t.cats[1].push);
+  const w = arenaDuel(2);
+  fireSlot(w, 1, 4);
+  advanceDuel(w, 23);
+  step(w, [[1, 0, 6, 0, -1], idle]);
+  advanceDuel(w, 10);
+  assert.ok(w.cats[0].x > 0.7);
+});
+test("Ninth Life consumes exactly one choice and only in duels", () => {
+  for (const attack of [true, false]) {
+    const s = arenaDuel(2),
+      c = s.cats[0];
+    c.hp = 50;
+    c.slots[2].lock = 200;
+    step(s, [[0, 0, 0, 1, rollCode], idle]);
+    advanceDuel(s, 15);
+    assert.ok(c.echo);
+    if (attack) {
+      fireSlot(s, 0, 6, -6.6);
+      assert.equal(c.hp, 66);
+      assert.ok(c.slots[2].lock);
+    } else {
+      c.x = c.echoX;
+      c.y = c.echoY;
+      c.slow = 80;
+      advanceDuel(s, 25);
+      assert.equal(c.slots[2].lock, 0);
+      assert.equal(c.slow, 0);
+      assert.equal(c.hp, 50);
+    }
+    assert.equal(c.echo, 0);
+    assert.ok(!echoReady(s, c));
+  }
+  const s = equip(start(1, [0, 2, 3]));
+  s.cats[0].hp = 10;
+  assert.ok(!echoReady(s, s.cats[0]));
+});
+test("late release of a sky spell and a Ninth Life roll converge with direct play", () => {
+  const setup = () => {
+    const s = arenaDuel(8);
+    s.cats[0].hp = 50;
+    return s;
+  };
+  const direct = setup(),
+    net = new Rollback(setup(), [0, 1]);
+  const cmd = (t) => [0, 0, 6, 0, t === 2 ? skyCode : t === 11 ? rollCode : 0];
+  for (let t = 0; t < 110; t++) {
+    step(direct, [cmd(t), idle]);
+    net.put(t, 1, idle);
+    if (![2, 11].includes(t)) net.put(t, 0, cmd(t));
+    net.advance();
+    if (t === 30) {
+      net.enqueue(11, 0, cmd(11));
+      net.enqueue(2, 0, cmd(2));
+      net.flush();
+    }
+  }
+  assert.ok(direct.cats[0].echoUsed);
+  assert.deepEqual(net.s, direct);
+});
