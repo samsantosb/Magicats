@@ -1130,7 +1130,7 @@ main {
   background: conic-gradient(#ff9d37 var(--fill), transparent 0);
   mask: radial-gradient(transparent 59%, black 61%);
 }
-.queued .jewel {
+.selected .jewel {
   transform: translateY(-4px);
   box-shadow:
     0 0 0 2px #fff7c2,
@@ -1399,4 +1399,11 @@ main {
   #lobby.inRoom h1 {
     display: none;
   }
+}
+
+#skins button {max-width: 10%;flex: 1 1 0;}
+#powers b {font-size:clamp(11px,1vw,14px);line-height:1.35}
+#restart {background:#305951;color:#fff4d1;border-color:#efca8a}
+@media (max-width:1050px) {
+ #hud:not([hidden]) ~ #audio {right:12px;bottom:auto;top:72px}
 }

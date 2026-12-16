@@ -2,7 +2,14 @@ import { wallPoint } from "./geometry.js";
 import { zones } from "./patterns.js";
 // Closed, tapered brush strokes in screen space. Position and phase come from simulation ticks.
 import { screen } from "./art";
-import { ultimates, meleeHalfAngle, charms, areas, colors } from "./sim";
+import {
+  affinity,
+  ultimates,
+  meleeHalfAngle,
+  charms,
+  areas,
+  colors,
+} from "./sim";
 const pi = Math.PI,
   tau = pi * 2,
   { sin, cos } = Math;
@@ -143,6 +150,7 @@ const pigments = [
   "#ffa952",
   "#51cdff",
   "#92ffdc",
+  "#ff4769",
 ];
 const pigment = (e, fallback) =>
   pigments[e.ids?.find((id) => id !== fallback)] ||
@@ -1018,6 +1026,27 @@ export function paintMagic(ctx, s, e, u, sub) {
         3.3,
       );
   }
+  if (e.type === "claw") {
+    for (let j = -1; j <= 1; j++) {
+      const path = curve(22, (k) => {
+        const a = e.angle + meleeHalfAngle * (2 * k - 1);
+        const d = r * (0.78 + j * 0.1 + 0.09 * sin(f * pi));
+        return [
+          x + sin(a) * d,
+          y + cos(a) * d * 0.79 - u * (0.5 + sin(pi * k) * 0.66),
+        ];
+      });
+      stroke(path, u * 0.16 * (1 - f), "#821638");
+      stroke(path, u * 0.105 * (1 - f), "#ff547a");
+      stroke(path, u * 0.034 * (1 - f), paper);
+      petal(
+        ...path[Math.min(22, Math.floor(22 * Math.sqrt(f)))],
+        u * 0.3 * (1 - f),
+        t + j,
+        "#ffbdad",
+      );
+    }
+  }
   if (e.type === "detonate") {
     for (let j = 0; j < 7; j++) {
       const a = (j * tau) / 7;
@@ -1506,7 +1535,7 @@ function incarnation(c, u, sub) {
   g.save();
   g.globalAlpha = rise * 0.9;
   const color = ultimates[c.skin][3];
-  const id = [7, 3, 2, 4, 8, 6, 5][c.skin];
+  const id = affinity[c.skin];
   if (age < 34) scatter(x, y, u * 3.2, age / 34, [id]);
   for (let j = 0; j < 8; j++) {
     const k = (j * 0.375 + (c.armor ? age / 90 : age / 87)) % 1,
@@ -1566,7 +1595,31 @@ function incarnation(c, u, sub) {
         pi / 2,
         "#ffac42",
       );
-  } else blossomRay(c, x, y, u, age);
+  } else if (c.skin === 6) blossomRay(c, x, y, u, age);
+  else if (c.skin === 7) {
+    for (let j = 0; j < 3; j++) {
+      const a = t * 1.6 + (tau * j) / 3;
+      swirl(x, y, u * 1.7, 0.65, a, u * 0.09, "#9d1846", 1.8);
+      petal(
+        x + u * 1.7 * cos(a),
+        y + u * 1.1 * sin(a),
+        u * 0.48,
+        a + pi / 2,
+        "#ff527b",
+      );
+    }
+  } else if (c.skin === 8) {
+    for (let j = 0; j < 6; j++) {
+      const a = t * 0.32 + (j * pi) / 3;
+      shard(
+        x + u * 1.45 * cos(a),
+        y + u * 0.84 * sin(a),
+        u * (0.4 + 0.12 * sin(t + j)),
+        a,
+        color,
+      );
+    }
+  }
   g.restore();
 }
 function homing(s, e, age, u) {
@@ -1584,7 +1637,7 @@ function homing(s, e, age, u) {
       stroke(trail, u * (j ? 0.061 : 0.2), j ? paper : e.color);
     }
     const [px, py] = point(p);
-    const id = [0, 3, 2, 4, 8, 6, 5][s.cats[e.owner].skin],
+    const id = affinity[s.cats[e.owner].skin],
       color = pigments[id];
     for (let i = 1; i <= 5; i++)
       petal(
@@ -1618,6 +1671,46 @@ function homing(s, e, age, u) {
   } else scatter(tx, ty, u * 2, (age - 14) / 12, e.ids);
 }
 
+// A short brush flourish anchored to the caster. Petals fan forward on
+// attacks, circle on protection and lift off the ground on ultimates.
+function castBloom(c, x, y, u, sub) {
+  if (!c.casting || c.skill == null) return;
+  const phase = Math.min(1, (19 - c.casting + sub) / 19);
+  const lift = Math.sin(phase * pi);
+  const id = affinity[c.skin],
+    ink = pigments[id];
+  const count = c.skill === 4 ? 9 : 3 + c.skill;
+  const ring = c.skill >= 2;
+  const facing = Math.atan2(Math.cos(c.angle) * 0.79, Math.sin(c.angle));
+  g.save();
+  g.globalAlpha = 0.85 * lift;
+  const radius =
+    u * (0.46 + (c.skill === 4 ? 2.18 : 1.08) * (1 - (1 - phase) ** 3));
+  const turn = phase * 1.6;
+  for (let j = 0; j < count; j++) {
+    const a =
+      facing +
+      (ring ? turn + (tau * j) / count : (j / (count - 1) - 0.5) * 1.84);
+    const px = x + radius * cos(a),
+      py =
+        y + radius * 0.72 * sin(a) - u * phase * (c.skill === 4 ? 1.96 : 0.45);
+    const w = u * (0.16 + 0.09 * lift);
+    const strokeInk = j % 3 ? ink : paper;
+    if (id === 0) shard(px, py, w * 1.55, a, strokeInk);
+    else if (id === 3) flameCrest(px, py, w, a, phase * 5);
+    else if (id === 2) starBloom(px, py, w);
+    else if (id === 6) basalt(px, py, w, a + turn, strokeInk);
+    else if (id === 4)
+      swirl(px, py, w, 0.8, a + turn, u * 0.058, strokeInk, 4.1);
+    else if (id === 8) swift(px, py, w, a, turn * 3);
+    else if (id === 7) {
+      oval(px, py, w * 0.62, w, ink, a);
+      oval(px - w * 0.16, py - w * 0.38, w * 0.2, w * 0.23, paper);
+    } else petal(px, py, w * 1.48, a + turn, strokeInk);
+  }
+  if (ring) swirl(x, y + u * 0.6, radius, 0.52, turn, u * 0.057, ink, 5.4);
+  g.restore();
+}
 export function accents(ctx, s, u, sub) {
   g = ctx;
   for (const e of s.effects) {
@@ -1659,6 +1752,7 @@ export function accents(ctx, s, u, sub) {
   for (const c of s.cats) {
     if (!c.hp) continue;
     const [x, y] = screen(c.x, c.y, 1);
+    castBloom(c, x, y, u, sub);
     incarnation(c, u, c.armor ? s.t + sub : sub);
     if (c.reactionTime > 20) {
       const f = 1 - c.reactionTime / 40;

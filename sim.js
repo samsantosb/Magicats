@@ -27,6 +27,7 @@ export const elements = [
   "Pedra",
   "Água",
   "Ar",
+  "Sangue",
 ];
 export const colors = [
   "#70eaff",
@@ -38,9 +39,10 @@ export const colors = [
   "#c6b5ff",
   "#63baff",
   "#b5ffe5",
+  "#ff486a",
 ];
 
-export const affinity = [0, 3, 2, 4, 8, 6, 5];
+export const affinity = [7, 3, 2, 4, 8, 6, 5, 9, 0];
 export const stab = (skin, ids) => (ids.includes(affinity[skin]) ? 1.15 : 1);
 export const seasons = [
   ["✿ Primavera", [5, 2], "#ffd6df"],
@@ -58,15 +60,15 @@ export const builds = [
     hp: 196,
     def: 15,
     speed: 94,
-    power: 94,
-    basic: 1,
-    rite: 111,
+    power: 101,
+    basic: 3,
+    rite: 333,
   },
   {
     hp: 174,
     def: 4,
     speed: 103,
-    power: 114,
+    power: 109,
     basic: 1,
     rite: 111,
   },
@@ -74,7 +76,7 @@ export const builds = [
     hp: 197,
     def: 10,
     speed: 98,
-    power: 96,
+    power: 93,
     basic: 1,
     rite: 111,
   },
@@ -82,7 +84,7 @@ export const builds = [
     hp: 159,
     def: 6,
     speed: 100,
-    power: 108,
+    power: 106,
     basic: 1,
     rite: 111,
   },
@@ -90,33 +92,40 @@ export const builds = [
     hp: 180,
     def: 8,
     speed: 113,
-    power: 100,
+    power: 108,
     basic: 4,
     rite: 444,
   },
   {
-    hp: 218,
-    def: 15,
+    hp: 198,
+    def: 12,
     speed: 82,
     power: 92,
     basic: 4,
     rite: 444,
   },
-  { hp: 162, def: 6, speed: 102, power: 93, basic: 1, rite: 111 },
+  { hp: 168, def: 6, speed: 102, power: 96, basic: 1, rite: 111 },
+  { hp: 194, def: 9, speed: 109, power: 102, basic: 1, rite: 111 },
+  { hp: 181, def: 13, speed: 95, power: 96, basic: 1, rite: 111 },
 ];
 export const allowed = (skin, code) =>
   !!builds[skin] && /^-?[1-4]{1,3}$/.test(code);
 export const passives = [
-  ["Maré fria", "Frio e congelamento duram metade do tempo em você."],
+  [
+    "Correnteza",
+    "Água reduz a velocidade dos rivais. A chuva de marés cura aliados.",
+  ],
   ["Brasa viva", "Acertos em alvos em chamas causam +3 de dano."],
   ["Aurora", "Toda cura de luz restaura mais 4 HP."],
-  ["Pacto lunar", "Recupera 3 HP ao acertar, uma vez por segundo."],
+  ["Pacto lunar", "Acertos reduzem recargas em 0,5 s uma vez por segundo."],
   ["Patas leves", "Corre 25% mais rápido por 1 s após lançar magia."],
   ["Basalto", "Recebe 6 pontos extras de proteção ao criar uma égide."],
   [
     "Fotossíntese",
     "Cura 3 HP ao acertar com folha, uma vez por segundo, exceto no feixe solar.",
   ],
+  ["Sede rubra", "Recupera 25% do dano que causa."],
+  ["Pelagem polar", "Frio e congelamento duram metade do tempo em você."],
 ];
 export const charms = [
   ["Rubi", "Dano direto +30%", "#ff6959"],
@@ -126,8 +135,8 @@ export const charms = [
   ["Jade", "Movimento +25%", "#5affb0"],
   ["Ametista", "Dano recebido −30%", "#db93ff"],
   ["Pérola", "Regenera 4 HP/s", "#fff9d6"],
-  ["Lua cheia", "Especial e elementos prontos", "#fff4ab"],
-  ["Fagulha", "Elementos renovados", "#9bfff4"],
+  ["Lua cheia", "Todas as habilidades prontas", "#fff4ab"],
+  ["Fagulha", "Habilidades prontas", "#9bfff4"],
 ];
 export function practice(skin) {
   const s = start(0, [skin, 0]);
@@ -239,6 +248,8 @@ export const classes = [
   ["Wind", "#398669", "#edb77c", [5, 2, 7, 8]],
   ["Terra", "#ac693e", "#dab983", [5, 3, 7, 6]],
   ["Forest", "#277462", "#ffd9b5", [5, 2, 6, 7]],
+  ["Blood", "#a41e4b", "#46334b", [9, 1, 3, 8]],
+  ["Ice", "#64bfd5", "#e4f6ff", [0, 1, 7, 6]],
 ];
 export const modes = ["1v1", "FFA · 3", "FFA · 4", "2v2"];
 export const count = (m) => [2, 3, 4, 4][m];
@@ -398,7 +409,7 @@ export const ultimates = [
   [
     "Pacto do eclipse",
     28,
-    "Forma demoníaca por 1,5 s. Dano +45%, recargas −80% e 12 cargas de Sombra.",
+    "Forma demoníaca por 1,5 s. Dano +45%, recargas −80% e feixe acelerado.",
     "#eb83ff",
     90,
   ],
@@ -423,6 +434,20 @@ export const ultimates = [
     "#ffda81",
     240,
   ],
+  [
+    "Lua carmesim",
+    30,
+    "Por 5 s, rouba 55% de vida, corre mais e recupera o salto.",
+    "#ff5472",
+    300,
+  ],
+  [
+    "Catedral de gelo",
+    31,
+    "Recebe 30 de escudo por 5 s. Congela inimigos próximos por 0,8 s e emite pulsos de frio.",
+    "#bdf7ff",
+    300,
+  ],
 ];
 // 1 point of special recovery removes one second from a 37 s baseline.
 export const specialScore = (skin) => 37 - ultimates[skin][1];
@@ -434,6 +459,8 @@ export const specialTypes = [
   "gale",
   "colossus",
   "bloom",
+  "crimson",
+  "winter",
 ];
 export const rollCode = 30,
   rollDistance = 6.6,
@@ -446,6 +473,7 @@ export const meleeCode = 20,
 export const transformed = (c) => !!c.form && (c.skin === 2 || c.skin === 3);
 function special(s, c) {
   const [, seconds, , color, duration] = ultimates[c.skin];
+  c.skill = 4;
   c.ultimate = seconds * 60;
   c.form = duration;
   c.castTick = s.t;
@@ -465,7 +493,37 @@ function special(s, c) {
       slot.uses = [];
     }
   }
+  if (c.skin === 7) {
+    c.haste = duration;
+    c.slots[2].lock = 0;
+  }
+  if (c.skin === 8) {
+    c.guard = 30;
+    c.ward = duration;
+    c.resist = [0, 7];
+    c.wardColor = color;
+    frostPulse(s, c, true);
+  }
   if (c.skin === 6) c.beamAngle = c.angle;
+}
+function frostPulse(s, c, first) {
+  const ice = { ids: [0], damage: first ? 14 : 5, color: colors[0] };
+  effect(s, c, ice, "nova", 5, 30);
+  for (const t of s.cats) {
+    const dx = t.x - c.x,
+      dy = t.y - c.y,
+      d = Math.hypot(dx, dy);
+    if (
+      t.team === c.team ||
+      !t.hp ||
+      t.dodge ||
+      d > 5 ||
+      clearDistance(s, c, Math.atan2(dx, dy), d) < d
+    )
+      continue;
+    hit(c, t, ice);
+    if (first) t.freeze = t.skin === 8 ? 24 : 48;
+  }
 }
 // Snapshot global modifiers once per tick. Multiple copies do not stack.
 function climate(s) {
@@ -483,6 +541,7 @@ function climate(s) {
     c.scorched = !!(mask & 2) && !(c.skin === 1 && c.form);
     c.drizzle = !!(mask & 1) && !(c.skin === 0 && c.form);
     if (!c.hp) continue;
+    if (c.skin === 8 && c.form && c.form % 60 === 0) frostPulse(s, c, false);
     if (c.drizzle) c.slow = Math.max(c.slow, 2);
     if (c.skin === 0 && c.form && c.form % 60 === 59) restore(c, 6);
     if (c.scorched) {
@@ -530,7 +589,7 @@ function crush(s, c) {
       x * dx + y * dy >= Math.cos(meleeHalfAngle) * d &&
       clearDistance(s, c, Math.atan2(x, y), d) >= d
     )
-      hit(c, t, { ids: [6], damage: 50 });
+      hit(c, t, { ids: [6], damage: c.fixed ? 39 : 50 });
   }
 }
 
@@ -574,7 +633,12 @@ function pulse(s, e) {
           restore(t, 5 + (owner.skin === 2 ? 4 : 0));
           t.confuse = 0;
         }
-        if (e.ids.includes(7)) t.burn = 0;
+        if (e.ids.includes(7)) {
+          t.burn = 0;
+          if (owner.fixed && owner.skin === 0) restore(t, 5);
+        }
+        if (owner.fixed && owner.skin === 6 && e.type === "garden")
+          restore(t, 3);
       }
       continue;
     }
@@ -629,6 +693,7 @@ const doubles = [
   ["wall", "Bastião"],
   ["cone", "Onda de maré"],
   ["gust", "Vendaval"],
+  ["sphere", "Lua rubra"],
 ];
 
 const fields = [
@@ -641,6 +706,7 @@ const fields = [
   ["crag", "Terremoto"],
   ["rain", "Chuva de marés"],
   ["cyclone", "Ciclone"],
+  ["void", "Poço rubro"],
 ];
 const reactions = {
   "01": ["bolt", "Raio glacial"],
@@ -678,6 +744,8 @@ const marks = [
   "Andorinha",
   "Semente de lava",
   "Beija-flor",
+  "Presa",
+  "Geada",
 ];
 export function canMark(s, c, t, range) {
   if (!t?.hp || t.team === c.team || t.dodge) return false;
@@ -694,6 +762,111 @@ export function canMark(s, c, t, range) {
 const stoneCode = 40;
 export const primaryCode = (skin) =>
   skin === 5 ? stoneCode : builds[skin].basic;
+// Each row is a fixed loadout. Codes select existing spell physics and art,
+// never a sequence of keys. The network only accepts the equipped moves.
+export const kits = [
+  [
+    [3, "Maré", 0.45, 7, "Onda em cone que desacelera"],
+    [23, "Raio", 2.8, 1, "Eletrifica um rival molhado"],
+    [-3, "Véu", 6, 7, "Recua sob proteção e limpa fogo e lentidão"],
+    [333, "Chuva", 7, 7, "Cura aliados e atrasa inimigos"],
+  ],
+  [
+    [1, "Chama", 0.4, 3, "Incendeia em cone"],
+    [11, "Bólido", 2, 3, "Explode no impacto"],
+    [-4, "Impulso", 5, 8, "Avança e incendeia ao aterrissar"],
+    [111, "Cometas", 7, 3, "Chuva de fogo na mira"],
+  ],
+  [
+    [1, "Luz", 0.34, 2, "Feixe de luz em linha"],
+    [11, "Sol", 2.4, 2, "Esfera solar em movimento"],
+    [-1, "Cura", 6, 2, "Cura e acelera aliados próximos e você"],
+    [111, "Santuário", 8, 2, "Cura aliados e fere inimigos"],
+  ],
+  [
+    [1, "Sombra", 0.45, 4, "Feixe que confunde"],
+    [11, "Espectro", 2.5, 4, "Esfera de sombra em movimento"],
+    [12, "Marca", 5, 1, "Avança até um alvo automático"],
+    [111, "Vórtice", 7, 4, "Zona de dano sombrio"],
+  ],
+  [
+    [4, "Rajada", 0.4, 8, "Empurra inimigos em cone"],
+    [14, "Folhas", 2.5, 5, "Empurra e desacelera"],
+    [-4, "Salto", 4, 8, "Salta e recupera a rolagem"],
+    [444, "Ciclone", 7, 8, "Ventos deslocam inimigos"],
+  ],
+  [
+    [40, "Malho", 0.68, 6, "Golpe pesado de perto em arco"],
+    [4, "Muro", 4, 6, "Repele e bloqueia inimigos e disparos"],
+    [-4, "Égide", 6, 6, "Avança com armadura"],
+    [444, "Abalo", 7, 6, "Dano e lentidão na área"],
+  ],
+  [
+    [1, "Broto", 0.4, 5, "Semente que desacelera"],
+    [24, "Laço", 4, 5, "Recua e prende um alvo automático"],
+    [13, "Raízes", 5, 6, "Muralha de raízes"],
+    [111, "Jardim", 7, 5, "Cura aliados e fere rivais entre espinhos"],
+  ],
+  [
+    [1, "Garra", 0.43, 9, "Corte de perto com roubo de vida"],
+    [12, "Presa", 3.5, 9, "Drena um alvo automático"],
+    [-4, "Caçada", 4.5, 8, "Salta na direção da mira"],
+    [-1, "Pulso", 6, 9, "Drena inimigos ao redor"],
+  ],
+  [
+    [1, "Orbe", 0.4, 0, "Projétil que desacelera"],
+    [11, "Leque", 2.5, 0, "Dispara agulhas em arco"],
+    [-4, "Cristal", 6, 0, "Desliza para trás sob um escudo"],
+    [111, "Nevasca", 7, 0, "Zona de gelo na mira"],
+  ],
+].map((row) =>
+  row.map(([code, name, seconds, icon, description]) => ({
+    code,
+    name,
+    seconds,
+    icon,
+    description,
+    ticks: Math.round(seconds * 60),
+  })),
+);
+
+export function arenaSpell(id, code) {
+  const p = spell(id, code);
+  if (!p) return null;
+  if (id === 5 && code === 40)
+    return { ...p, type: "crush", damage: 27, range: meleeReach };
+  if (id === 7)
+    return {
+      ...p,
+      ids: [9],
+      color: colors[9],
+      damage: code === 1 ? 27 : code === -1 ? 25 : 16,
+    };
+  if (id === 8 && code === -4) return { ...p, ids: [0], color: colors[0] };
+  if (id === 2 && code === 1) return { ...p, damage: 12 };
+  if (id === 0) return { ...p, damage: Math.round(p.damage * 0.8) };
+  return p;
+}
+export function selectTarget(s, c, point, range) {
+  if (canMark(s, c, s.cats[point.id], range)) return point;
+  let best = Infinity,
+    choice = point;
+  s.cats.forEach((t, id) => {
+    if (!canMark(s, c, t, range)) return;
+    const d = Math.hypot(point.x - t.x, point.y - t.y);
+    if (d < best) {
+      best = d;
+      choice = { x: t.x, y: t.y, id };
+    }
+  });
+  return choice;
+}
+export function equip(state) {
+  for (const c of state.cats) c.fixed = true;
+  return state;
+}
+const skillIndex = (c, code) =>
+  kits[c.skin].findIndex((skill) => skill.code === code);
 export function spell(skin, code) {
   if (skin === 5 && code === stoneCode)
     return {
@@ -723,6 +896,7 @@ export function spell(skin, code) {
     ["wall", "Muralha"],
     ["cone", "Jato"],
     ["gust", "Rajada"],
+    ["claw", "Garra rubra"],
   ];
   let [type, name] = base[dominant];
   if (code < 0) {
@@ -855,12 +1029,13 @@ function hit(c, t, p) {
   }
   if (has(7) || has(0)) t.burn = 0;
   if (has(7) && !has(3) && !has(0)) t.wet = 180;
+  if (c.fixed && c.skin === 0 && has(7)) t.slow = Math.max(t.slow, 36);
   if (has(0)) {
     if (t.wet) {
-      t.freeze = t.skin === 0 ? 22 : 44;
+      t.freeze = t.skin === (c.fixed ? 8 : 0) ? 22 : 44;
       t.wet = 0;
     }
-    t.slow = t.skin === 0 ? 33 : 65;
+    t.slow = t.skin === (c.fixed ? 8 : 0) ? 33 : 65;
   }
   if (has(6)) t.slow = 40;
   if (has(5)) t.slow = 98;
@@ -882,16 +1057,19 @@ function hit(c, t, p) {
     t.confuse = 42;
     t.clarity = 180;
   }
-  if (has(4) && c.hp && !(c.skin === 3 && c.form)) restore(c, 2);
+  if (!c.fixed && has(4) && c.hp && !(c.skin === 3 && c.form)) restore(c, 2);
   if (
     c.hp &&
     ((c.skin === 3 && !c.form) || (c.skin === 6 && has(5) && !p.beam)) &&
     !c.proc
   ) {
-    c.hp = Math.min(c.max, c.hp + 3);
+    if (c.fixed && c.skin === 3) {
+      for (const slot of c.slots) slot.lock = Math.max(0, slot.lock - 30);
+    } else c.hp = Math.min(c.max, c.hp + 3);
     c.proc = 60;
   }
   const dealt = hurt(t, damage);
+  if (c.skin === 7) restore(c, Math.round(dealt * (c.form ? 0.55 : 0.25)));
   if ((c.form && c.skin === 2) || p.beam)
     restore(c, Math.round(dealt * (p.beam ? 0.3 : 0.35)));
   t.tint = p.color || colors[p.ids[0]];
@@ -949,6 +1127,48 @@ function raiseWall(s, c, p, n, scale) {
     effect(s, t, wall, "spark", 0.78, 14);
   }
 }
+// Short, interruptible movement. Unlike a roll, these steps do not
+// grant invulnerability. The normal movement pass handles walls and trees.
+function reposition(s, c, i, index, range) {
+  if (c.snare || c.dodge || c.push) return;
+  const distance =
+    index === 2
+      ? [-3.8, 0, 0, Math.min(4, Math.max(0, range - 2)), 0, 4.5, 0, 0, -3.2][
+          c.skin
+        ]
+      : c.skin === 6 && index === 1
+        ? -3
+        : 0;
+  if (!distance) return;
+  c.glide = 10;
+  c.glideX = (Math.sin(c.angle) * distance) / c.glide;
+  c.glideY = (Math.cos(c.angle) * distance) / c.glide;
+  effect(
+    s,
+    c,
+    { color: classes[c.skin][1], ids: [affinity[c.skin]] },
+    "dash",
+    2,
+    15,
+  );
+  s.effects.at(-1).owner = i;
+}
+function emberLanding(s, c) {
+  const fire = { color: colors[3], ids: [3], damage: 8 };
+  effect(s, c, fire, "detonate", 2.3, 20);
+  for (const t of s.cats) {
+    const x = t.x - c.x,
+      y = t.y - c.y,
+      d = Math.hypot(x, y);
+    if (
+      t.team !== c.team &&
+      d <= 2.3 &&
+      clearDistance(s, c, Math.atan2(x, y), d) >= d &&
+      !intercept(s, c.team, c, x, y)
+    )
+      hit(c, t, fire);
+  }
+}
 function launch(s, c, i, p, ax, ay) {
   const dx = Math.sin(c.angle),
     dy = Math.cos(c.angle),
@@ -959,7 +1179,28 @@ function launch(s, c, i, p, ax, ay) {
   c.glow = p.color;
   if (c.skin === 4) c.proc = 60;
   const scale = c.buff === 2 ? 1.25 : 1;
+  if (p.type === "crush" || p.type === "claw") {
+    effect(s, c, p, p.type, meleeReach, 20);
+    for (const t of s.cats) {
+      const x = t.x - c.x,
+        y = t.y - c.y,
+        d = Math.hypot(x, y);
+      if (
+        d <= meleeReach &&
+        x * dx + y * dy >= Math.cos(meleeHalfAngle) * d &&
+        clearDistance(s, c, Math.atan2(x, y), d) >= d &&
+        !intercept(s, c.team, c, x, y)
+      )
+        hit(c, t, p);
+    }
+    return;
+  }
   if (p.type === "dash") {
+    if (c.fixed && c.skin === 1) {
+      c.ember = true;
+      p = { ...p, ids: [3], color: colors[3] };
+    }
+    if (c.fixed && c.skin === 4) c.rollCD = 0;
     c.dodge = 11;
     c.vx = (dx * airDistance) / c.dodge;
     c.vy = (dy * airDistance) / c.dodge;
@@ -1005,6 +1246,10 @@ function launch(s, c, i, p, ax, ay) {
   if (p.type === "ward") {
     c.resist = p.ids.filter((n) => n !== 6);
     c.guard = 8 + 6 * n + (c.skin === 5 ? 6 : 0);
+    if (c.skin === 8) {
+      c.guard += 6;
+      c.slow = 0;
+    }
     c.ward = 150;
     c.wardColor = colors[p.ids.find((id) => id !== 6) ?? 6];
     c.waterVeil = false;
@@ -1074,10 +1319,11 @@ function launch(s, c, i, p, ax, ay) {
   if (shape.shot) {
     const fan = p.type === "shards";
     for (const offset of fan ? fanAngles : [0]) {
-      const speed = (fan ? 0.53 : 0.42) * scale;
+      const speed =
+        (c.fixed && c.skin === 8 ? 0.92 : fan ? 0.53 : 0.42) * scale;
       s.shots.push({
         ...p,
-        damage: fan ? Math.ceil(p.damage * 0.48) : p.damage,
+        damage: fan ? Math.ceil(p.damage * (c.fixed ? 0.72 : 0.48)) : p.damage,
         x: c.x,
         y: c.y,
         dx: Math.sin(c.angle + offset) * speed,
@@ -1129,13 +1375,14 @@ export const heatLimit = 6,
 export const capacity = (c, index) =>
   c.skin === 3 && c.form && index === 0 ? 12 : heatLimit;
 export function locked(c, code) {
+  if (c.fixed) return c.slots[skillIndex(c, code)]?.lock !== 0;
   if (c.skin === 5 && Math.abs(code) === stoneCode) code = 4;
   return [...String(Math.abs(code))].some((k) => c.slots[k - 1]?.lock > 0);
 }
 function cool(c, t) {
   for (const slot of c.slots) {
     if (slot.lock)
-      slot.lock = Math.max(0, slot.lock - (transformed(c) ? 4 : 1));
+      slot.lock = Math.max(0, slot.lock - (!c.fixed && transformed(c) ? 4 : 1));
     while (slot.uses.length && slot.uses[0] <= t - heatWindow)
       slot.uses.shift();
   }
@@ -1256,7 +1503,13 @@ export function step(s, inputs) {
         (c.slow ? 0.088 : 0.17)) /
       Math.max(1, Math.hypot(x, y));
     c.moving = !!(x || y);
-    if (c.dodge || c.push) {
+    if (c.dodge || c.push || c.snare) c.glide = 0;
+    if (c.glide) {
+      c.glide--;
+      c.x += c.glideX;
+      c.y += c.glideY;
+      c.moving = true;
+    } else if (c.dodge || c.push) {
       c.x += c.vx;
       c.y += c.vy;
       if (c.dodge) c.dodge--;
@@ -1274,16 +1527,22 @@ export function step(s, inputs) {
     c.x /= d;
     c.y /= d;
     resolveWalls(s, c);
+    if (c.ember && !c.dodge) {
+      c.ember = false;
+      emberLanding(s, c);
+    }
     if (c.rolling) {
       c.rolling--;
       return;
     }
     const ax = aimX - (c.x - originX),
       ay = aimY - (c.y - originY);
-    if (c.moving && !cast && !c.casting) c.angle = Math.atan2(x * v, y * v);
+    if (c.moving && !cast && !c.casting && (!c.fixed || !(ax || ay)))
+      c.angle = Math.atan2(x * v, y * v);
     else if (ax || ay) c.angle = Math.atan2(ax, ay);
     if (c.skin === 6 && c.form) natureBeam(s, c, ax, ay);
     if (cast === meleeCode && c.armor && !c.cd) {
+      c.skill = 0;
       crush(s, c);
       return;
     }
@@ -1295,13 +1554,15 @@ export function step(s, inputs) {
       cast &&
       !c.cd &&
       allowed(c.skin, cast) &&
-      !locked(c, cast) &&
+      !locked(c, command) &&
       [...String(Math.abs(cast))].reduce(
         (q, k) => combine(c.skin, q, k),
         "",
       ) === String(Math.abs(cast))
     ) {
-      const magic = spell(c.skin, command),
+      const magic = c.fixed
+          ? arenaSpell(c.skin, command)
+          : spell(c.skin, command),
         target = inputs[i][5];
       if (
         magic.type === "mark" &&
@@ -1309,6 +1570,7 @@ export function step(s, inputs) {
           !canMark(s, c, s.cats[target], magic.range))
       )
         return;
+      if (magic.type === "dash" && (c.snare || c.push || c.dodge)) return;
       if (magic.type === "mark") {
         const t = s.cats[target];
         c.angle = Math.atan2(t.x - c.x, t.y - c.y);
@@ -1326,6 +1588,19 @@ export function step(s, inputs) {
           damage: magic.damage,
         });
       } else launch(s, c, i, magic, ax, ay);
+      if (c.fixed) {
+        const index = skillIndex(c, command),
+          slot = c.slots[index];
+        c.skill = index;
+        reposition(s, c, i, index, Math.hypot(ax, ay));
+        const scale =
+          (c.buff === 1 ? 0.7 : 1) *
+          (c.stormDrag ? 1.5 : 1) *
+          (transformed(c) ? (c.skin === 3 ? 0.2 : 0.3) : 1);
+        slot.lock = slot.total = Math.ceil(kits[c.skin][index].ticks * scale);
+        c.cd = transformed(c) ? 3 : 7;
+        return;
+      }
       charge(c, cast, s.t);
       c.cd = Math.ceil(
         c.cd *
@@ -1522,7 +1797,12 @@ export function bot(s, i) {
     blockedLane = clearDistance(s, c, angle, d) < d;
   const nearEdge = Math.hypot(c.x, c.y) > safeRadius(s) - 3;
   const away = b.armor && !c.armor;
-  const targetRange = c.armor ? 2 : away ? 9 : botSpacing[s.mode][c.skin];
+  const targetRange =
+    c.armor || (c.fixed && [5, 7].includes(c.skin))
+      ? 2
+      : away
+        ? 9
+        : (botSpacing[s.mode][c.skin] ?? 6);
   const approach = Math.max(-1, Math.min(1, (d - targetRange) * 0.7));
   const side = Math.sin(s.t / 45 + i + (s.seed % 13)) * 0.71;
   let movement =
@@ -1555,6 +1835,26 @@ export function bot(s, i) {
   const beat = s.t + 13 * i + (s.seed % 23);
   if (beat % interval !== 0) return command();
   const n = Math.floor(beat / interval) + i + (Math.floor(s.seed / 13) % 7);
+  if (c.fixed || c.skin > 6) {
+    const kit = kits[c.skin];
+    for (const index of [2, 3, 1, 0]) {
+      const { code } = kit[index];
+      if (locked(c, code)) continue;
+      if ([12, 24].includes(code) && !canMark(s, c, b, code === 12 ? 16 : 12))
+        continue;
+      if (code === -1 && c.max - c.hp < 12) continue;
+      if (code === -4 && c.skin === 4) {
+        if (d > 4) continue;
+        return [...movement, -x, -y, code];
+      }
+      if (c.skin === 7 && ((index === 2 && d < 5) || (index === 3 && d > 4)))
+        continue;
+      if (index === 2 && code < 0 && d > 9) continue;
+      if (blockedLane && index !== 3 && code > 0) continue;
+      return command(code);
+    }
+    return command();
+  }
   if (away && d < 4.5) {
     if ([1, 4].includes(c.skin) && !locked(c, 4))
       return [...movement, -x, -y, -4];
@@ -1575,6 +1875,27 @@ export function bot(s, i) {
   return command();
 }
 // Frame n is the state before input n. Never predict a repeated cast.
+// Keep the rollback ring independent without serializing the world on every replay.
+function snapshot(s) {
+  const copy = (entity) => ({ ...entity });
+  return {
+    ...s,
+    items: s.items.map(copy),
+    shrines: s.shrines.map(copy),
+    cats: s.cats.map((c) => ({
+      ...c,
+      resist: c.resist.slice(),
+      slots: c.slots.map((slot) => ({ ...slot, uses: slot.uses.slice() })),
+    })),
+    shots: s.shots.map((p) => ({ ...p, ids: p.ids.slice() })),
+    effects: s.effects.map((e) => {
+      const effect = copy(e);
+      if (e.ids) effect.ids = e.ids.slice();
+      if (e.lastPulse) effect.lastPulse = copy(e.lastPulse);
+      return effect;
+    }),
+  };
+}
 export class Rollback {
   constructor(state, humans, local = false, predictionLimit = 90) {
     this.predictionLimit = predictionLimit;
@@ -1624,7 +1945,7 @@ export class Rollback {
   flush() {
     if (this.dirty === Infinity) return;
     const end = this.s.t;
-    this.s = structuredClone(this.history.get(this.dirty).before);
+    this.s = snapshot(this.history.get(this.dirty).before);
     this.dirty = Infinity;
     this.corrections++;
     while (this.s.t < end && this.advance()) {}
@@ -1638,10 +1959,12 @@ export class Rollback {
     if (this.s.end || this.waiting) return false;
     const used = this.s.cats.map((_, i) => {
       if (!this.humans.includes(i)) return bot(this.s, i);
-      let predicted = [...(this.history.get(t - 1)?.used[i] || idle)];
+      const known = this.frames.get(t)?.[i];
+      if (known) return known;
+      const predicted = [...(this.history.get(t - 1)?.used[i] || idle)];
       predicted.length = 5;
       predicted[4] = 0;
-      return this.frames.get(t)?.[i] || predicted;
+      return predicted;
     });
     // Local opponents have no late frames. Keep just the previous render pose.
     if (this.local) {
@@ -1659,7 +1982,7 @@ export class Rollback {
           })),
         },
       });
-    } else this.history.set(t, { before: structuredClone(this.s), used });
+    } else this.history.set(t, { before: snapshot(this.s), used });
     step(this.s, used);
     this.history.delete(t - 121);
     this.frames.delete(t - 121);

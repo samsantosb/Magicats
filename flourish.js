@@ -296,14 +296,14 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
         scale = c.buff === 2 ? 1.25 : 1;
       const ratio = (screen(0, 1)[1] - screen(0, 0)[1]) / u;
       const shape = delivery(magic, scale);
-      if (c.armor) {
+      if (c.armor || ["crush", "claw"].includes(magic.type)) {
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(1, ratio);
         ctx.rotate(Math.PI / 2 - angle);
         ctx.beginPath();
         ctx.arc(0, 0, meleeReach * u, -meleeHalfAngle, meleeHalfAngle);
-        ctx.strokeStyle = "#ffd268af";
+        ctx.strokeStyle = magic.type === "claw" ? "#ff6485aa" : "#ffd268af";
         ctx.lineWidth = 3;
         ctx.stroke();
         ctx.restore();

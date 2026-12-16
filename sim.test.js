@@ -70,7 +70,7 @@ test("wet then frost freezes, wet then lightning amplifies damage", () => {
     for (let i = 0; i < 12; i++) cast(s, 0);
     assert.equal(t.wet, 0);
     if (k === 1) assert.ok(t.freeze);
-    else assert.equal(t.hp, t.max - 30);
+    else assert.equal(t.hp, t.max - 33);
   }
 });
 test("barrier stops enemy beams and expires", () => {
@@ -80,13 +80,19 @@ test("barrier stops enemy beams and expires", () => {
   assert.equal(s.cats[0].hp, s.cats[0].max);
   for (let i = 0; i < 135; i++) cast(s, 0);
   step(s, [idle, [0, 0, -1, 0, 2]]);
-  assert.equal(s.cats[0].hp, s.cats[0].max - 15);
+  assert.equal(
+    s.cats[0].hp,
+    s.cats[0].max - Math.round(((15 * builds[1].power) / 100) * 0.85),
+  );
 });
 test("personal shield resists matching element", () => {
   let s = duel();
   cast(s, -42);
   step(s, [idle, [0, 0, -1, 0, 2]]);
-  assert.equal(s.cats[0].guard, 12);
+  assert.equal(
+    s.cats[0].guard,
+    20 - Math.ceil(Math.round(((15 * builds[1].power) / 100) * 0.85) / 2),
+  );
 });
 test("healing nova affects only friends", () => {
   let s = duel();
@@ -120,8 +126,8 @@ test("late ice command restores freeze and effect history", () => {
   assert.deepEqual(b.s, a.s);
 });
 import { classes, builds, practice, allowed, ultimates } from "./sim.js";
-test("seven distinct specials and four allowed elements per class", () => {
-  assert.equal(new Set(ultimates.map((u) => u[0])).size, 7);
+test("nine distinct specials and four allowed elements per class", () => {
+  assert.equal(new Set(ultimates.map((u) => u[0])).size, classes.length);
   for (const [id, b] of builds.entries()) {
     assert.equal(new Set(classes[id][3]).size, 4);
     assert.ok(allowed(id, b.rite));
@@ -135,7 +141,7 @@ test("rain telegraphs before damage, then expires", () => {
   step(s, [[0, 0, 3, 0, 333], idle]);
   assert.equal(s.cats[1].hp, s.cats[1].max);
   for (let i = 0; i < 97; i++) cast(s, 0);
-  assert.equal(s.cats[1].hp, s.cats[1].max - 20);
+  assert.equal(s.cats[1].hp, s.cats[1].max - 24);
   assert.equal(s.effects.length, 0);
 });
 test("delayed signature casts roll back consistently", () => {
@@ -252,13 +258,15 @@ test("drop timing is identical after rollback", () => {
 });
 test("number keys resolve to the current mage and never accept legacy slots", () => {
   const expected = [
-    "blizzard",
+    "rain",
     "meteor",
     "sun",
     "void",
     "cyclone",
     "crag",
     "garden",
+    "void",
+    "blizzard",
   ];
   for (const [i, b] of builds.entries()) {
     assert.equal(classes[i][3].length, 4);
@@ -327,7 +335,7 @@ test("expired uses, mixed casts and rollback of overheat", () => {
   assert.deepEqual(a.s, b.s);
 });
 import { footprint } from "./patterns.js";
-test("nine different triple footprints and six distinct 123 recipes", () => {
+test("nine different triple footprints and eight distinct 123 recipes", () => {
   const pure = new Set(),
     mixed = new Set();
   for (let i = 0; i < builds.length; i++) {
@@ -336,7 +344,7 @@ test("nine different triple footprints and six distinct 123 recipes", () => {
       pure.add(JSON.stringify(footprint(spell(i, k * 111).type, 18)));
   }
   assert.equal(pure.size, 9);
-  assert.equal(mixed.size, 7);
+  assert.equal(mixed.size, 8);
 });
 test("crown has an empty center and overlapping petals hit only once", () => {
   const s = practice(2);
@@ -423,7 +431,10 @@ test("STAB applies once, including mixed recipes and multi-hit fields", () => {
   }
   const s = practice(3);
   cast(s, 1);
-  assert.equal(s.cats[1].taken, Math.round(15 * 1.08 * 1.15));
+  assert.equal(
+    s.cats[1].taken,
+    Math.round(((15 * builds[3].power) / 100) * 1.15),
+  );
 });
 test("light heals caster and teammate, hurts enemy on same tick", () => {
   const s = start(3, [2, 1, 0, 3]);
@@ -736,7 +747,7 @@ test("local play preserves full rollback simulation with one render frame", () =
 import { wallEntry, wallPoint, clearDistance } from "./geometry.js";
 import { signatureCats } from "./breeds.js";
 test("mages start with distinct valid appearances", () => {
-  assert.equal(new Set(signatureCats).size, 7);
+  assert.equal(new Set(signatureCats).size, classes.length);
   assert.ok(signatureCats.every((k) => appearance(k) === k));
 });
 test("stone wall has straight ends and blocks enemy fire only", () => {
@@ -828,7 +839,7 @@ test("each unqueued spell uses the mage affinity and Terra keeps its wall", () =
     names.add(p.name);
     assert.deepEqual(spell(id, b.rite).ids, Array(3).fill(primaryElements[id]));
   }
-  assert.equal(names.size, 7);
+  assert.equal(names.size, classes.length);
   const s = practice(5),
     c = s.cats[0];
   cast(s, primaryCode(5));
@@ -960,4 +971,110 @@ test("a wall rising against the arena boundary leaves a legal landing", () => {
   const w = s.effects.find((e) => e.type === "wall");
   assert.ok(Math.hypot(s.cats[1].x, s.cats[1].y) <= radius);
   assert.ok(!wallOverlap(w, s.cats[1]));
+});
+
+import { kits, equip, locked } from "./sim.js";
+function arenaDuel(id) {
+  const s = equip(start(0, [id, 1]));
+  s.cats[0].x = -3;
+  s.cats[1].x = 3;
+  s.cats[0].y = s.cats[1].y = 0;
+  return s;
+}
+test("every arena kit has four independent skills and a separate ultimate", () => {
+  for (let i = 0; i < classes.length; i++) {
+    const kit = kits[i];
+    assert.equal(new Set(kit.map((k) => k.code)).size, 4);
+    for (const [key, { code, ticks }] of kit.entries()) {
+      const s = arenaDuel(i),
+        c = s.cats[0];
+      step(s, [[0, 0, 6, 0, code, 1], idle]);
+      assert.equal(c.slots[key].lock, ticks, i + " slot " + key);
+      assert.ok(locked(c, code));
+      assert.equal(c.slots.filter((slot) => slot.lock).length, 1);
+      step(s, [[0, 0, 6, 0, 10], idle]);
+      assert.equal(c.ultimate, ultimates[i][1] * 60);
+    }
+    const s = arenaDuel(i);
+    step(s, [[0, 0, 6, 0, 222], idle]);
+    assert.equal(s.cats[0].cd, 0);
+  }
+});
+test("arena movements retreat, engage or bolster allies without consuming roll", () => {
+  for (const [id, key, direction] of [
+    [0, 2, -1],
+    [1, 2, 1],
+    [3, 2, 1],
+    [4, 2, 1],
+    [5, 2, 1],
+    [6, 1, -1],
+  ]) {
+    const s = arenaDuel(id),
+      c = s.cats[0];
+    step(s, [[0, 0, 6, 0, kits[id][key].code, 1], idle]);
+    for (let j = 0; j < 16; j++) step(s, [idle, idle]);
+    assert.ok((c.x + 3) * direction > 1, "motion " + id);
+    assert.equal(c.rollCD, 0);
+    if (id === 1) assert.ok(s.cats[1].burn);
+    if (id === 6) assert.ok(s.cats[1].snare);
+  }
+  const s = arenaDuel(2);
+  step(s, [[0, 0, 6, 0, -1], idle]);
+  assert.ok(s.cats[0].haste);
+});
+test("delayed fixed skill inputs preserve cooldowns, movement and snapshots", () => {
+  const online = new Rollback(arenaDuel(0), [0, 1]),
+    direct = arenaDuel(0);
+  const commands = [];
+  for (let t = 0; t < 90; t++) {
+    const input = [
+      0,
+      0,
+      -6,
+      0,
+      t === 2 ? -4 : t === 26 ? 11 : t === 46 ? 111 : 0,
+    ];
+    commands.push(input);
+    step(direct, [idle, input]);
+    online.put(t, 0, idle);
+    if (t >= 8) online.enqueue(t - 8, 1, commands[t - 8]);
+    online.advance();
+  }
+  for (let t = 82; t < 90; t++) online.enqueue(t, 1, commands[t]);
+  online.flush();
+  assert.deepEqual(online.s, direct);
+  const first = online.history.get(0).before;
+  assert.deepEqual(first, arenaDuel(0));
+});
+import { selectTarget } from "./sim.js";
+test("assisted attacks pick a visible foe, never a teammate or dodging cat", () => {
+  const s = equip(start(3, [3, 7, 2, 6]));
+  s.cats.forEach((c, i) => Object.assign(c, { x: i * 2, y: 0 }));
+  const point = { x: 4.9, y: 0, id: 2 };
+  assert.equal(selectTarget(s, s.cats[0], point, 12).id, 3);
+  s.cats[3].dodge = 1;
+  assert.equal(selectTarget(s, s.cats[0], point, 12).id, 1);
+});
+test("Blood heals only on contact and Terra cannot hit distant enemies with a swing", () => {
+  for (const id of [5, 7]) {
+    const s = arenaDuel(id),
+      [c, t] = s.cats;
+    c.hp -= 50;
+    const attack = [0, 0, 6, 0, kits[id][0].code];
+    step(s, [attack, idle]);
+    assert.equal(t.hp, t.max);
+    assert.equal(c.hp, c.max - 50);
+    for (let i = 0; i < 45; i++) step(s, [idle, idle]);
+    t.x = -1;
+    step(s, [attack, idle]);
+    assert.ok(t.hp < t.max);
+    if (id === 7) assert.ok(c.hp > c.max - 50);
+  }
+});
+test("Ice freezes nearby enemies and grants a timed shield", () => {
+  const s = arenaDuel(8),
+    [c, t] = s.cats;
+  t.x = 0;
+  step(s, [[0, 0, 1, 0, 10], idle]);
+  assert.ok(c.guard && t.freeze);
 });

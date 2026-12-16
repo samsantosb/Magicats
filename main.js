@@ -14,13 +14,10 @@ import {
   seasonAt,
   seasonTicks,
   canMark,
-  primaryCode,
   meleeCode,
   rollCode,
   rollCooldown,
-  transformed,
   affinity,
-  stab,
   safeRadius,
   builds,
   passives,
@@ -34,8 +31,6 @@ import { flourish } from "./flourish";
 
 import Peer from "peerjs";
 import {
-  capacity,
-  lockTicks,
   locked,
   classes,
   elements,
@@ -43,8 +38,10 @@ import {
   modes,
   count,
   start,
-  spell,
-  combine,
+  arenaSpell as spell,
+  selectTarget,
+  kits,
+  equip,
   radius,
   Rollback,
 } from "./sim";
@@ -102,7 +99,7 @@ let skin = 0,
   destination,
   steering = false,
   pendingAim,
-  queue = "",
+  selected = 0,
   cast = 0,
   mouse,
   peer,
@@ -116,7 +113,10 @@ let skin = 0,
 const status = (m) => ($("msg").textContent = m);
 let localSeason = Math.floor(Math.random() * 4);
 let round = 0,
-  votes = new Set(),
+  roomRound = 0,
+  returnTimer,
+  rematch = new Set(),
+  roomRequested = false,
   pendingSince = 0;
 function nextRound() {
   links.forEach((c) => c.send({ go: c.slot, round: round + 1 }));
@@ -126,22 +126,58 @@ function nextRound() {
     0,
   );
 }
-function voted(i) {
-  votes.add(i);
-  $("votes").textContent =
-    votes.size + " de " + players.length + " querem revanche";
-  if (host) {
-    send({ voters: [...votes], round });
-    if (votes.size === players.length && finished) nextRound();
+function returnToRoom() {
+  if (!finished || !peer) return;
+  clearTimeout(returnTimer);
+  game = null;
+  finished = false;
+  $("result").hidden = true;
+  $("lobby").hidden = false;
+  preview(skin, breed);
+  room();
+}
+function chooseResult(restart) {
+  if (!peer || !finished) return;
+  if (host) resolveResult(0, restart);
+  else send({ round, restart });
+}
+function resolveResult(slot, restart) {
+  if (!finished || !host) return;
+  if (!restart) {
+    send({ round, back: true });
+    returnToRoom();
+    return;
   }
+  rematch.add(slot);
+  if (rematch.size === players.length) return nextRound();
+  send({ round, votes: rematch.size });
+  showVotes(rematch.size);
+}
+function showVotes(n) {
+  $("votes").textContent = n + " de " + players.length + " querem revanche";
+}
+$("restart").onclick = () => {
+  $("restart").disabled = true;
+  chooseResult(true);
+};
+function offerReturn() {
+  if (!finished || !peer || returnTimer) return;
+  if (roomRequested) return returnToRoom();
+  if (!host && roomRound !== round) {
+    $("again").disabled = $("restart").disabled = true;
+    $("votes").textContent = "Aguardando a sala…";
+    return;
+  }
+  $("again").disabled = $("restart").disabled = false;
+  $("votes").textContent =
+    "Revanche por unanimidade ou retorno à sala em 12 s.";
+  if (host) returnTimer = setTimeout(() => chooseResult(false), 12000);
+  else returnTimer = setTimeout(() => chooseResult(false), 14000);
 }
 $("again").onclick = () => {
   if (!finished) return;
-  if (!peer) return $("play").click();
-  $("again").disabled = true;
-  $("again").textContent = "Aguardando o grupo…";
-  if (host) voted(0);
-  else send({ again: true, round });
+  if (peer) chooseResult(false);
+  else $("play").click();
 };
 function results(s) {
   running = false;
@@ -175,12 +211,17 @@ function results(s) {
       row.append(hp);
       $("scores").append(row);
     });
-  $("again").textContent = peer ? "Pedir revanche" : "Jogar de novo";
+  $("again").textContent = peer ? "Voltar à sala" : "Jogar de novo";
   $("again").disabled = false;
+  $("restart").hidden = !peer;
+  $("result").querySelector(".exit").hidden = !!peer;
+  $("votes").textContent = "";
+  if (host) {
+    ready.fill(false);
+    publishRoom();
+  }
+  offerReturn();
   $("again").focus();
-  $("votes").textContent = peer
-    ? votes.size + " de " + players.length + " querem revanche"
-    : "";
 }
 
 function buttons(id, data, select) {
@@ -213,6 +254,7 @@ function glyph(id) {
     "M4 25L12 10L24 5L32 12L37 27L23 34L11 32ZM12 10L18 17L32 12M18 17L11 32M18 17L23 34",
     "M20 3C15 12 7 19 9 26C12 39 30 38 32 24Q32 18 20 3ZM14 24Q14 29 20 30",
     "M5 15H20C32 14 23 1 18 10M3 21H30C40 21 35 8 30 14M8 27H23C33 28 25 39 20 33",
+    "M20 3Q31 18 31 24A11 11 0 1 1 9 24Q9 18 20 3ZM14 25Q15 30 20 30",
   ][id];
   return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${d}" fill="${[0, 8].includes(id) ? "none" : "#ffffff44"}" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
@@ -228,23 +270,16 @@ function emblem(id) {
     '<path fill="#d28a55" d="M5 27L10 12L25 5L35 14L33 30L20 35Z"/><path fill="#815247" d="M19 18L35 14L33 30L20 35Z"/><path fill="#ffdd8b" d="M10 12L25 5L35 14L19 18Z"/><path fill="#94c766" d="M8 13Q9 7 15 8Q20 1 26 6L30 9L19 13Z"/>',
     '<path fill="#3fa7d5" d="M19 2C19 12 3 18 10 30Q18 40 29 32Q40 21 19 2Z"/><path fill="#71e0dc" d="M8 25Q10 11 23 19Q30 25 32 18Q35 32 22 33Q13 34 8 25"/><path fill="#fff9de" d="M10 20Q17 10 24 20Q29 27 32 18Q32 28 25 25Q16 15 10 20"/>',
     '<path fill="#97e5ba" d="M3 24Q28 21 32 5Q33 18 26 22L32 20Q27 28 16 27L22 30L8 29Z"/><path fill="#fff4d9" d="M4 18Q16 4 36 4Q29 12 18 14L21 15L8 19Z"/><path fill="none" d="M4 33Q18 27 28 32Q35 35 35 28"/>',
+    '<path d="M20 3Q33 20 31 26A11 11 0 1 1 9 24Q9 18 20 3Z" fill="#ff4566"/><path d="M14 23Q14 30 21 30" fill="none" stroke="#fff4d8" stroke-width="3"/>',
   ][id];
   return `<svg viewBox="0 0 40 40" aria-hidden="true" stroke="#ffeec2" stroke-width=".82" stroke-linecap="round" stroke-linejoin="round">${drawing}<path fill="#fff9cf" stroke="none" d="M8 4L9 8L12 9L9 10L8 14L7 10L4 9L7 8Z"/></svg>`;
 }
 function powers(id) {
-  return classes[id][3]
+  return kits[id]
     .map(
-      (n, k) =>
-        '<b style="color:' +
-        colors[n] +
-        '">' +
-        (k + 1) +
-        " · " +
-        elements[n] +
-        (affinity[id] === n ? " ✦" : "") +
-        "</b>",
+      ({ icon, name, seconds, description }, i) =>
+        `<b title="${description}" style="color:${colors[icon]}">${i + 1} · ${name}<br>${seconds}s</b>`,
     )
-
     .join("");
 }
 buttons("skins", classes, (i) => {
@@ -253,7 +288,7 @@ buttons("skins", classes, (i) => {
   const b = builds[i],
     p = passives[i],
     u = ultimates[i];
-  $("signature").textContent = u[0] + " · " + u[1] + " s";
+  $("signature").textContent = "R · " + u[0] + " · " + u[1] + " s";
   $("traits").innerHTML =
     u[2] +
     "<br><b>" +
@@ -277,21 +312,27 @@ buttons("skins", classes, (i) => {
     .join("");
   $("stats").lastElementChild.title =
     "Cada ponto reduz em 1 s a recarga base de 37 s.";
-  $("title").textContent = classes[i][0] + " Mage";
+  const style = [
+    "Marés",
+    "Agressão",
+    "Suporte",
+    "Caça",
+    "Mobilidade",
+    "Corpo a corpo",
+    "Armadilhas",
+    "Dreno",
+    "Controle",
+  ][i];
+  $("title").textContent = classes[i][0] + " Mage · " + style;
   $("powers").innerHTML = powers(i);
-  $("recipes").textContent = [
-    11, 22, 33, 44, 12, 13, 14, 23, 24, 34, 123, 111, 222, 333, 444,
-  ]
-    .filter(
-      (code) =>
-        [...String(code)].reduce((q, k) => combine(i, q, k), "") ===
-        String(code),
+  $("recipes").textContent = kits[i]
+    .map(
+      ({ name, description, seconds }, k) =>
+        `${k + 1} · ${name} (${seconds}s) — ${description}`,
     )
-    .map((code) => code + " " + spell(i, code).name)
-    .join(" · ");
-  $("spellKeys").textContent = classes[i][3]
-    .map((n, k) => k + 1 + " " + elements[n])
-    .join(" · ");
+    .join("\n");
+  $("spellKeys").textContent =
+    classes[i][0] + " Mage · R " + u[0] + " · " + u[1] + "s";
 });
 buttons("modes", modes, (i) => (mode = i));
 $("help").onclick = () => document.querySelector("dialog").showModal();
@@ -299,8 +340,9 @@ $("close").onclick = () => document.querySelector("dialog").close();
 document.querySelectorAll(".exit").forEach((b) => (b.onclick = () => leave()));
 function leave(reason = "") {
   $("result").hidden = true;
-  round = 0;
-  votes.clear();
+  roomRound = round = 0;
+  clearTimeout(returnTimer);
+  returnTimer = undefined;
   let p = peer;
   peer = null;
   p?.destroy();
@@ -324,14 +366,17 @@ function leave(reason = "") {
 function launch(skins, humans, index, training = false) {
   resetSounds();
   round++;
-  votes.clear();
+  rematch.clear();
+  roomRequested = false;
+  clearTimeout(returnTimer);
+  returnTimer = undefined;
   pendingSince = 0;
   $("result").hidden = true;
   me = index;
   const opening = peer ? (parseInt(code, 36) + round - 1) % 4 : localSeason;
   if (!peer && !training) localSeason = (localSeason + 1) % 4;
   game = new Rollback(
-    training ? practice(skin) : start(mode, skins, opening),
+    equip(training ? practice(skin) : start(mode, skins, opening)),
     humans,
     !peer,
     24,
@@ -345,7 +390,7 @@ function launch(skins, humans, index, training = false) {
   rollAim = null;
   held = 0;
   $("reset").hidden = !training;
-  queue = "";
+  selected = 0;
   cast = 0;
   mouse = null;
   destination = pendingAim = null;
@@ -356,10 +401,10 @@ function launch(skins, humans, index, training = false) {
   acc = 0;
   $("hud").hidden = false;
   $("lobby").hidden = true;
-  $("keys").innerHTML = classes[skins[me]][3]
+  $("keys").innerHTML = kits[skin]
     .map(
-      (n, i) =>
-        `<div class="rune" style="--ink:${colors[n]}"><div class="jewel">${emblem(n)}<strong></strong><kbd>${i + 1}</kbd></div><label>${elements[n]}${affinity[skins[me]] === n ? " ✦" : ""}</label></div>`,
+      ({ icon, name, seconds, description }, i) =>
+        `<div title="${description} · ${seconds}s" class="rune" style="--ink:${colors[icon]}"><div class="jewel">${emblem(icon)}<strong></strong><kbd>${i + 1}</kbd></div><label>${name}</label></div>`,
     )
     .join("");
   $("special").style.setProperty("--ink", ultimates[skins[me]][3]);
@@ -439,12 +484,12 @@ function publishRoom() {
   room();
   for (const link of links)
     if (link.open && link.slot)
-      link.send({ players, looks, ready, mode, slot: link.slot });
+      link.send({ players, looks, ready, mode, round, slot: link.slot });
 }
 function chooseInRoom(ok) {
   if (!peer || game || !players.length) return;
   if (!host) {
-    send({ skin, breed, ready: ok });
+    send({ skin, breed, ready: ok, round });
     return;
   }
   players[0] = skin;
@@ -455,7 +500,9 @@ function chooseInRoom(ok) {
 $("ready").onclick = () => chooseInRoom(!ready[me]);
 function removePlayer(c, p) {
   if (peer !== p || !links.includes(c)) return;
-  if (!host || game) return leave("Um jogador saiu. Sala encerrada.");
+  if (host && finished) chooseResult(false);
+  if (!host || (game && !finished))
+    return leave("Um jogador saiu. Sala encerrada.");
   links = links.filter((l) => l !== c);
   if (!c.slot) {
     room();
@@ -501,6 +548,15 @@ function listen(c, p) {
     if (p !== peer || !m) return;
     enroll();
     if (!links.includes(c)) return;
+    if (game && m.round === round) {
+      if (host && typeof m.restart === "boolean")
+        return resolveResult(c.slot, m.restart);
+      if (!host && m.back) {
+        roomRequested = true;
+        return returnToRoom();
+      }
+      if (!host && m.votes) return showVotes(m.votes);
+    }
     if (Number.isFinite(m.ping)) {
       c.send({ pong: m.ping });
       return;
@@ -509,21 +565,10 @@ function listen(c, p) {
       c.rtt = Math.round(performance.now() - m.pong);
       return;
     }
-    if (m.round === round && game) {
-      if (host && m.again) {
-        voted(c.slot);
-        return;
-      }
-      if (!host && m.voters) {
-        votes = new Set(m.voters);
-        $("votes").textContent =
-          votes.size + " de " + players.length + " querem revanche";
-        return;
-      }
-    }
     if (
       host &&
-      !game &&
+      (!game || finished) &&
+      (m.round === round || !c.slot) &&
       Number.isInteger(m.skin) &&
       classes[m.skin] &&
       validBreed(m.breed)
@@ -540,7 +585,14 @@ function listen(c, p) {
       ready[id] = !changed && m.ready === true;
       publishRoom();
     } else if (!host && m.full) leave("Sala cheia ou em jogo.");
-    else if (!host && !game && Array.isArray(m.players) && m.slot) {
+    else if (
+      !host &&
+      Array.isArray(m.players) &&
+      m.slot &&
+      (!players.length || m.round === round)
+    ) {
+      if (!players.length) round = m.round;
+      roomRound = m.round;
       players = m.players;
       looks = m.looks;
       ready = m.ready;
@@ -550,6 +602,7 @@ function listen(c, p) {
         b.classList.toggle("on", i === mode),
       );
       room();
+      offerReturn();
     } else if (
       !host &&
       (!game || finished) &&
@@ -568,11 +621,15 @@ function listen(c, p) {
       game &&
       !finished &&
       m.round === round &&
-      Number.isInteger(m.t)
+      Array.isArray(m.inputs) &&
+      m.inputs.length <= 16
     ) {
       const i = host ? c.slot : m.i;
-      if (i === me || !game.enqueue(m.t, i, m.v)) return;
-      if (host) send({ round, t: m.t, i, v: m.v }, c);
+      if (i === me) return;
+      const accepted = m.inputs.filter(
+        (row) => Array.isArray(row) && game.enqueue(row[0], i, row[1]),
+      );
+      if (host && accepted.length) send({ round, i, inputs: accepted }, c);
     }
   });
   c.on("close", () => removePlayer(c, p));
@@ -596,7 +653,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v17-" + code,
+  let id = "magicats-sam-v22-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -641,7 +698,7 @@ $("begin").onclick = () => {
   nextRound();
 };
 const directions = new Set();
-let keyboardMove = false,
+let keyboardMove = true,
   rollAim = null;
 function setMovement(wasd) {
   keyboardMove = wasd;
@@ -656,7 +713,7 @@ function setMovement(wasd) {
   } catch {}
 }
 try {
-  keyboardMove = localStorage.getItem("magicats.movement") === "wasd";
+  keyboardMove = localStorage.getItem("magicats.movement") !== "moba";
 } catch {}
 setMovement(keyboardMove);
 $("wasd").onclick = () => setMovement(true);
@@ -667,7 +724,8 @@ const direction = () => [
 ];
 onkeydown = (e) => {
   if (document.querySelector("dialog[open]")) return;
-  if (finished && e.code === "Escape") return leave();
+  if (finished && e.code === "Escape")
+    return peer ? chooseResult(false) : leave();
   if (!running || e.ctrlKey || e.metaKey || e.altKey) return;
   if (["Tab", "Space"].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
@@ -693,23 +751,21 @@ onkeydown = (e) => {
     }
     return;
   }
-  if (e.code === "KeyQ") requestSpell(1, "KeyQ");
-  if (e.code === "KeyE") requestSpell(-1);
+  if (e.code === "KeyQ") requestSpell(0, "KeyQ");
+  if (e.code === "KeyE") requestSpell(2, "KeyE");
   if (e.code === "KeyS") {
     destination = null;
     steering = false;
   }
-  if (/^[1-4]$/.test(e.key)) {
-    held = 0;
-    if (!locked(game.s.cats[me], e.key)) queue = combine(skin, queue, e.key);
-  }
+  if (/^[1-4]$/.test(e.key)) requestSpell(Number(e.key) - 1, e.code);
   if (e.code === "KeyC") {
     cast = 0;
     pendingAim = null;
-    queue = "";
+    selected = 0;
     held = 0;
   }
   if (e.code === "KeyR") {
+    selected = 0;
     held = 0;
     if (
       !game.s.cats[me].ultimate &&
@@ -750,7 +806,10 @@ function spellTarget() {
       point = { x: cat.x, y: cat.y, id: s.cats.indexOf(cat) };
     }
   }
-  return point;
+  const skill = spell(skin, kits[skin][selected].code);
+  return skill.type === "mark"
+    ? selectTarget(s, s.cats[me], point, skill.range)
+    : point;
 }
 function move(onMap = false) {
   let { x, y } = world();
@@ -762,9 +821,11 @@ function move(onMap = false) {
   const d = Math.max(1, Math.hypot(x, y) / radius);
   destination = walkable({ x: x / d, y: y / d });
 }
-function requestSpell(sign, source) {
+function requestSpell(index, source) {
   const c = game.s.cats[me],
-    cmd = Number(queue || primaryCode(skin));
+    cmd = kits[skin][index].code;
+  if (cast) return;
+  selected = index;
   if (c.armor && source === "mouse") {
     if (!cast) {
       cast = held = meleeCode;
@@ -773,34 +834,25 @@ function requestSpell(sign, source) {
     }
     return;
   }
-  if (c.cd > 13 || c.freeze > 13 || locked(c, cmd) || cast) return;
-  const magic = spell(skin, sign * cmd);
+  if (c.freeze > 13) return;
+  if (index === 0 && (locked(c, cmd) || c.cd > 13)) {
+    held = cmd;
+    channel = source;
+    return;
+  }
+  if (c.cd > 13 || locked(c, cmd)) return;
+  const magic = spell(skin, cmd);
+  if (magic.type === "dash" && (c.snare || c.dodge || c.push)) return;
   const point = spellTarget();
   if (
     magic.type === "mark" &&
     !canMark(game.s, c, game.s.cats[point.id], magic.range)
   )
     return;
-  cast = sign * cmd;
+  cast = cmd;
   pendingAim = point;
   channel = source;
-  held =
-    sign > 0 &&
-    [
-      "cone",
-      "beam",
-      "steam",
-      "gust",
-      "orb",
-      "root",
-      "fireball",
-      "shards",
-      "bolt",
-      "chain",
-    ].includes(magic.type)
-      ? cast
-      : 0;
-  queue = "";
+  held = index === 0 ? cast : 0;
 }
 onkeyup = (e) => {
   directions.delete(e.code);
@@ -830,13 +882,19 @@ $("hud").onpointerdown = (e) => {
     steering = onMap ? false : performance.now() + 120;
     move(onMap);
   }
-  if (e.button === 0) requestSpell(1, "mouse");
+  if (e.button === 0) requestSpell(0, "mouse");
 };
+// Send all ticks produced by this frame together. No extra frame of delay.
+const outbound = [];
+function flushInputs() {
+  if (outbound.length) send({ round, i: me, inputs: outbound.splice(0) });
+}
 function tick() {
   let { s } = game,
     t = s.t,
     c = s.cats[me];
   if (s.end) {
+    flushInputs();
     if (Math.min(...game.last) >= t - 1) {
       results(s);
     }
@@ -855,7 +913,7 @@ function tick() {
       dy = destination ? destination.y - c.y : 0,
       d = Math.hypot(dx, dy);
     if (d < (following ? 0.63 : 0.12)) destination = null;
-    if (held && held !== meleeCode && locked(c, held)) held = 0;
+    if (held === meleeCode && !c.armor) held = 0;
     const fire =
       !rollAim && !c.rolling && cast && !c.freeze && (cast === 10 || c.cd <= 1);
     const target = fire
@@ -871,7 +929,11 @@ function tick() {
           : [0, 0]),
       target.x - c.x,
       target.y - c.y,
-      fire ? cast : cast ? 0 : held,
+      fire
+        ? cast
+        : cast || (held && held !== meleeCode && locked(c, held))
+          ? 0
+          : held,
     ];
     if (rollAim) {
       v[2] = rollAim[0];
@@ -882,23 +944,33 @@ function tick() {
     if (fire && target.id !== undefined && [12, 21, 24, 42].includes(cast))
       v.push(target.id);
     if (fire) {
+      if (
+        cast !== 10 &&
+        selected !== 0 &&
+        !keyboardMove &&
+        ["dash", "veil", "ward", "mark"].includes(spell(skin, cast)?.type)
+      )
+        destination = null;
       cast = 0;
       pendingAim = null;
     }
     game.put(t, me, v);
-    send({ round, t, i: me, v });
+    if (peer) outbound.push([t, v]);
   }
   game.advance();
 }
 let lastHud,
-  lastQueue,
+  lastSelected,
   hudTime = 0;
 function hud(s, now) {
   const update =
-    lastHud !== game || lastQueue !== queue || now - hudTime >= 48 || s.end;
+    lastHud !== game ||
+    lastSelected !== selected ||
+    now - hudTime >= 48 ||
+    s.end;
   if (update) {
     lastHud = game;
-    lastQueue = queue;
+    lastSelected = selected;
     hudTime = now;
   }
 
@@ -915,8 +987,7 @@ function hud(s, now) {
       if (ping) $("clock").textContent += " · " + ping + " ms";
     }
     if (s.end && !finished) $("clock").textContent = "Confirmando resultado…";
-    const u = ultimates[c.skin],
-      b = builds[c.skin];
+    const u = ultimates[c.skin];
     const index = seasonAt(s.t, s.opening),
       [season, ids, tone] = seasons[index],
       next = Math.ceil((seasonTicks - (s.t % seasonTicks)) / 60);
@@ -951,15 +1022,8 @@ function hud(s, now) {
     );
     $("ult").textContent = u[0] + (c.ultimate ? "" : " · PRONTA");
     $("ult").style.color = c.ultimate ? "#bdc4c7" : u[3];
-    $("quick").textContent =
-      "11 " +
-      spell(c.skin, 11).name +
-      "　·　123 " +
-      spell(c.skin, 123).name +
-      "　·　" +
-      b.rite +
-      " " +
-      spell(c.skin, b.rite).name;
+    const skill = kits[c.skin][selected];
+    $("quick").textContent = skill.description;
     if (c.armor || c.form) {
       $("ult").textContent =
         u[0] +
@@ -972,10 +1036,12 @@ function hud(s, now) {
         "+6 HP/s · Água e raio +25%",
         "Queimadura · Defesa −20%",
         "Roubo de vida 35% · Recarga −70%",
-        "Ataque −5 HP · Dano +30%",
+        "Dano +45% · Recarga −80%",
         "Rajadas · Ar e raio +25%",
         "Clique esquerdo · Esmagar　Q · Magia",
         "Siga com a mira · Dreno 30%",
+        "Dreno 55% · Movimento +18%",
+        "Escudo polar · Pulsos de frio",
       ][c.skin];
     }
     const warning = s.cats
@@ -1080,33 +1146,17 @@ function hud(s, now) {
         50 + (47 * destination.y) / radius + "%",
       );
     }
-    if (held && (held === meleeCode ? !c.armor : locked(c, held))) held = 0;
-    queue = [...queue].filter((k) => !locked(c, k)).join("");
-    c.slots.forEach(({ lock, uses }, i) => {
-      const node = $("keys").children[i],
-        heatLimit = capacity(c, i);
+    c.slots.forEach(({ lock, total }, i) => {
+      const node = $("keys").children[i];
       node.classList.toggle("locked", !!lock);
-      node.style.setProperty(
-        "--fill",
-        100 * (lock ? lock / lockTicks : uses.length / heatLimit) + "%",
-      );
-      node.classList.toggle("queued", queue.includes(String(i + 1)));
-      node.classList.toggle("hot", !lock && uses.length >= heatLimit - 1);
+      node.style.setProperty("--fill", (lock ? (100 * lock) / total : 0) + "%");
+      node.classList.toggle("selected", selected === i);
       node.querySelector("strong").textContent = lock
-        ? (Math.ceil(lock / (transformed(c) ? 24 : 6)) / 10).toFixed(1) + "s"
-        : heatLimit === 12
-          ? String(heatLimit - uses.length)
-          : "";
+        ? (Math.ceil(lock / 6) / 10).toFixed(1) + "s"
+        : "";
     });
-    const cmd = Number(queue || primaryCode(skin));
-    $("slots").textContent =
-      [0, 1, 2]
-        .map((k) =>
-          queue[k] ? elements[classes[c.skin][3][queue[k] - 1]] : "◇",
-        )
-        .join("  ·  ") +
-      (stab(c.skin, spell(c.skin, cmd).ids) > 1 ? "　✦ STAB +15%" : "");
-    const focus = spell(c.skin, cmd);
+    $("slots").textContent = skill.name + " · " + skill.seconds + "s";
+    const focus = spell(c.skin, skill.code);
     const shape = delivery(focus);
     const route =
       radar.querySelector("canvas") ||
@@ -1137,28 +1187,21 @@ function hud(s, now) {
       pen.strokeStyle = focus.color;
       pen.stroke();
     }
-    if (focus.type === "mark") {
+    if (focus.type === "mark" && !c.form) {
       const target = s.cats[spellTarget().id];
       $("quick").textContent = canMark(s, c, target, focus.range)
-        ? "✦ Alvo marcado · Q ou clique para lançar"
+        ? "Alvo na mira"
         : target
           ? "Fora de alcance ou sem visão"
-          : "Aponte para um inimigo";
-    } else if (!c.form && !c.armor)
-      $("quick").textContent =
-        "12 Alvo direto　·　24 Laço　·　" +
-        b.rite +
-        " " +
-        spell(c.skin, b.rite).name;
+          : "Aponte sobre um inimigo";
+    }
     $("combo").textContent = !c.hp
       ? "Espectador"
-      : locked(c, cmd)
-        ? "Escolha outro elemento"
-        : (c.armor ? "Q · " : "Q / Esq. ") +
-          spell(c.skin, cmd).name +
-          "　|　E · " +
-          spell(c.skin, -cmd).name +
-          (c.cd ? " • " + (Math.ceil(c.cd / 6) / 10).toFixed(1) + "s" : "");
+      : locked(c, skill.code)
+        ? "Recarga · " +
+          (Math.ceil(c.slots[selected].lock / 6) / 10).toFixed(1) +
+          "s"
+        : "Tecla " + (selected + 1) + " · Pronta";
   }
   s.cats.forEach((b, i) => {
     let bar = $("bars").children[i],
@@ -1194,12 +1237,7 @@ function hud(s, now) {
         timers.push("★ " + Math.ceil(b.ultimate / 60) + "s");
       b.slots.forEach(({ lock }, j) => {
         if (lock)
-          timers.push(
-            elements[classes[b.skin][3][j]] +
-              " " +
-              Math.ceil(lock / (transformed(b) ? 240 : 60)) +
-              "s",
-          );
+          timers.push(kits[b.skin][j].name + " " + Math.ceil(lock / 60) + "s");
       });
     }
     bar.querySelector("small").textContent = timers.join(" · ");
@@ -1280,6 +1318,7 @@ function loop(now) {
     if (running) tick();
     acc -= 1000 / 60;
   }
+  flushInputs();
   const alpha = (acc * 60) / 1000;
   const view = game && interpolate(game, alpha);
   if (game && !finished) {
@@ -1293,7 +1332,7 @@ function loop(now) {
     now / 1000,
     me,
     !game || finished || !mouse ? null : spellTarget(),
-    spell(skin, Number(queue || primaryCode(skin))),
+    spell(skin, kits[skin][selected].code),
     alpha,
     destination,
   );

@@ -89,7 +89,7 @@ export function portrait(i) {
 }
 
 // Index by mage. An explicit zero keeps the original class-colored coat.
-export const signatureCats = [7, 4, 6, 2, 5, 1, 8];
+export const signatureCats = [7, 4, 6, 2, 5, 1, 8, 3, 0];
 export function magePortrait(id, coat, fur, icon) {
   const face = portrait(id).replace(
     "viewBox=",

@@ -1,4 +1,4 @@
-import { start, step, bot, classes } from "./sim.js";
+import { equip, start, step, bot, classes } from "./sim.js";
 const validate = process.argv.includes("--validate");
 const results = classes.map(([name]) => ({
   name,
@@ -12,7 +12,7 @@ for (let i = 0; i < classes.length; i++)
   for (let j = 0; j < classes.length; j++)
     if (i !== j)
       for (let k = 0; k < 16; k++) {
-        const s = start(0, [i, j], Math.floor(k / 4));
+        const s = equip(start(0, [i, j], Math.floor(k / 4)));
         s.seed += k * 23423 + (validate ? 71717 : 0);
         s.cats.forEach((c, m) => {
           c.x =

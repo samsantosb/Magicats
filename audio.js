@@ -99,6 +99,17 @@ function cast(kind, pan) {
     notes([659, 988, 1318, 1568]);
     return;
   }
+  if (kind === "claw" || kind === "crimson") {
+    v(880, 110, 0.14, 0.22, "noise");
+    v(190, 48, 0.25, 0.26, "triangle", 0.06);
+    if (kind === "crimson") v(112, 49, 0.41, 0.28, "triangle", 0.3);
+    return;
+  }
+  if (kind === "winter") {
+    notes([1175, 1568, 1976, 2349]);
+    v(3000, 590, 0.84, 0.2, "noise");
+    return;
+  }
   if (["demon", "void", "beam", "sphere"].includes(kind)) {
     v(290, 39, 0.84, 0.22, "triangle");
     v(96, 430, 0.48, 0.115);

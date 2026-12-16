@@ -3,6 +3,7 @@ import { breeds, appearance } from "./breeds.js";
 import { trunks, daylight } from "./geometry.js";
 import * as T from "three";
 import {
+  affinity,
   rollTicks,
   seasonAt,
   seasonTicks,
@@ -70,13 +71,19 @@ const ring = (g, c, y, r, w) => {
 // Warm lit planes, violet half-tones and a narrow ink edge on the silhouette.
 const painted = new Map();
 const softBall = new T.SphereGeometry(1, 32, 22);
+// The arena camera sees the smallest details at just a few pixels.
+const arenaBalls = [
+  new T.SphereGeometry(1, 8, 6),
+  new T.SphereGeometry(1, 14, 10),
+  new T.SphereGeometry(1, 24, 16),
+];
 function paintCoat(obj) {
-  if (
-    obj.isMesh &&
-    obj.geometry.type === "SphereGeometry" &&
-    obj.scale.x >= 0.07
-  )
-    obj.geometry = softBall;
+  if (obj.isMesh && obj.geometry.type === "SphereGeometry") {
+    if (playing) {
+      const size = Math.max(obj.scale.x, obj.scale.y, obj.scale.z);
+      obj.geometry = arenaBalls[size < 0.17 ? 0 : size < 0.45 ? 1 : 2];
+    } else if (obj.scale.x >= 0.07) obj.geometry = softBall;
+  }
   if (!obj.isMesh || !obj.material.isMeshStandardMaterial) return;
   const key = obj.material;
   if (!painted.has(key)) {
@@ -215,7 +222,61 @@ function makeTail(kind, fur, stripe, toe, width) {
   tail.position.set(0.28, 0.25, -0.26);
   return tail;
 }
+// Only combine rigid siblings. Moving joints keep their local transforms.
+const batchMaterials = new Map();
+function batchDetails(parent, joints) {
+  const groups = new Map();
+  for (const part of parent.children) {
+    if (part.children.length) batchDetails(part, joints);
+    if (!part.isMesh || joints.has(part)) continue;
+    const m = part.material;
+    if (m.map || m.vertexColors || m.transparent) continue;
+    const style = m.isMeshBasicMaterial
+      ? "basic"
+      : m.flatShading
+        ? "facet"
+        : "smooth";
+    const key = part.geometry.id + style;
+    if (!groups.has(key)) groups.set(key, { style, parts: [] });
+    groups.get(key).parts.push(part);
+  }
+  for (const { style, parts } of groups.values()) {
+    if (parts.length < 2) continue;
+    if (!batchMaterials.has(style)) {
+      const original = parts[0].material;
+      const white = original.clone();
+      white.onBeforeCompile = original.onBeforeCompile;
+      white.color.set(0xffffff);
+      batchMaterials.set(style, white);
+    }
+    const batch = new T.InstancedMesh(
+      parts[0].geometry,
+      batchMaterials.get(style),
+      parts.length,
+    );
+    parts.forEach((part, i) => {
+      part.updateMatrix();
+      batch.setMatrixAt(i, part.matrix);
+      batch.setColorAt(i, part.material.color);
+      parent.remove(part);
+    });
+    parent.add(batch);
+  }
+}
+// Stride per travelled unit, vertical lift, forward lean, and stride length.
+const gaitProfiles = [
+  [1.42, 0.08, 0.08, 0.23],
+  [1.85, 0.19, 0.22, 0.33],
+  [1.25, 0.07, 0.07, 0.17],
+  [1.62, 0.1, 0.18, 0.32],
+  [1.92, 0.22, 0.19, 0.31],
+  [1.19, 0.115, 0.15, 0.24],
+  [1.68, 0.18, 0.12, 0.31],
+  [2.04, 0.14, 0.29, 0.37],
+  [1.21, 0.04, 0.09, 0.18],
+];
 function cat(g, id, kind = 0) {
+  const [, bounce, lean, reach] = gaitProfiles[id];
   const breed = breeds[kind],
     coon = kind === 1,
     bare = kind === 2,
@@ -226,7 +287,7 @@ function cat(g, id, kind = 0) {
     stripe = kind ? breed.mark : coat,
     tailWidth = coon ? 1.62 : bare ? 0.39 : orange ? 1.19 : 1,
     toe = bare ? fur : kind === 7 ? stripe : muzzle,
-    gem = "!" + colors[[0, 3, 2, 4, 8, 6, 5][id]],
+    gem = "!" + colors[affinity[id]],
     trim = [
       gold,
       "#ffd58b",
@@ -235,6 +296,8 @@ function cat(g, id, kind = 0) {
       "#f7ce81",
       "#ffb858",
       "#ffdb81",
+      "#fbc0a4",
+      "#e4ffff",
     ][id];
   const limb = (...args) => shape(g, ...args);
   const tail = makeTail(kind, fur, stripe, toe, tailWidth);
@@ -426,6 +489,8 @@ function cat(g, id, kind = 0) {
               "#a3c454",
               "#e29942",
               "#72b878",
+              "#ff395e",
+              "#00b5da",
             ][id])),
       i * 0.286,
       1.423,
@@ -644,6 +709,54 @@ function cat(g, id, kind = 0) {
           0.15,
           "rock",
         );
+    } else if (id === 7) {
+      disc(hat, "#421d42", 0.12, 0.64, 0.27, 0.91, 24);
+      for (const side of [-1, 1]) {
+        for (let j = 0; j < 4; j++) {
+          const tip = decorate(
+            j === 3 ? trim : "#701b42",
+            side * (0.36 + 0.06 * j),
+            0.27 + j * 0.12,
+            -0.06,
+            0.16 - j * 0.027,
+            0.22,
+            0.13,
+            "rock",
+          );
+          tip.rotation.z = side * (j - 1) * 0.23;
+        }
+        decorate(
+          "#e53a57",
+          side * 0.21,
+          0.32,
+          0.36,
+          0.18,
+          0.27,
+          0.12,
+          "rock",
+        ).rotation.z = side * 0.42;
+      }
+      decorate(gem, 0, 0.32, 0.49, 0.14, 0.24, 0.14, "rock");
+    } else if (id === 8) {
+      disc(hat, coat, 0.1, 0.68, 0.2, 0.9, 16);
+      ring(hat, trim, 0.14, 0.66, 0.046);
+      for (let j = 0; j < 9; j++) {
+        const a = (j * 2 * Math.PI) / 9;
+        const tip = decorate(
+          j % 2 ? "#99edff" : "#dffdff",
+          0.48 * Math.sin(a),
+          0.28,
+          0.48 * Math.cos(a),
+          0.144,
+          0.48 + 0.23 * Math.cos(a * 3),
+          0.13,
+          "cone",
+          0.01,
+          5,
+        );
+        tip.rotation.z = -0.5 * Math.sin(a);
+        tip.rotation.x = 0.5 * Math.cos(a);
+      }
     } else {
       for (let j = 0; j < 11; j++) {
         const a = j * 0.571;
@@ -730,6 +843,11 @@ function cat(g, id, kind = 0) {
     part.position.y -= 1.4;
     head.add(part);
   }
+  if (playing)
+    batchDetails(
+      g,
+      new Set([...eyes, ...feet, ...ears, ...wings, rod, hat, tail]),
+    );
   g.userData.animate = (time, moving, cast, hit) => {
     const stride = Math.sin(g.userData.stride || 0),
       run = Number(moving),
@@ -765,7 +883,7 @@ function cat(g, id, kind = 0) {
       0.084 * Math.sin(time * 2.6 + id) + 0.1 * lift - 0.1 * stride * run;
     feet.forEach((o, j) => {
       const gait = stride * (j < 2 ? 1 : -1) * run;
-      o.position.z = (j % 2 ? 0.24 : 0.12) + gait * 0.29;
+      o.position.z = (j % 2 ? 0.24 : 0.12) + gait * reach;
       o.position.y = 0.13 + Math.max(0, gait) * 0.16;
     });
     wings.forEach(
@@ -776,7 +894,7 @@ function cat(g, id, kind = 0) {
     hat.rotation.z = -0.06 + 0.052 * Math.sin(time * 2) + run * stride * 0.11;
     rod.rotation.x = 0.13 * Math.sin(time * 3.4) + lift * 1.12;
     rod.position.y = 0.54 + lift * 0.31;
-    g.rotation.x = run * 0.13 - lift * 0.24 + hit * 0.13;
+    g.rotation.x = run * lean - lift * 0.24 + hit * 0.13;
     g.rotation.z = run * stride * 0.079 + 0.024 * Math.sin(time * 2);
     g.scale.y =
       g.scale.x *
@@ -789,7 +907,7 @@ function cat(g, id, kind = 0) {
     g.position.y =
       0.042 +
       0.036 * Math.sin(time * 3) +
-      run * 0.15 * Math.abs(stride) +
+      run * bounce * Math.abs(stride) +
       lift * 0.17 +
       hit * 0.22;
   };
@@ -1127,6 +1245,9 @@ export function arena(s, me, looks) {
     a.children[1].material.dispose();
     a.children[2].material.dispose();
   });
+  actors.traverse((o) => {
+    if (o.isInstancedMesh) o.dispose();
+  });
   actors.clear();
   resize();
   s.cats.forEach((c, i) => {
@@ -1272,8 +1393,9 @@ export function arena(s, me, looks) {
     );
   });
 }
+const projected = new T.Vector3();
 export function screen(x, y, h = 0) {
-  let a = new T.Vector3(x, h, y).project(camera);
+  const a = projected.set(x, h, y).project(camera);
   return [((a.x + 1) * innerWidth) / 2, ((1 - a.y) * innerHeight) / 2];
 }
 let previous = 0;
@@ -1336,7 +1458,7 @@ export function draw(s, time) {
         Math.hypot(a.position.x - c.x, a.position.z - c.y),
       );
       a.children[0].userData.stride =
-        (a.children[0].userData.stride || 0) + travel * 1.57;
+        (a.children[0].userData.stride || 0) + travel * gaitProfiles[c.skin][0];
       a.position.set(c.x, 0, c.y);
       a.userData.run =
         (a.userData.run || 0) * (1 - blend) + Number(!!c.moving) * blend;
@@ -1366,6 +1488,23 @@ export function draw(s, time) {
       );
       if (!c.dummy) {
         body.rotation.order = "YXZ";
+        const vault = c.glide
+          ? Math.sin((Math.PI * c.glide) / 10)
+          : c.dodge && !c.rolling
+            ? Math.sin((Math.PI * c.dodge) / 11)
+            : 0;
+        if (vault) {
+          body.position.y +=
+            vault * [0.15, 0.62, 0, 0.28, 0.96, 0.13, 0.62, 0.85, 0.09][c.skin];
+          body.rotation.x +=
+            vault * (c.glide && [0, 6, 8].includes(c.skin) ? -0.28 : 0.3);
+          body.rotation.z += vault * (c.skin === 4 ? 0.46 : -0.12);
+        }
+        if (c.casting && (c.action === "claw" || c.action === "crush")) {
+          const swing = 1 - c.casting / 19;
+          body.rotation.y += Math.sin(swing * Math.PI * 2) * 0.63;
+          body.rotation.x += Math.sin(swing * Math.PI) * 0.26;
+        }
         if (c.rolling) {
           const progress = 1 - c.rolling / rollTicks;
           const arc = Math.sin(progress * Math.PI);

@@ -1,4 +1,4 @@
-import { start, step, bot, classes, modes, count } from "./sim.js";
+import { equip, start, step, bot, classes, modes, count } from "./sim.js";
 function* lineups(size, roster = [], first = 0) {
   if (roster.length === size) {
     yield roster;
@@ -25,7 +25,7 @@ for (const mode of [1, 2, 3]) {
         for (let seat = 0; seat < (mode === 3 ? 1 : players.length); seat++) {
           const shift = games++ % players.length;
           const ids = roster.slice(shift).concat(roster.slice(0, shift));
-          const s = start(mode, ids, opening);
+          const s = equip(start(mode, ids, opening));
           s.seed += games * 137;
           while (!s.end)
             step(
