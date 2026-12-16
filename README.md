@@ -16,9 +16,9 @@ No placar online, **Revanche** reinicia com os mesmos gatos se todos votarem em 
 
 ## Controles e habilidades
 
-Movimente-se com WASD e mire com o mouse. Tab alterna para o modo MOBA, com clique direito para andar e S para parar. A preferência fica salva. Segure o clique esquerdo para repetir o ataque básico. As teclas 1, 2 e 3 lançam as outras habilidades na mira e interrompem o ataque contínuo. A tecla 4 ativa a ultimate. Para usar a barra, selecione um ícone e clique na arena. C cancela. Espaço rola.
+Movimente-se com WASD e mire com o mouse. Tab alterna para o modo MOBA, com Shift + clique direito para andar e S para parar. A preferência fica salva. Segure o clique esquerdo para repetir o ataque básico. Clique direito, Q e E lançam as outras habilidades na mira e interrompem o ataque contínuo. A tecla R ativa a ultimate. Para usar a barra, selecione um ícone e clique na arena. C cancela. Espaço rola.
 
-| Mago | Clique esquerdo | 1 | 2 | 3 | 4 · Ultimate |
+| Mago | Clique esquerdo | Clique direito | Q | E | R · Ultimate |
 | --- | --- | --- | --- | --- | --- |
 | Blue | Maré 0.25s | Tsunami 4s | Mergulho 5s | Chuva 7s | Cortejo das carpas 31s |
 | Red | Chama 0.25s | Bólido 2s | Impulso 5s | Cortina 6s | Festival das brasas 33s |
@@ -42,7 +42,7 @@ Movimente-se com WASD e mire com o mouse. Tab alterna para o modo MOBA, com cliq
 - **Blood · Faro** — A presa contra um rival abaixo de meia vida recupera a caçada.
 - **Ice · Geada** — Dois orbes em 2 s preparam o leque para congelar o rival.
 
-No FFA, dois rivais a menos de 12 unidades ativam Instinto. Red e Dark recebem 22 pontos de defesa. Terra e Blood recebem 42 e recuperam a habilidade 2 em dobro enquanto estiverem cercados.
+No FFA, dois rivais a menos de 12 unidades ativam Instinto. Red e Dark recebem 22 pontos de defesa. Terra e Blood recebem 42 e recuperam a habilidade Q em dobro enquanto estiverem cercados.
 
 Marca, Laço e Presa priorizam o oponente sob o cursor e procuram um rival alcançável perto da mira. Cura, Pulso e os escudos partem do próprio gato. Terra e Blood precisam se aproximar para acertar com a básica. Blue e Ice são classes distintas de água e gelo. O bônus de afinidade é de 15%.
 
@@ -50,7 +50,7 @@ Treino livre mantém um espantalho imóvel com HP renovável e mede o dano entre
 
 O áudio é sintetizado localmente após a primeira interação. O botão de música cria um player do YouTube só para quem informa o link. Reprodução e disponibilidade dependem do vídeo e do navegador.
 
-- O bosque tem raio jogável de 36 unidades. Três santuários dão 5% de dano cada após 2 s de ocupação exclusiva. Uma disputa suspende o bônus. Troncos internos bloqueiam movimento e ataques diretos. As copas ficam translúcidas perto dos gatos. Clique direito também funciona no minimapa. O minimapa mostra todos os jogadores.
+- O bosque tem raio jogável de 36 unidades. Três santuários dão 5% de dano cada após 2 s de ocupação exclusiva. Uma disputa suspende o bônus. Troncos internos bloqueiam movimento e ataques diretos. As copas ficam translúcidas perto dos gatos. Shift + clique direito também funciona no minimapa. O minimapa mostra todos os jogadores.
 
 ## Arquitetura e limites
 

@@ -118,7 +118,7 @@ export const passives = [
   ["Brasa viva", "Acertos em alvos em chamas causam +1 de dano."],
   ["Aurora", "Toda cura de luz restaura mais 4 HP."],
   ["Pacto lunar", "Acertos reduzem recargas em 0,5 s uma vez por segundo."],
-  ["Patas leves", "Corre 25% mais rápido por 1 s após usar 1, 2 ou 3."],
+  ["Patas leves", "Corre 25% mais rápido por 1 s após usar M2, Q ou E."],
   ["Basalto", "Recebe 6 pontos extras de proteção ao criar uma égide."],
   [
     "Fotossíntese",

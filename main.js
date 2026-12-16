@@ -275,8 +275,8 @@ function emblem(id) {
   ][id];
   return `<svg viewBox="0 0 40 40" aria-hidden="true" stroke="#ffeec2" stroke-width=".82" stroke-linecap="round" stroke-linejoin="round">${drawing}<path fill="#fff9cf" stroke="none" d="M8 4L9 8L12 9L9 10L8 14L7 10L4 9L7 8Z"/></svg>`;
 }
-const keyLabel = ["M1", "1", "2", "3"];
-// Painted element on the primary, silhouettes of the actual actions on 1–3.
+const keyLabel = ["M1", "M2", "Q", "E"];
+// Painted element on the primary, silhouettes of the actual actions on M2, Q and E.
 const signs = {
   tidal:
     "M2 30C14 27 10 8 24 7Q36 6 36 20Q29 13 24 19Q18 27 37 29Q22 36 14 30L4 34",
@@ -334,7 +334,7 @@ buttons("skins", classes, (i) => {
   const b = builds[i],
     p = passives[i],
     u = ultimates[i];
-  $("signature").textContent = "4 · " + u[0] + " · " + u[1] + " s";
+  $("signature").textContent = "R · " + u[0] + " · " + u[1] + " s";
   const [move, tip] = techniques[i];
   $("traits").innerHTML =
     u[2] +
@@ -387,7 +387,7 @@ buttons("skins", classes, (i) => {
       )
       .join("\n");
   $("spellKeys").textContent =
-    classes[i][0] + " Mage · 4 " + u[0] + " · " + u[1] + "s";
+    classes[i][0] + " Mage · R " + u[0] + " · " + u[1] + "s";
 });
 buttons("modes", modes, (i) => (mode = i));
 $("help").onclick = () => document.querySelector("dialog").showModal();
@@ -765,7 +765,7 @@ function setMovement(wasd) {
   steering = false;
   $("wasd").setAttribute("aria-pressed", String(wasd));
   $("moba").setAttribute("aria-pressed", String(!wasd));
-  $("hint").textContent = wasd ? "WASD" : "MOBA";
+  $("hint").textContent = wasd ? "WASD" : "MOBA · Shift+M2";
   try {
     localStorage.setItem("magicats.movement", wasd ? "wasd" : "moba");
   } catch {}
@@ -814,14 +814,11 @@ onkeydown = (e) => {
     destination = null;
     steering = false;
   }
-  if (/^[1-4]$/.test(e.key)) {
-    armed = null;
-    held = 0;
-    if (cast === kits[skin][0].code || cast === meleeCode) {
-      cast = 0;
-      pendingAim = null;
-    }
-    if (e.key !== "4") requestSpell(Number(e.key), e.code);
+  const slot = { KeyQ: 2, KeyE: 3, KeyR: 4 }[e.code];
+  if (slot) {
+    e.preventDefault();
+    castAbility(slot, e.code);
+    return;
   }
   if (e.code === "KeyC") {
     armed = null;
@@ -830,14 +827,23 @@ onkeydown = (e) => {
     selected = 0;
     held = 0;
   }
-  if (e.key === "4") {
-    requestUltimate();
-    e.preventDefault();
-  }
   if (e.code === "Escape") leave();
 };
 let channel,
   armed = null;
+function cancelBasic() {
+  held = 0;
+  if (cast === kits[skin][0].code || cast === meleeCode) {
+    cast = 0;
+    pendingAim = null;
+  }
+}
+function castAbility(slot, source) {
+  armed = null;
+  cancelBasic();
+  if (slot === 4) requestUltimate();
+  else requestSpell(slot, source);
+}
 function requestUltimate() {
   const c = game.s.cats[me];
   if (c.ultimate || c.armor || c.form) return;
@@ -932,7 +938,7 @@ onblur = () => {
   steering = false;
   held = cast = 0;
 };
-onpointerup = (e) => {
+onmouseup = (e) => {
   if (e.button === 2) steering = false;
   if (e.button === 0 && channel === "mouse") held = 0;
 };
@@ -941,7 +947,8 @@ onpointermove = (e) => {
   if (steering && !(e.buttons & 2)) steering = false;
 };
 $("hud").oncontextmenu = (e) => e.preventDefault();
-$("hud").onpointerdown = (e) => {
+// Mouse events report the second button even while the first is held.
+$("hud").onmousedown = (e) => {
   if (!running || e.target.closest("button")) return;
   mouse = [e.clientX, e.clientY];
   const rune = e.target.closest(".rune");
@@ -949,10 +956,7 @@ $("hud").onpointerdown = (e) => {
     held = 0;
     if (e.button === 0 && (rune || e.target.closest("#special"))) {
       const i = rune ? [...$("keys").children].indexOf(rune) : 4;
-      if (cast === kits[skin][0].code || cast === meleeCode) {
-        cast = 0;
-        pendingAim = null;
-      }
+      cancelBasic();
       armed = i;
       selected = i === 4 ? 0 : i;
     }
@@ -966,11 +970,14 @@ $("hud").onpointerdown = (e) => {
     else requestSpell(i, i === 0 ? "mouse" : "bar");
     return;
   }
-  if (e.button === 2 && !keyboardMove) {
+  if (e.button === 2 && !keyboardMove && e.shiftKey) {
     const onMap = !!e.target.closest("#radar");
     steering = onMap ? false : performance.now() + 120;
     move(onMap);
+    return;
   }
+  if (e.button === 2 && !e.target.closest("#radar"))
+    castAbility(1, "secondary");
   if (e.button === 0 && !e.target.closest("#radar")) requestSpell(0, "mouse");
 };
 // Send all ticks produced by this frame together. No extra frame of delay.
@@ -1296,8 +1303,9 @@ function hud(s, now) {
             ? "Recarga · " +
               (Math.ceil(c.slots[selected].lock / 6) / 10).toFixed(1) +
               "s"
-            : (selected ? "Tecla " + selected : "Clique esquerdo") +
-              " · Pronta";
+            : ["Clique esquerdo", "Clique direito", "Tecla Q", "Tecla E"][
+                selected
+              ] + " · Pronta";
   }
   s.cats.forEach((b, i) => {
     let bar = $("bars").children[i],
