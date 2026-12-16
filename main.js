@@ -37,6 +37,8 @@ import {
   techniques,
   ultimates,
   specialScore,
+  finishers,
+  chainSize,
   practice,
   charms,
 } from "./sim";
@@ -164,6 +166,7 @@ function nextRound() {
 function returnToRoom() {
   if (!finished || !peer) return;
   clearTimeout(returnTimer);
+  labPaused = false;
   game = null;
   finished = false;
   $("result").hidden = true;
@@ -462,6 +465,7 @@ buttons("skins", classes, (i) => {
           `${keyLabel[k]} · ${name} (${seconds}s) — ${description}`,
       )
       .join("\n");
+  $("recipes").textContent += "\nM1 · " + finishers[i].join(" — ");
   if (aimedE(i))
     $("recipes").textContent += "\nE · Mire e confirme com M1. C cancela.";
   if (sky.name !== kits[i][2].name)
@@ -489,6 +493,7 @@ function leave(reason = "") {
   $("lobby").classList.remove("inRoom");
   looks = [];
   $("catPicker").disabled = false;
+  labPaused = false;
   game = null;
   heldBasic = false;
   repeat = null;
@@ -536,7 +541,8 @@ function launch(skins, humans, index, training = false) {
   heldBasic = false;
   repeat = null;
   armed = null;
-  $("reset").hidden = !training;
+  $("reset").hidden = $("lab").hidden = !training;
+  setLab(training && !$("frameData").hidden);
   selected = 0;
   cast = 0;
   mouse = null;
@@ -863,7 +869,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v39-" + code,
+  let id = "magicats-sam-v40-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -919,6 +925,13 @@ const skyAiming = () =>
   armed === skyCode || (eDown !== null && performance.now() - eDown >= 220);
 const activeSkill = () =>
   skyAiming() || repeat?.source === "KeyE" ? skies[skin] : kits[skin][selected];
+let labPaused = false;
+function setLab(open) {
+  labPaused = false;
+  $("inspect").setAttribute("aria-pressed", String(open));
+  $("frameData").hidden = !open;
+}
+$("inspect").onclick = () => setLab($("frameData").hidden);
 onkeydown = (e) => {
   if (document.querySelector("dialog[open]")) return;
   if (finished && e.code === "Escape")
@@ -926,6 +939,19 @@ onkeydown = (e) => {
   if (!running || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === "Space") e.preventDefault();
   if (e.repeat) return;
+  if (game.s.practice) {
+    if (e.code === "KeyF") return $("inspect").click();
+    if (!$("frameData").hidden) {
+      if (e.code === "KeyP") {
+        labPaused = !labPaused;
+        return;
+      }
+      if (e.code === "Period" && labPaused) {
+        tick();
+        return;
+      }
+    }
+  }
   if (["KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) {
     directions.add(e.code);
     return;
@@ -933,8 +959,8 @@ onkeydown = (e) => {
   if (e.code === "Space") {
     eDown = null;
     const c = game.s.cats[me];
-    if (c.hp && rollWait(c) <= 6) {
-      rollUntil = game.s.t + 6;
+    if (c.hp && rollWait(c) <= 9) {
+      rollUntil = game.s.t + 9;
       const [x, y] = direction(),
         point = world();
       rollAim =
@@ -1058,7 +1084,7 @@ function requestSpell(index, automatic = false) {
   }
   const cmd = kits[skin][index].code;
   // Preserve a basic tap in the last 150ms of recovery.
-  const buffer = automatic ? 1 : index === 0 || mobilityE(skin, cmd) ? 9 : 0;
+  const buffer = automatic ? 1 : index === 0 || mobilityE(skin, cmd) ? 9 : 6;
   if (c.slots[index].lock > buffer) return;
   const magic = spell(skin, cmd);
   if (
@@ -1260,11 +1286,15 @@ function tick() {
       cast = 0;
       pendingAim = null;
     }
+    const queuedSlot = cast
+      ? kits[skin].findIndex((move) => move.code === cast)
+      : -1;
     const basic = cast === meleeCode || cast === kits[skin][0].code;
     const fire =
       !rollAim &&
       !c.rolling &&
       !c.pouncing &&
+      (queuedSlot < 0 || c.slots[queuedSlot].lock <= 1) &&
       (cast !== skyCode || c.slots[2].lock <= 1) &&
       (!mobility ||
         (!c.leap && !c.snare && !c.push && !c.dodge && c.slots[2].lock <= 1)) &&
@@ -1522,7 +1552,29 @@ function hud(s, now) {
       rhythm.style.setProperty("--energy", c.energy / 1.8 + "%");
       rhythm.classList.toggle("empty", !!c.exhausted);
     }
-    rhythm.classList.toggle("spent", c.chain === (c.skin === 9 ? 4 : 3));
+    rhythm.classList.toggle("spent", c.chain === chainSize(c.skin));
+    rhythm.classList.toggle("ready", c.chain === chainSize(c.skin) - 1);
+    if (s.practice && !$("frameData").hidden) {
+      const [hero, dummy] = game.s.cats;
+      $("frameData").textContent = [
+        "60 Hz · Quadro " + s.t,
+        labPaused ? "P · Retomar   . · +1 f" : "P · Pausar e avançar",
+        "Preparo       " + (s.startup || 0) + " f",
+        "Recuperação   " + (s.recovery || 0) + " f",
+        "Hitstun¹      " + (dummy.lastStun || 0) + " f",
+        "AGORA  ·  FRAMES RESTANTES",
+        "M1            " + hero.slots[0].lock,
+        "M2 / E        " + hero.slots[1].lock + " / " + hero.slots[2].lock,
+        "Trava geral   " + hero.cd,
+        "Rolagem       " + rollWait(hero),
+        "Stun do alvo  " + (dummy.stun || 0),
+        "Gelo do alvo  " + (dummy.freeze || 0),
+        "¹ Último stun registrado",
+        "Azul · corpo   Ouro · M1",
+        "Coral · outras magias",
+        "Traço · impacto anterior",
+      ].join("\n");
+    }
     rhythm
       .querySelectorAll("i")
       .forEach((node, i) => node.classList.toggle("lit", i < (c.chain || 0)));
@@ -1652,6 +1704,28 @@ function hud(s, now) {
   if (c.fury && !armed && !c.form)
     $("quick").textContent =
       "Caçada · " + (c.fury / 60).toFixed(1) + "s · Velocidade ↑ · Dreno 45%";
+  if (
+    !selected &&
+    armed === null &&
+    c.chain &&
+    !c.channelEnd &&
+    !(c.skin === 9 && c.form)
+  ) {
+    const n = chainSize(c.skin);
+    const tag =
+      c.chain === n - 1 && c.linkUntil >= s.t
+        ? "Elo · M2 ou E"
+        : c.chain >= n - 1
+          ? finishers[c.skin][0]
+          : "M1";
+    $("combo").textContent =
+      (c.energy != null ? $("combo").textContent + " · " : "") +
+      c.chain +
+      "/" +
+      n +
+      " · " +
+      tag;
+  }
   if (c.matabi) {
     $("combo").textContent =
       s.t - c.matabi < 60
@@ -1878,7 +1952,7 @@ function pump(now) {
   else acc += elapsed * rate;
   last = now;
   while (acc >= 1000 / 60) {
-    if (running) tick();
+    if (running && !labPaused) tick();
     acc -= 1000 / 60;
   }
   flushInputs();
@@ -1894,8 +1968,8 @@ function loop() {
     dt = Math.max(0, now - renderedAt);
   renderedAt = now;
   pump(now);
-  const alpha = (acc * 60) / 1000;
-  const view = game && interpolate(game, alpha);
+  const alpha = labPaused ? 0 : (acc * 60) / 1000;
+  const view = labPaused && game ? game.s : game && interpolate(game, alpha);
   if (peer && game && !finished && view !== game.s) smoothing.apply(view, dt);
   if (game && !finished) {
     track(view);
@@ -1910,6 +1984,7 @@ function loop() {
     !game || finished || !mouse ? null : spellTarget(),
     spell(skin, activeSkill().code),
     alpha,
+    game?.s.practice && !$("frameData").hidden ? game.s : null,
   );
   if (peer && game && !finished) {
     if (loading && !loading.has(me)) {

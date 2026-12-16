@@ -2613,6 +2613,19 @@ export function accents(ctx, s, u, sub) {
         for (let j = 0; j < 4; j++) starBloom(...path[j * 10], u * 0.22);
       }
     }
+    const finishAge = s.t + sub - c.finishAt;
+    if (finishAge >= 0 && finishAge < 16 && !c.windup) {
+      g.save();
+      const f = finishAge / 16;
+      g.globalAlpha *= 1 - f;
+      for (let k = 0; k < 3; k++) {
+        const a = (k * tau) / 3 + f * 1.8;
+        const r = (0.72 + 0.62 * f) * u;
+        swirl(x, y, r, 0.68, a, 1.8, "#ffe3a2", 0.78);
+        starBloom(x + cos(a) * r, y + sin(a) * r * 0.68, u * 0.15);
+      }
+      g.restore();
+    }
     if (c.counterUntil > s.t) {
       const a = (s.t + sub) * 0.085;
       for (const d of [-1, 1]) {

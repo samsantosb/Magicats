@@ -6,6 +6,7 @@ import {
   clearDistance,
   fanAngles,
   halfCone,
+  shotRadius,
   bodyRadius,
 } from "./geometry.js";
 import { contactZones } from "./patterns.js";
@@ -19,6 +20,9 @@ import {
 } from "./brush";
 import {
   leapPoint,
+  earthDash,
+  beamTicks,
+  meteorWarning,
   airDistance,
   canMark,
   beamContact,
@@ -278,7 +282,95 @@ function morningLight(time, night) {
 }
 const wing = new Path2D("M0 0Q4 -9 11 -7Q12 -2 6 1Q9 5 5 7Q1 7 0 0");
 const wingInk = new Path2D("M1 0Q4 -6 9 -6Q8 -1 1 0M1 1Q8 1 5 6Q2 5 1 1");
-export function flourish(s, t, me, mouse, magic, sub = 0) {
+// Use simulation coordinates, without interpolating contacts between ticks.
+function collisionArt(s) {
+  const [x, y] = screen(0, 0),
+    [xx, xy] = screen(1, 0),
+    [yx, yy] = screen(0, 1);
+  const u = Math.hypot(xx - x, xy - y);
+  ctx.save();
+  ctx.transform(xx - x, xy - y, yx - x, yy - y, x, y);
+  ctx.lineWidth = 1.6 / u;
+  function paint(color, past = false) {
+    ctx.setLineDash(past ? [5 / u, 3 / u] : []);
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color + "25";
+    ctx.fill();
+    ctx.stroke();
+  }
+  function disc(p, r, color, past) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, 2 * Math.PI);
+    paint(color, past);
+  }
+  const gold = "#ffdc70";
+  for (const p of s.shots)
+    disc(p, shotRadius(p.type), p.basic ? gold : "#ff9371");
+  for (const e of s.effects) {
+    const age = e.total - e.life;
+    if (e.line && s.t - e.born < beamTicks) {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+      ctx.rotate(-e.angle);
+      ctx.beginPath();
+      ctx.rect(-e.width, 0, e.width * 2, e.size);
+      paint(gold);
+      ctx.restore();
+    }
+    if (e.type === "tsunami" || e.type === "firewall" || e.type === "wall") {
+      const r = e.type === "wall" ? bodyRadius : bandMargin;
+      ctx.save();
+      ctx.translate(e.x, e.y);
+      ctx.rotate(-e.angle);
+      ctx.beginPath();
+      ctx.roundRect(
+        -e.size - r,
+        -wallDepth - r,
+        2 * (e.size + r),
+        2 * (wallDepth + r),
+        r,
+      );
+      paint(e.type === "tsunami" ? gold : "#ff9371");
+      ctx.restore();
+    }
+    // Persistent fields can be visible for many frames between damage pulses.
+    const pulseAge =
+      e.type === "bubble"
+        ? 27
+        : e.type === "comet"
+          ? meteorWarning
+          : e.type === "whiteout"
+            ? 24 + 42 * Math.floor((age - 24) / 42)
+            : -1;
+    if (pulseAge >= 0 && age >= pulseAge && age - pulseAge < 7)
+      disc(e, e.size, "#ff9371", age !== pulseAge);
+    if (
+      areas.includes(e.type) &&
+      age % 24 === 18 &&
+      (e.type !== "copse" || age <= 42)
+    ) {
+      for (const zone of contactZones(e, age))
+        disc(zone, zone.size - bodyRadius, "#ff9371");
+    }
+    if (age > 10) continue;
+    if (e.basicBlast) disc(e, e.size, gold, age > 0);
+    if (e.swing) {
+      ctx.beginPath();
+      ctx.moveTo(e.x, e.y);
+      for (let i = 0; i <= 60; i++) {
+        const a = e.angle + meleeHalfAngle * (i / 30 - 1);
+        const d = clearDistance(s, e, a, e.size);
+        ctx.lineTo(e.x + Math.sin(a) * d, e.y + Math.cos(a) * d);
+      }
+      ctx.closePath();
+      paint(gold, age > 0);
+    }
+  }
+  for (const c of s.cats)
+    if (c.hp) disc(c, bodyRadius, c.dodge ? "#ffffff" : "#50ecff");
+  ctx.restore();
+}
+export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
   const density = Math.min(
     1.65,
     devicePixelRatio || 1,
@@ -459,7 +551,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
           s,
           c,
           angle,
-          magic.type === "dash" ? airDistance : 5.4,
+          magic.type === "dash" ? airDistance : earthDash,
         );
         ctx.save();
         ctx.translate(x, y);
@@ -756,6 +848,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
       }
     }
   }
+  if (lab) collisionArt(lab);
   const season = seasonAt(s?.t || 0, s?.opening);
   cherryWind(ctx, t, !s, season);
   for (let i = 0; s && season !== 0 && i < 32; i++) {

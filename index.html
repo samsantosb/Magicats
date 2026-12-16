@@ -56,6 +56,10 @@
       <div id="clock"></div>
       <div id="notice"></div>
       <button id="reset">Reiniciar treino</button>
+      <aside id="lab" hidden>
+        <button aria-pressed="false" id="inspect">F · Hitboxes e frames</button>
+        <div id="frameData" hidden></div>
+      </aside>
       <button class="exit">Sair</button>
       <footer>
         <div id="quick"></div>
@@ -83,12 +87,19 @@
     <dialog>
       <h2>Como jogar</h2>
       <label class="effectsLevel">Volume dos efeitos <input id="effectsVolume" type="range" min="0" max="100" value="64"></label>
-      <p>O aviso vermelho sobre seu gato indica uma ameaça na posição atual. Abaixo do HP dos outros gatos, ↝ mostra a recarga da rolagem em segundos. ✓ indica recarga concluída. Pressione Espaço nos últimos 0,1 s da recuperação para rolar assim que puder.</p>
+      <p>O aviso vermelho sobre seu gato indica uma ameaça na posição atual. Abaixo do HP dos outros gatos, ↝ mostra a recarga da rolagem em segundos. ✓ indica recarga concluída. Pressione Espaço nos últimos 0,15 s da recuperação para rolar assim que puder.</p>
       <p>
         <b>WASD</b> move o gato. Mire com o mouse. Segure
         <b>M1, M2 ou R</b> para repetir ao recarregar. M1 continua pressionado ao lançar outra habilidade. Luz e Trevas canalizam um raio até esgotar a barra. Solte M1 para recarregar. As pétalas dos outros gatos mostram o combo. <b>R</b> ativa a ultimate. Também dá para clicar no ícone e
         depois na arena para lançar. C cancela a seleção. Espaço rola na direção
         das teclas ou da mira.
+      </p>
+      <p>
+        <b>Combo de M1</b> O terceiro ataque finaliza a sequência. Metal precisa de quatro golpes. Luz e Trevas contam pulsos do raio e podem usar outras magias enquanto canalizam.
+        Nos demais gatos, acerte o penúltimo golpe e use M2 ou E enquanto aparecer <b>Elo</b>. A sequência fica aberta por mais tempo e você pode economizar até oito frames de recuperação. Lanças e Salto Heroico mantêm o tempo de preparo.
+      </p>
+      <p>
+        <b>Treino livre</b> Pressione F para exibir hitboxes e tempos em frames. P pausa ou retoma. Com o jogo pausado, a tecla de ponto avança um quadro. Cada quadro dura 1/60 de segundo. A recuperação indica a trava compartilhada após o preparo. Projéteis ainda precisam viajar até o alvo.
       </p>
       <p>
         <b>Metal, Terra e Vento</b> · Aperte E, mire e confirme com M1. M2 ou C cancela.

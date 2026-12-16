@@ -1458,3 +1458,9 @@ main {
       radial-gradient(ellipse at 69% 41%,transparent 36%,#0d213250 95%);
   }
 }
+#lab{position:absolute;left:14px;top:33%;color:#ffeaba;pointer-events:none;text-align:left}
+#inspect{font-size:12px;pointer-events:auto;border-radius:14px;padding:6px 12px;color:#ffefcc;background:#251c34de}
+#inspect[aria-pressed=true]{background:#24555a}
+#frameData{margin-top:5px;border:1px solid #ffd99566;border-radius:12px;padding:10px 12px;background:#19192bea;white-space:pre;font:12px/1.45 monospace}
+#hud .rhythm.ready{filter:drop-shadow(0 0 5px #ffcf45)}
+@media(max-height:670px),(max-width:720px){#lab{top:24%;left:5px}#frameData{font:10px/1.1 monospace;padding:5px}}

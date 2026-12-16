@@ -798,8 +798,8 @@ test("roll travels on a fixed diagonal, ignores spell heat and recharges indepen
   step(s, [roll, idle]);
   assert.equal(c.rollCD, rollCooldown);
   for (let t = 1; t < rollTicks; t++) step(s, [[0, 1, 0, 1, 0], idle]);
-  assert.ok(Math.abs(c.x + 5 - 6.6 / Math.sqrt(2)) < 1e-6);
-  assert.ok(Math.abs(c.y + 6.6 / Math.sqrt(2)) < 1e-6);
+  assert.ok(Math.abs(c.x + 5 - rollDistance / Math.sqrt(2)) < 1e-6);
+  assert.ok(Math.abs(c.y + rollDistance / Math.sqrt(2)) < 1e-6);
   assert.equal(c.rolling, 0);
   assert.equal(c.dodge, 0);
   assert.equal(c.cd, 32 - rollTicks);
@@ -1121,7 +1121,10 @@ test("arena skills use the native school and M1 is repeatable without spending a
           [0, interval, { 5: 39, 7: 32, 9: 41 }[id]]
             .filter((frame) => frame <= i)
             .at(-1)
-        : 1 + Math.floor(i / interval) * interval;
+        : 1 +
+          [0, interval, 2 * interval - ([2, 3].includes(id) ? 0 : 6)]
+            .filter((frame) => frame <= i)
+            .at(-1);
       assert.equal(s.cats[0].castTick, frame, id + " at " + i);
     }
     assert.ok(s.cats[0].slots.slice(1).every((slot) => slot.lock === 0));
@@ -1159,7 +1162,7 @@ test("Aurora shields and regenerates the whole team over four seconds", () => {
     [c, t, a] = s.cats;
   playTeam(s, 11);
   assert.equal(c.guard, 16);
-  assert.equal(a.guard, 10);
+  assert.equal(a.guard, 7);
   playTeam(s, 0, 240);
   assert.equal(c.hp, c.max - 28);
   assert.equal(a.hp, a.max - 32);
@@ -1316,9 +1319,9 @@ test("Rochedo pushes and the charged Matabi waits for one click", () => {
   const hp = t.hp;
   fireSlot(s, 0);
   assert.ok(!c.matabi && hp - t.hp > 40);
-  assert.equal(t.stun, 59);
+  assert.equal(t.stun, 60);
   assert.equal(t.push, 0);
-  for (let i = 0; i < 58; i++) step(s, [idle, [1, 0, 0, 1, 0]]);
+  for (let i = 0; i < 59; i++) step(s, [idle, [1, 0, 0, 1, 0]]);
   assert.equal(t.x, 1);
   step(s, [idle, [1, 0, 0, 1, 0]]);
   assert.ok(t.x > 1);
@@ -1356,23 +1359,23 @@ test("removed abilities cannot be cast by stale clients", () => {
     assert.equal(arenaSpell(id, code), null);
   }
 });
-test("third M1 costs 45 extra ticks, recovery still allows a different spell", () => {
+test("third fire M1 costs 51 extra ticks, recovery still allows a different spell", () => {
   for (const repeat of [false, true]) {
     const s = arenaDuel(1),
       c = s.cats[0];
-    for (let t = 0; t <= 84; t++) fireSlot(s, 0, -6);
+    for (let t = 0; t <= 78; t++) fireSlot(s, 0, -6);
     assert.equal(c.chain, 3);
-    assert.equal(c.cd, 30);
-    assert.equal(c.slots[0].lock, 87);
+    assert.equal(c.cd, 33);
+    assert.equal(c.slots[0].lock, 93);
     if (repeat) {
-      for (let i = 0; i < 86; i++) fireSlot(s, 0, -6);
+      for (let i = 0; i < 92; i++) fireSlot(s, 0, -6);
       assert.equal(c.chain, 3);
       fireSlot(s, 0, -6);
       assert.equal(c.chain, 1);
-      advanceDuel(s, 63);
+      advanceDuel(s, 87);
       assert.equal(c.chain, 0);
     } else {
-      advanceDuel(s, 29);
+      advanceDuel(s, 32);
       fireSlot(s, 1);
       assert.ok(c.slots[1].lock && c.slots[0].lock);
     }
@@ -1549,7 +1552,7 @@ test("Blood buffs in place and Terra pushes while shielded", () => {
   fireSlot(t, 2);
   advanceDuel(t, 10);
   assert.ok(t.cats[1].push);
-  assert.equal(t.cats[0].guard, 25);
+  assert.equal(t.cats[0].guard, 21);
 });
 test("Ninth Life consumes exactly one choice and only in duels", () => {
   for (const attack of [true, false]) {
@@ -1561,7 +1564,7 @@ test("Ninth Life consumes exactly one choice and only in duels", () => {
     advanceDuel(s, 15);
     assert.ok(c.echo);
     if (attack) {
-      fireSlot(s, 0, 6, -6.6);
+      fireSlot(s, 0, 6, -rollDistance);
       assert.equal(c.hp, 66);
       assert.ok(c.slots[2].lock);
     } else {
@@ -1588,14 +1591,14 @@ test("late release of a sky spell and a Ninth Life roll converge with direct pla
   };
   const direct = setup(),
     net = new Rollback(setup(), [0, 1]);
-  const cmd = (t) => [0, 0, 6, 0, t === 2 ? skyCode : t === 15 ? rollCode : 0];
+  const cmd = (t) => [0, 0, 6, 0, t === 2 ? skyCode : t === 16 ? rollCode : 0];
   for (let t = 0; t < 110; t++) {
     step(direct, [cmd(t), idle]);
     net.put(t, 1, idle);
-    if (![2, 15].includes(t)) net.put(t, 0, cmd(t));
+    if (![2, 16].includes(t)) net.put(t, 0, cmd(t));
     net.advance();
     if (t === 30) {
-      net.enqueue(15, 0, cmd(15));
+      net.enqueue(16, 0, cmd(16));
       net.enqueue(2, 0, cmd(2));
       net.flush();
     }
@@ -2420,4 +2423,125 @@ test("Late dodge through guardian thorn replays a single riposte window", () => 
   }
   assert.ok(s.cats[1].counterUntil > s.t);
   assert.deepEqual(net.s, s);
+});
+
+import { beamContact, chainSize, finishers } from "./sim.js";
+test("all ten held M1 strings expose their real startup, recovery and impact in training", () => {
+  for (const id of kits.keys()) {
+    const s = equip(practice(id)),
+      [c, t] = s.cats;
+    c.hp -= 50;
+    t.x = -3;
+    if (id === 3) c.slots[1].lock = 300;
+    for (let i = 0; i < 140 && !c.finishAt; i++) fireSlot(s, 0);
+    assert.ok(c.finishAt, finishers[id][0]);
+    assert.equal(c.chain, chainSize(id));
+    const startup = { 5: 12, 7: 8, 9: 14 }[id] || 0;
+    assert.equal(s.startup, startup);
+    assert.equal(s.recovery, [33, 33, 0, 0, 33, 30, 33, 23, 33, 28][id]);
+    if (startup) {
+      const n = t.hits;
+      advanceDuel(s, startup - 1);
+      assert.equal(t.hits, n);
+      advanceDuel(s, 1);
+      assert.equal(t.hits, n + 1);
+      assert.equal(t.lastStun, { 5: 18, 7: 11, 9: 16 }[id]);
+    } else if (id === 2 || id === 3) {
+      assert.equal(c.lastPulseBonus, c.finishAt);
+      assert.equal(t.lastStun, 5);
+      if (id === 3) assert.equal(c.slots[1].lock, 300 - s.t - 21 - 18);
+      else assert.ok(c.hp >= c.max - 48);
+    } else {
+      const n = t.hits;
+      advanceDuel(s, 3);
+      assert.ok(t.hits > n, id);
+      if (id === 8) assert.ok(t.freeze);
+      if (id === 6) assert.ok(t.snare);
+      if (id === 4) assert.ok(c.proc);
+    }
+  }
+});
+test("confirmed second fireball links into wall and back into ignition, miss pays full recovery", () => {
+  for (const confirmed of [true, false]) {
+    const s = arenaDuel(1),
+      [c] = s.cats;
+    for (let i = 0; i < 43; i++) fireSlot(s, 0, confirmed ? 6 : -6);
+    advanceDuel(s, 19);
+    assert.equal(!!c.linkUntil, confirmed);
+    fireSlot(s, 2);
+    assert.equal(c.cd, confirmed ? 20 : 28);
+    assert.equal(c.linkUntil, 0);
+    advanceDuel(s, 27);
+    fireSlot(s, 0);
+    assert.equal(c.finishAt, s.t);
+  }
+});
+test("contact frames and resistance last equally long in either seat", () => {
+  for (const i of [0, 1]) {
+    const s = equip(start(0, [5, 5])),
+      c = s.cats[i],
+      t = s.cats[1 - i];
+    Object.assign(c, { x: -1, y: 0 });
+    Object.assign(t, { x: 1, y: 0 });
+    const inputs = [idle, idle];
+    inputs[i] = [0, 0, 2, 0, kits[5][0].code];
+    step(s, inputs);
+    assert.equal(t.stun, 9);
+    assert.equal(t.poise, 43);
+    advanceDuel(s, 9);
+    assert.equal(t.stun, 0);
+    assert.equal(t.poise, 34);
+  }
+});
+test("the beam side edge includes a tangent body but cannot clip through a trunk", () => {
+  const s = arenaDuel(3),
+    [c, t] = s.cats;
+  fireSlot(s, 0);
+  const ray = s.effects.find((e) => e.line);
+  t.y = ray.width - 1e-7;
+  assert.ok(beamContact(s, ray, t));
+  t.y += 2e-7;
+  assert.ok(!beamContact(s, ray, t));
+  Object.assign(ray, { x: 8, y: 6.7, angle: Math.PI / 2, size: 9 });
+  Object.assign(t, { x: 14, y: 8.1 });
+  assert.ok(!beamContact(s, ray, t));
+});
+test("earth dash shields nearby allies and leaves distant allies untouched", () => {
+  for (const d of [16, 17]) {
+    const s = teamFight(5),
+      [c, t, a] = s.cats;
+    a.y = d;
+    a.x = c.x;
+    playTeam(s, kits[5][2].code);
+    assert.equal(c.guard, d === 16 ? 29 : 21);
+    assert.equal(a.guard, d === 16 ? 18 : 0);
+    assert.equal(t.guard, 0);
+  }
+});
+test("late penultimate input and woven E converge through the third ice projectile", () => {
+  const direct = arenaDuel(8),
+    net = new Rollback(arenaDuel(8), [0, 1]);
+  for (let i = 0; i < 115; i++) {
+    const cmd = [
+      0,
+      0,
+      6,
+      0,
+      i === 62
+        ? kits[8][2].code
+        : [0, 42, 90].includes(i)
+          ? kits[8][0].code
+          : 0,
+    ];
+    step(direct, [cmd, idle]);
+    net.put(i, 1, idle);
+    if (i !== 42) net.put(i, 0, cmd);
+    net.advance();
+    if (i === 66) {
+      net.enqueue(42, 0, [0, 0, 6, 0, kits[8][0].code]);
+      net.flush();
+    }
+  }
+  assert.ok(direct.cats[0].finishAt);
+  assert.deepEqual(net.s, direct);
 });
