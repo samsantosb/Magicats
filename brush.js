@@ -44,6 +44,8 @@ function glow(x, y, r, c) {
   oval(x, y, r, r, grad);
 }
 function stroke(points, w, c, taper = 1) {
+  // Two endpoints have no interior sample to carry a tapered stroke.
+  if (points.length === 2) taper = 0;
   g.beginPath();
   for (const side of [1, -1]) {
     for (let k = 0; k < points.length; k++) {
@@ -60,6 +62,11 @@ function stroke(points, w, c, taper = 1) {
     }
   }
   g.closePath();
+  if (w > 2.4 && taper && points.length > 6) {
+    g.strokeStyle = "#3c244934";
+    g.lineWidth = Math.min(2.2, w * 0.19);
+    g.stroke();
+  }
   g.fillStyle = c;
   g.fill();
 }

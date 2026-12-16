@@ -248,10 +248,50 @@ function contactArt(cat, x, y, u, t, me) {
   }
   ctx.restore();
 }
+// Translucent bands of sunlight on the forest edge, under combat cues.
+function morningLight(time, night) {
+  const w = innerWidth,
+    h = innerHeight;
+  ctx.save();
+  ctx.globalAlpha = 0.58 * (1 - night * 0.86);
+  const sun = ctx.createLinearGradient(0, 0, 0, h * 0.88);
+  sun.addColorStop(0, "#fff9cc3a");
+  sun.addColorStop(0.54, "#fff2b319");
+  sun.addColorStop(1, "#ffe4bf00");
+  ctx.fillStyle = sun;
+  for (const [offset, width] of [
+    [0.06, 0.14],
+    [0.23, 0.024],
+    [0.29, 0.06],
+    [0.64, 0.036],
+    [0.72, 0.18],
+  ]) {
+    const x = w * offset + Math.sin(time * 0.19 + offset * 7) * w * 0.025;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + w * width, 0);
+    ctx.lineTo(x + h * (0.67 + width), h);
+    ctx.lineTo(x + h * 0.59, h);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+const wing = new Path2D("M0 0Q4 -9 11 -7Q12 -2 6 1Q9 5 5 7Q1 7 0 0");
+const wingInk = new Path2D("M1 0Q4 -6 9 -6Q8 -1 1 0M1 1Q8 1 5 6Q2 5 1 1");
 export function flourish(s, t, me, mouse, magic, sub = 0) {
-  if (layer.width !== innerWidth || layer.height !== innerHeight) {
-    layer.width = innerWidth;
-    layer.height = innerHeight;
+  const density = Math.min(
+    1.65,
+    devicePixelRatio || 1,
+    Math.max(1, Math.sqrt(2400000 / (innerWidth * innerHeight))),
+  );
+  const width = Math.round(innerWidth * density),
+    height = Math.round(innerHeight * density);
+  if (layer.width !== width || layer.height !== height) {
+    layer.width = width;
+    layer.height = height;
+    layer.style.width = innerWidth + "px";
+    layer.style.height = innerHeight + "px";
+    ctx.setTransform(width / innerWidth, 0, 0, height / innerHeight, 0, 0);
   }
   ctx.clearRect(0, 0, innerWidth, innerHeight);
   const u = screen(1, 0)[0] - screen(0, 0)[0];
@@ -283,6 +323,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
       ctx.stroke();
       ctx.restore();
     }
+    morningLight(t, daylight(s.t).night);
     const color = (team) =>
       team < 0 ? "#ffe39a" : team === s.cats[me].team ? "#45ffde" : "#ff685e";
     for (const a of s.shrines) {
@@ -756,21 +797,19 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
         innerHeight * 0.26
     )
       continue;
-    ctx.fillStyle = i % 2 ? "#8bfbff" : "#ffb645";
-    ctx.strokeStyle = "#4b495a";
-    for (let k of [-1, 1]) {
-      ctx.beginPath();
-      ctx.ellipse(
-        x + k * 4,
-        y,
-        1 + 4 * Math.abs(Math.sin(t * 12 + i)),
-        6,
-        k * 0.55,
-        0,
-        tau,
-      );
-      ctx.fill();
-      ctx.stroke();
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(0.6 * Math.sin(t * 1.1 + i) + i * 0.8);
+    for (const k of [-1, 1]) {
+      ctx.save();
+      ctx.scale(k * (0.14 + 0.86 * Math.abs(Math.sin(t * 6 + i))), 1);
+      ctx.fillStyle = "#37283d";
+      ctx.fill(wing);
+      ctx.fillStyle = i % 2 ? "#68ced5" : "#f59a46";
+      ctx.fill(wingInk);
+      disc(7, -4, 1, "#fff5cd");
+      ctx.restore();
     }
+    ctx.restore();
   }
 }

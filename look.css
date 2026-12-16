@@ -1427,3 +1427,34 @@ main {
 #bars .bar small.threat {background:#8a2635;color:#fff2cf;border:1px solid #ffcb84;font-size:12px;letter-spacing:.15px}
 #bars .bar small:not(:empty){max-width:205px;text-overflow:ellipsis;overflow:hidden}
 #bars .bar::before{content:"";position:absolute;z-index:-1;left:50%;bottom:4px;width:var(--link);height:1.5px;transform-origin:left;transform:rotate(var(--angle));background:linear-gradient(to right,#fff0ab66,#fff2bd);box-shadow:0 1px 2px #36294266}
+
+/* Illuminated lettering and dark teal ink on the valley's shaded side. */
+#lobby h1 {
+  letter-spacing: -.046em;
+  font-style: italic;
+  font-weight: 600;
+  color: #ffedbc;
+  text-shadow: 0 2px #9b623e, 0 4px 1px #382630, 0 6px 14px #101d23;
+}
+#lobby h2 {color:#fff1cf;letter-spacing:.015em}
+#lobby section {text-shadow:0 1px 3px #0c1e2c}
+#lobby #stats, #lobby #powers {
+  box-shadow:inset 0 1px #f6db985e, inset 0 -1px #f6db9845;
+  background:linear-gradient(105deg,#0e2834cc,#174342bd,#10273bdd);
+  border-radius:4px 14px;
+}
+#lobby #powers b {color:#fff0c8}
+#lobby #play, #lobby #dummy, #lobby #online button, #result button {
+  border-radius: 17px 5px;
+}
+#catPicker, #result article, #guide article {
+  background:radial-gradient(ellipse at top,#315c55ed,#102638fa 85%);
+  box-shadow:inset 0 0 0 3px #142a35,inset 0 0 0 4px #f9d28260,0 7px 16px #11132650;
+}
+#hud .bar b, #hud #timer {text-shadow:0 1px 2px #252031}
+@media (min-aspect-ratio:1) {
+  #lobby {
+    background:linear-gradient(90deg,#071e29dc,#0d292ee8 25%,#1327389c 41%,transparent 56%),
+      radial-gradient(ellipse at 69% 41%,transparent 36%,#0d213250 95%);
+  }
+}

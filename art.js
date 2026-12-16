@@ -1,3 +1,4 @@
+import { woodland, understory } from "./woodland.js";
 import { gouache, tailoring } from "./atelier.js";
 import { breeds, appearance } from "./breeds.js";
 import { trunks, daylight } from "./geometry.js";
@@ -87,9 +88,11 @@ function paintCoat(obj) {
     } else if (obj.scale.x >= 0.07) obj.geometry = softBall;
   }
   if (!obj.isMesh || !obj.material.isMeshStandardMaterial) return;
-  const key = obj.material;
+  const robe = obj.geometry === tailoring.robe;
+  const key = robe ? "robe" + obj.material.id : obj.material;
   if (!painted.has(key)) {
-    const m = key.clone();
+    const m = obj.material.clone();
+    if (robe) m.defines = { BROCADE: 1 };
     m.onBeforeCompile = gouache;
     painted.set(key, m);
   }
@@ -104,6 +107,7 @@ function portraitMaterial(kind) {
     dark = new T.Color(mark),
     light = new T.Color(bib),
     c = new T.Color(),
+    rouge = new T.Color("#ef8073"),
     apricot = new T.Color("#ee863a");
   const width = 768,
     height = 384,
@@ -156,11 +160,27 @@ function portraitMaterial(kind) {
         Math.abs(y - 0.41 - w * w * 1.5) < 0.024
       )
         c.lerp(dark, 0.38);
+      // Feather the edge of the mask into little tufts of fur.
+      const hair =
+        Math.sin(x * 153 + y * 91 + Math.sin(y * 85) * 1.5) *
+        Math.sin(78 * y - 47 * x);
+      if (z > 0.2 && kind !== 2) {
+        const blush = Math.exp(-58 * ((w - 0.59) ** 2 + (y + 0.19) ** 2));
+        c.lerp(rouge, blush * 0.32);
+        if (y < 0.42)
+          c.lerp(
+            light,
+            Math.max(0, 1 - 6 * Math.abs(y + 0.22 + 0.56 * w + hair * 0.034)) *
+              0.18,
+          );
+        if (w > 0.34 && w < 0.84 && y < 0.26 && y > -0.26)
+          c.multiplyScalar(1 + 0.09 * hair);
+      }
       const k = (row * width + col) * 4;
       c.convertLinearToSRGB();
-      data[k] = Math.round(c.r * 255);
-      data[k + 1] = Math.round(c.g * 255);
-      data[k + 2] = Math.round(c.b * 255);
+      data[k] = Math.min(255, Math.round(c.r * 255));
+      data[k + 1] = Math.min(255, Math.round(c.g * 255));
+      data[k + 2] = Math.min(255, Math.round(c.b * 255));
       data[k + 3] = 255;
     }
   }
@@ -290,7 +310,7 @@ function cat(g, id, kind = 0) {
     stripe = kind ? breed.mark : coat,
     tailWidth = coon ? 1.62 : bare ? 0.39 : orange ? 1.19 : 1,
     toe = bare ? fur : kind === 7 ? stripe : muzzle,
-    gem = "!" + colors[affinity[id]],
+    gem = colors[affinity[id]],
     trim = [
       gold,
       "#ffd58b",
@@ -334,6 +354,16 @@ function cat(g, id, kind = 0) {
   limb(coat, 0, 0.96, 0, 0.55, 0.19, 0.48);
   limb(trim, 0, 0.878, 0.463, 0.136, 0.143, 0.07, "rock");
   limb(gem, 0, 0.88, 0.52, 0.08, 0.095, 0.038);
+  // Two wind-blown ties trail the shoulder opposite the staff.
+  const streamers = [];
+  if (![5, 7, 9].includes(id))
+    for (const side of [-1, 1]) {
+      const tie = group(g, side * 0.29, 0.94, -0.27);
+      const sash = shape(tie, side < 0 ? trim : coat, 0, 0, 0, 1, 1, 1);
+      sash.geometry = tailoring.sash;
+      tie.scale.set(side * 0.92, 1, side < 0 ? 0.86 : 1.1);
+      streamers.push(tie);
+    }
   const headStart = g.children.length;
   const face = limb(
     fur,
@@ -479,7 +509,11 @@ function cat(g, id, kind = 0) {
       coon ? 0.14 : 0.122,
       0.083,
     );
-    limb(ink, i * 0.286, 1.423, 0.496, 0.096, 0.126, 0.061);
+    limb("!#271930", i * 0.286, 1.423, 0.496, 0.107, 0.126, 0.061);
+    limb("!#281729", i * 0.302, 1.535, 0.523, 0.133, 0.023, 0.017).rotation.z =
+      i * 0.18;
+    limb("!#281729", i * 0.418, 1.555, 0.485, 0.055, 0.012, 0.014).rotation.z =
+      i * 0.48;
     limb(
       "!" +
         (kind === 6 && i > 0
@@ -500,11 +534,13 @@ function cat(g, id, kind = 0) {
       i * 0.286,
       1.423,
       0.526,
-      0.078,
-      0.111,
+      0.091,
+      0.107,
       0.043,
     );
-    limb("!#241c32", i * 0.28, 1.423, 0.558, 0.062, 0.091, 0.023);
+    limb("!#211933", i * 0.28, 1.439, 0.555, 0.072, 0.091, 0.026);
+    limb("!#473058", i * 0.285, 1.494, 0.552, 0.084, 0.045, 0.02);
+    limb("!#ffdf99", i * 0.276, 1.331, 0.561, 0.042, 0.008, 0.011);
     limb("!#fff2b2", i * 0.316, 1.374, 0.579, 0.015, 0.014, 0.009);
     limb(ink, i * 0.306, 1.609, 0.444, 0.066, 0.014, 0.019).rotation.z =
       i * 0.16;
@@ -533,16 +569,32 @@ function cat(g, id, kind = 0) {
           0.023,
           0.061,
         ).rotation.z = i * 0.38;
-    limb("!#ffffff", i * 0.278, 1.478, 0.584, 0.03, 0.039, 0.015);
+    limb("!#ffffff", i * 0.286 - 0.028, 1.478, 0.591, 0.032, 0.031, 0.015);
     limb(
       kind === 3 ? "#bf7c7a" : "#f38c81",
       i * 0.417,
       1.28,
       0.411,
-      0.09,
-      0.037,
-      0.029,
+      0.082,
+      0.026,
+      0.021,
     );
+    if (!bare && !coon)
+      for (let j = 0; j < 3; j++) {
+        const tuft = limb(
+          j === 2 ? muzzle : kind === 7 ? stripe : fur,
+          i * (0.604 - j * 0.038),
+          1.39 - j * 0.099,
+          0.158,
+          0.123,
+          0.249 - j * 0.021,
+          0.117,
+          "cone",
+          0.006,
+          9,
+        );
+        tuft.rotation.z = -i * (1.38 + j * 0.27);
+      }
     if (!bare)
       for (let j = 0; j < 2; j++)
         limb(
@@ -636,7 +688,7 @@ function cat(g, id, kind = 0) {
   } else if (id === 3) {
     for (let j = -5; j <= 5; j++) {
       const a = j * 0.405,
-        r = 0.104 - Math.abs(j) * 0.013;
+        r = 0.112 - Math.abs(j) * 0.011;
       ornament(
         j % 2 ? "#604077" : "#ae83bd",
         -0.25 * Math.cos(a),
@@ -789,18 +841,29 @@ function cat(g, id, kind = 0) {
       }
     } else if (id === 3) {
       decorate("#33244e", 0, 0.015, -0.22, 0.72, 0.54, 0.6);
-      for (const k of [-1, 1]) {
-        for (let j = 0; j < 7; j++)
-          decorate(
-            j % 2 ? "#724aba" : "#41295e",
-            k * (0.45 + 0.29 * Math.sin(j * 0.51)),
-            0.16 + j * 0.109,
-            -0.03,
-            0.19 - j * 0.019,
-            0.15 - j * 0.012,
-            0.18 - j * 0.018,
-            "rock",
+      for (const side of [-1, 1]) {
+        const horn = decorate("#442355", side * 0.42, 0.095, -0.05, side, 1, 1);
+        horn.geometry = tailoring.horn;
+        for (const [x, y, r, a] of [
+          [0.285, 0.28, 0.168, 0.52],
+          [0.335, 0.42, 0.132, 0.14],
+          [0.32, 0.56, 0.096, -0.32],
+        ]) {
+          const band = decorate(
+            y === 0.42 ? trim : "#9359bc",
+            side * (0.42 + x),
+            0.095 + y,
+            -0.05,
+            r,
+            r,
+            r,
+            "ring",
+            0.095,
           );
+          band.rotation.order = "ZXY";
+          band.rotation.x = Math.PI / 2;
+          band.rotation.z = -side * a;
+        }
       }
       decorate("!#ed95ff", 0, 0.21, 0.35, 0.102, 0.19, 0.1, "rock");
     } else if (id === 4) {
@@ -1004,6 +1067,30 @@ function cat(g, id, kind = 0) {
       blade.scale.y = spinning ? 3.55 : 1;
     };
   }
+  if (!playing) {
+    // Facet glints on the staff and clasps.
+    for (const node of [g, hat, rod]) {
+      for (const o of [...node.children]) {
+        if (
+          !o.isMesh ||
+          o.geometry.type !== "DodecahedronGeometry" ||
+          o.scale.x < 0.06 ||
+          o.material !== mats.get("facet:" + gem)
+        )
+          continue;
+        shape(
+          node,
+          "!#fff6cd",
+          o.position.x - 0.19 * o.scale.x,
+          o.position.y + 0.29 * o.scale.y,
+          o.position.z + 0.92 * o.scale.z,
+          0.15 * o.scale.x,
+          0.27 * o.scale.y,
+          0.012,
+        ).rotation.z = -0.48;
+      }
+    }
+  }
   const accentStart = g.children.length;
   for (const side of [-1, 1]) {
     limb(trim, side * 0.137, 1.673, 0.472, 0.018, 0.084, 0.018).rotation.z =
@@ -1018,7 +1105,7 @@ function cat(g, id, kind = 0) {
   const eyes = g.children.filter(
     (o) =>
       o.position.y === 1.423 ||
-      o.position.y === 1.478 ||
+      [1.478, 1.439, 1.494, 1.331, 1.535, 1.555].includes(o.position.y) ||
       o.position.y === 1.374,
   );
   for (const eye of eyes) {
@@ -1070,6 +1157,14 @@ function cat(g, id, kind = 0) {
       phase = cast ? 1 - cast / 20 : 1,
       lift = Math.sin(Math.PI * phase) ** 2,
       prep = Math.sin(Math.min(phase * 4, 1) * Math.PI);
+    streamers.forEach((tie, k) => {
+      tie.rotation.x =
+        0.07 * Math.sin(time * 3.8 + k + id) +
+        run * (0.54 + 0.1 * stride) +
+        0.31 * lift;
+      tie.rotation.y =
+        (k ? 1 : -1) * (0.08 * Math.sin(time * 2.9 + k) - 0.21 + 0.32 * run);
+    });
     ears.forEach((o) => {
       const side = Math.sign(o.position.x),
         twitch = Math.max(0, Math.sin(time * 1.55 + side * 2 + id)) ** 26;
@@ -1082,11 +1177,17 @@ function cat(g, id, kind = 0) {
     });
     rod.rotation.z = 0.16 + 0.71 * prep - 0.48 * lift;
     hat.rotation.x = -0.11 + 0.24 * lift - 0.17 * prep;
-    const blink = Math.pow(Math.max(0, Math.cos(time * 1.73 + id)), 160);
+    const blink = Math.pow(
+      Math.max(0, Math.cos(time * 1.43 + id + 0.38 * Math.sin(time * 0.79))),
+      230,
+    );
     head.rotation.z = 0.045 * Math.sin(time * 1.39 + id) + run * stride * 0.035;
     head.rotation.x =
-      0.024 * Math.sin(time * 2.4 + kind) + prep * 0.09 - lift * 0.065;
-    head.rotation.y = 0.065 * Math.sin(time * 1.09 + kind) * (1 - run);
+      (playing ? -0.14 : -0.04) +
+      0.035 * Math.sin(time * 2.4 + kind) +
+      prep * 0.09 -
+      lift * 0.065;
+    head.rotation.y = 0.105 * Math.sin(time * 1.09 + kind) * (1 - run);
     eyes.forEach((o) => {
       const open = 1 - 0.95 * blink;
       o.scale.y = o.userData.height * open;
@@ -1172,11 +1273,13 @@ const field = new T.Mesh(
 // Repaint foliage using its original luminance, preserving the illustrated shadows.
 const foliage = { value: new T.Vector3() };
 const breeze = { value: 0 };
+const canopyMap = woodland();
 function landscape(shader) {
+  shader.uniforms.canopyMap = { value: canopyMap };
   seasonal(shader);
   shader.uniforms.breeze = breeze;
   shader.fragmentShader =
-    "uniform float breeze;\n" +
+    "uniform sampler2D canopyMap; uniform float breeze;\n" +
     shader.fragmentShader.replace(
       "#include <color_fragment>",
       `
@@ -1189,12 +1292,20 @@ function landscape(shader) {
  float rays=smoothstep(1.45,1.95,canopy+fleck*.54);
  vec3 groundPaint=diffuseColor.rgb;
  float value=dot(groundPaint,vec3(.25,.65,.10));
- float green=smoothstep(.01,.20,groundPaint.g-groundPaint.b);
- groundPaint=mix(groundPaint,mix(vec3(.045,.09,.105),vec3(.93,1.,.61),value),green*.43);
- vec3 shadeInk=groundPaint*vec3(.65,.78,.92)+vec3(.044,.026,.066);
- vec3 sunInk=groundPaint*vec3(1.08,1.01,.88)+vec3(.066,.039,.019);
- diffuseColor.rgb=mix(shadeInk,sunInk,.21+.79*cloud);
- diffuseColor.rgb+=vec3(.12,.082,.025)*rays*diffuseColor.g;
+ vec3 mark=texture2D(canopyMap,vMapUv).rgb;
+ float glints=texture2D(canopyMap,vMapUv+vec2(.00072*sin(drift*3.+garden.y),.0006*cos(drift*2.+garden.x))).g;
+ float green=smoothstep(.015,.18,groundPaint.g-groundPaint.b);
+ float light=smoothstep(.12,.84,cloud*.83+mark.g*.42+glints*.28+.09*fleck);
+ groundPaint=max(vec3(.006),groundPaint*1.14-.066);
+ groundPaint=mix(groundPaint,groundPaint*vec3(.89,.92,1.08),green*.83);
+ vec3 shadeInk=groundPaint*vec3(.32,.61,.85)+vec3(.009,.024,.046);
+ vec3 sunInk=groundPaint*vec3(1.23,1.04,.77)+vec3(.076,.049,.005);
+ vec3 gardenColor=mix(shadeInk,sunInk,.2+.76*light);
+ gardenColor+=vec3(.23,.19,.059)*(glints*.78+rays*.32)*light;
+ gardenColor=mix(gardenColor,gardenColor*vec3(.29,.49,.67)+vec3(.005,.015,.039),mark.r);
+ gardenColor*=1.-mark.b*.45;
+ float luminance=dot(gardenColor,vec3(.27,.6,.13));
+ diffuseColor.rgb=mix(gardenColor,vec3(luminance)*vec3(1.,.94,.98),.22)+vec3(.004,.007,.017);
  `,
     );
 }
@@ -1214,6 +1325,9 @@ function seasonal(shader) {
  rose+=vec3(.18,.23,.16)*smoothstep(.60,.94,lightness);
  diffuseColor.rgb=mix(diffuseColor.rgb,rose,buds*(.74+.24*foliage.z));
  #endif
+ #ifndef GROUND
+ diffuseColor.rgb=max(vec3(.004),diffuseColor.rgb*1.14-.023);
+ #endif
  float leaf=smoothstep(-.06,.2,diffuseColor.g-diffuseColor.b);
  vec3 ochre=vec3(1.66,.69,.22)*lightness;
  diffuseColor.rgb=mix(diffuseColor.rgb,ochre,leaf*foliage.x*.78);
@@ -1222,6 +1336,7 @@ function seasonal(shader) {
  `,
     );
 }
+field.material.defines = { GROUND: 1 };
 field.material.onBeforeCompile = landscape;
 field.rotation.x = -Math.PI / 2;
 stage.add(field);
@@ -1233,7 +1348,7 @@ function shade(parent, r) {
     new T.MeshBasicMaterial({
       color: 0x382a4c,
       transparent: true,
-      opacity: 0.33,
+      opacity: 0.55,
       depthWrite: false,
     }),
   );
@@ -1272,7 +1387,7 @@ const crowns = [
 });
 function tree(x, z, h, orange) {
   const base = group(stage, x, 0, z);
-  shade(base, h * 0.35);
+  shade(base, h * 0.29);
   const variety = orange ? 1 : [0, 2, 3][grove.length % 3];
   const g = new T.Mesh(
     crowns[variety],
@@ -1297,40 +1412,12 @@ for (let i = 0; i < 40; i++) {
   tree(Math.sin(a) * d, Math.cos(a) * d, 3 + rand() * 4, i % 4 === 1);
 }
 for (const { x, y: z, size } of trunks) {
-  const roots = group(stage, x, 0.04, z);
-  disc(roots, "#594335", 0.33, 0.39, 0.74, 0.68, 8);
-  for (let j = 0; j < 5; j++) {
-    const a = j * 1.257 + x;
-    const root = shape(
-      roots,
-      j % 2 ? "#665338" : "#775a3d",
-      0.39 * Math.sin(a),
-      0.16,
-      0.39 * Math.cos(a),
-      0.19,
-      0.28,
-      0.59,
-      "rock",
-    );
-    root.rotation.y = a;
-    root.rotation.x = 0.29;
-  }
-  for (let i = 0; i < 9; i++) {
-    const a = i * 2.4 + x,
-      r = size * (0.58 + 0.29 * Math.sin(i * 7));
-    shape(
-      roots,
-      i % 3 ? "#548555" : "#95a846",
-      r * Math.cos(a),
-      0.145,
-      r * Math.sin(a),
-      0.25,
-      0.18,
-      0.27,
-    );
-  }
-  tree(x, z + 0.51, 4.98, z * x >= 0);
+  tree(x, z + 0.32, 5.68, z * x >= 0);
 }
+const thicket = understory();
+thicket.material.onBeforeCompile = seasonal;
+thicket.renderOrder = 1;
+stage.add(thicket);
 const blades = new T.InstancedMesh(
   new T.OctahedronGeometry(),
   new T.MeshBasicMaterial(),
@@ -1396,15 +1483,18 @@ for (let j = 0; j < 128; j++) {
       px = x + rand() * 1.45,
       pz = z + rand() * 0.96;
     for (let m = 0; m < 7; m++) {
-      const k = m * Math.PI * 0.4;
+      const k = m * Math.PI * 0.4 + i * 3.4;
       dummy.position.set(
-        px + (m < 5 ? 0.088 * Math.sin(k) : 0),
+        px + (m < 5 ? (0.075 + 0.018 * Math.sin(i * 7 + j)) * Math.sin(k) : 0),
         m === 6 ? h * 0.5 : h + (m === 5 ? 0.024 : 0),
-        pz + (m < 5 ? 0.088 * Math.cos(k) : 0),
+        pz + (m < 5 ? (0.075 + 0.018 * Math.sin(i * 7 + j)) * Math.cos(k) : 0),
       );
-      dummy.rotation.set(0, k, 0);
+      dummy.rotation.set(0.23 * Math.sin(i + j), k, 0);
       if (m === 6) dummy.scale.set(0.018, h * 0.52, 0.016);
-      else dummy.scale.set(0.065, 0.038, m === 5 ? 0.066 : 0.106);
+      else
+        dummy.scale
+          .set(0.066, 0.038, m === 5 ? 0.066 : 0.106)
+          .multiplyScalar(0.83 + 0.21 * Math.sin(i * 7 + j));
       dummy.updateMatrix();
       meadow.setMatrixAt(flowerIndex, dummy.matrix);
       meadow.setColorAt(
@@ -1499,6 +1589,7 @@ export function arena(s, me, looks) {
   follow = me;
   actors.children.forEach((a) => {
     a.children[1].material.dispose();
+    a.children[1].geometry.dispose();
   });
   actors.traverse((o) => {
     if (o.isInstancedMesh) o.dispose();
@@ -1626,8 +1717,13 @@ export function arena(s, me, looks) {
           );
       }
     }
-    a.children[0].scale.setScalar(0.94);
-    shade(a, 0.79);
+    a.children[0].scale.setScalar(1.035);
+    shade(a, 1.02);
+    const castShadow = a.children[1];
+    castShadow.position.set(0.33, 0.022, -0.25);
+    castShadow.scale.set(1.58, 0.85, 1);
+    castShadow.rotation.z = 0.61;
+    castShadow.material.opacity = 0.53;
     ring(
       a,
       i === me
@@ -1692,6 +1788,7 @@ export function draw(s, time) {
     );
 
     field.material.color.multiply(tint);
+    thicket.material.color.copy(field.material.color);
     blades.material.color.copy(field.material.color);
     meadow.material.color.copy(field.material.color);
 
@@ -1709,7 +1806,7 @@ export function draw(s, time) {
         .lerp(new T.Color(1.65, 0.66, 1.07), sakura);
       g.rotation.z = 0.019 * Math.sin(time * 1.5 + g.parent.position.x);
       g.material.opacity +=
-        ((near ? 0.23 : 1) - g.material.opacity) * blend * 0.48;
+        ((near ? 0.37 : 1) - g.material.opacity) * blend * 0.48;
     });
     fireflies.children.forEach((o, i) => {
       o.position.y = 1.5 + 1.2 * Math.sin(time + i);
@@ -1727,6 +1824,9 @@ export function draw(s, time) {
       a.userData.run =
         (a.userData.run || 0) * (1 - blend) + Number(!!c.moving) * blend;
       a.visible = !!c.hp;
+      a.children[1].position.y = 0.022 - a.position.y;
+      a.children[1].material.opacity =
+        0.53 - 0.115 * Math.max(a.position.y, c.leap ? leapHeight(c.leap) : 0);
 
       const body = a.children[0],
         facing = a.userData.facing ?? c.angle,
@@ -1742,7 +1842,7 @@ export function draw(s, time) {
             0.45);
         mantle.visible = f > 0.01;
         mantle.scale.setScalar(Math.max(0.001, f));
-        body.scale.setScalar(0.94 + f * (c.skin === 5 ? 0.32 : 0.16));
+        body.scale.setScalar(1.035 + f * (c.skin === 5 ? 0.32 : 0.16));
       }
       const attackTicks =
         c.skill === 0 ? Math.min(19, c.slots[0].total || 19) : 19;

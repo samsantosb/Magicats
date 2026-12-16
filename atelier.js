@@ -51,14 +51,27 @@ export function gouache(shader) {
  float wash=texture2D(brushPaper,posInk*.19+vec2(.13,.73)).r-.5;
  float rimLight=max(normal.z,0.);
  float lightInk=dot(normal,normalize(vec3(-.46,.78,.56)))+.13*wash+.065*dry;
- vec3 shade=mix(vec3(.49,.42,.62),vec3(.87,.72,.81),smoothstep(-.46,-.09,lightInk));
- shade=mix(shade,vec3(1.13,1.01,.86),smoothstep(.06,.43,lightInk));
- vec3 paint=diffuseColor.rgb*shade*(1.+.31*dry+.23*wash);
- paint+=vec3(.034,.023,.055)*(1.-smoothstep(-.24,.54,lightInk));
- paint+=vec3(.105,.065,.032)*smoothstep(.68,1.02,lightInk);
- paint+=vec3(.12,.06,.026)*(1.-smoothstep(.12,.46,rimLight))*smoothstep(.04,.44,lightInk);
+ vec3 shade=mix(vec3(.27,.25,.49),vec3(.65,.51,.67),smoothstep(-.32,-.19,lightInk));
+ shade=mix(shade,vec3(1.17,1.02,.86),smoothstep(.22,.34,lightInk));
+ vec3 dye=diffuseColor.rgb;
+ #ifdef BROCADE
+ // A stitched vine circles the robe in object space, including its folds.
+ float stitch=atan(vPaint.x,vPaint.z)*16.;
+ float hem=vPaint.y-.321-.01*cos(stitch*.5);
+ vec2 leaf=vec2(abs(fract(stitch/6.283+.5)-.5)-.21,hem);
+ leaf.x-=leaf.y*2.1;
+ float thread=1.-smoothstep(.75,1.16,length(leaf*vec2(12.,24.)));
+ thread=max(thread,1.-smoothstep(.003,.012,abs(hem+.035-.013*cos(stitch))));
+ thread=max(thread,1.-smoothstep(.004,.012,abs(hem-.091)));
+ thread=max(thread,1.-smoothstep(.012,.024,length(vec2(sin(stitch*.5)*.14,hem-.046))));
+ dye=mix(dye,vec3(.98,.62,.21),thread*.92);
+ #endif
+ vec3 paint=dye*shade*(1.+.51*dry+.45*wash);
+ paint+=vec3(.016,.009,.033)*(1.-smoothstep(-.24,.54,lightInk));
+ paint+=vec3(.17,.108,.054)*smoothstep(.76,.91,lightInk);
+ paint+=vec3(.38,.24,.098)*(1.-smoothstep(.12,.46,rimLight))*smoothstep(.04,.44,lightInk);
  outgoingLight=mix(paint,outgoingLight,.16);
- outgoingLight=mix(vec3(.084,.043,.068),outgoingLight,smoothstep(.02,.23,rimLight+.034*dry));
+ outgoingLight=mix(vec3(.034,.014,.04),outgoingLight,smoothstep(.12,.29,rimLight+.034*dry));
  #include <opaque_fragment>
  `,
     );
@@ -101,7 +114,51 @@ const brim = (a, r) => [
   0.013 * Math.sin(a * 3) * r,
   (0.047 * Math.cos(2 * a + 0.7) + 0.028 * Math.sin(a * 3)) * r * r,
 ];
+function sash() {
+  const points = [],
+    faces = [];
+  for (let j = 0; j <= 24; j++) {
+    const t = j / 24;
+    for (let k = 0; k < 4; k++) {
+      const sign = k === 1 || k === 2 ? 1 : -1;
+      const w = sign * (0.067 + 0.049 * t);
+      points.push(
+        t * 0.46 + w,
+        -0.59 * t +
+          0.14 * Math.sin(t * 6.8) +
+          w * t * 0.8 +
+          (k > 1 ? 0.028 : 0),
+        -t * 0.92 + 0.08 * sign * t,
+      );
+      if (j) {
+        const a = j * 4 + k,
+          b = j * 4 + ((k + 1) % 4);
+        faces.push(a - 4, b - 4, a, b - 4, b, a);
+      }
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+  geo.setIndex(faces);
+  geo.computeVertexNormals();
+  return geo;
+}
 export const tailoring = {
+  horn: sew(
+    [
+      [0.21, 0, 0, 0.87],
+      [0.214, 0.125, 0.136, 0.75],
+      [0.183, 0.214, 0.244, 0.61],
+      [0.149, 0.344, 0.317, 0.32],
+      [0.12, 0.44, 0.335, 0.03],
+      [0.098, 0.54, 0.326, -0.24],
+      [0.071, 0.644, 0.284, -0.58],
+      [0.042, 0.74, 0.187, -0.9],
+      [0.001, 0.82, 0.04, -1.2],
+    ],
+    () => [0, 0],
+  ),
+  sash: sash(),
   robe: sew(
     [
       [0.48, 0.21],

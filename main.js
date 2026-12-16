@@ -1619,7 +1619,7 @@ function hud(s, now) {
       "s";
   const anchors = s.cats.map((b) => {
     if (!b.hp) return;
-    const pos = screen(b.x, b.y, 2.88 + leapHeight(b.leap));
+    const pos = screen(b.x, b.y, 3.19 + leapHeight(b.leap));
     if (
       pos[0] < -30 ||
       pos[0] > innerWidth + 30 ||
