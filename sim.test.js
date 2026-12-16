@@ -995,7 +995,10 @@ test("every arena kit has three independent skills plus R", () => {
       assert.ok(locked(c, code));
       assert.equal(c.slots.filter((slot) => slot.lock).length, 1);
       step(s, [[0, 0, 6, 0, 10], idle]);
-      if(key===0&&[2,3].includes(i)){assert.equal(c.ultimate,ultimates[i][1]*60);continue;}
+      if (key === 0 && [2, 3].includes(i)) {
+        assert.equal(c.ultimate, ultimates[i][1] * 60);
+        continue;
+      }
       assert.equal(c.ultimate, 0);
       advanceDuel(s, c.cd - 1);
       step(s, [[0, 0, 6, 0, 10], idle]);
@@ -1113,8 +1116,12 @@ test("arena skills use the native school and M1 is repeatable without spending a
     assert.ok(interval >= 12 && interval <= 51);
     for (let i = 0; i <= interval * 2; i++) {
       fireSlot(s, 0);
-      const frame =
-        id === 5 && i >= 18 ? 19 : 1 + Math.floor(i / interval) * interval;
+      const frame = [5, 7, 9].includes(id)
+        ? 1 +
+          [0, interval, { 5: 39, 7: 32, 9: 41 }[id]]
+            .filter((frame) => frame <= i)
+            .at(-1)
+        : 1 + Math.floor(i / interval) * interval;
       assert.equal(s.cats[0].castTick, frame, id + " at " + i);
     }
     assert.ok(s.cats[0].slots.slice(1).every((slot) => slot.lock === 0));
@@ -1954,6 +1961,7 @@ test("Matabi combo escalates hit stun, charged strike hits only the aimed oppone
   let prev = 0;
   for (let i = 1; i <= 3; i++) {
     fireSlot(s, 0);
+    if (i === 3) advanceDuel(s, 12);
     assert.equal(t.hits, i);
     assert.ok(t.stun >= (i === 3 ? 10 : 4));
     assert.ok(t.lastDamage > prev);
@@ -1994,6 +2002,8 @@ test("Knight's fourth strike slows and spinning deals 16 pulses outside melee", 
     if (k < 3) advanceDuel(s, 38);
   }
   assert.equal(c.chain, 4);
+  assert.ok(c.windup);
+  advanceDuel(s, 14);
   assert.ok(t.slow);
   const r = arenaDuel(9);
   step(r, [[0, 0, 6, 0, 10], idle]);
@@ -2034,3 +2044,69 @@ test("Demon form can channel without charge and recast lunar volleys", () => {
   assert.equal(c.energy, 0);
   assert.ok(s.cats[1].hits >= 9);
 });
+
+for (const [id, times, delay, knock] of [
+  [5, [0, 18, 39], 12, 3.6],
+  [7, [0, 15, 32], 8, 1.05],
+  [9, [0, 21, 41, 67], 14, 2.65],
+]) {
+  const opener = () => {
+    const s = arenaDuel(id);
+    s.cats[1].x = 0;
+    for (let frame = 0; frame <= times.at(-1); frame++) {
+      fireSlot(s, 0);
+      if (times.includes(frame)) assert.equal(s.cats[0].castTick, frame + 1);
+    }
+    assert.equal(s.cats[0].windup, delay);
+    assert.equal(s.cats[1].hits, times.length - 1);
+    return s;
+  };
+  test(
+    classes[id][0] +
+      " attack follows contact, then pushes during stagger and leaves recovery",
+    () => {
+      const s = opener(),
+        [c, t] = s.cats;
+      assert.ok(c.x > -3);
+      const x = t.x;
+      advanceDuel(s, delay);
+      assert.equal(t.hits, times.length);
+      assert.ok(t.stun && t.x > x);
+      advanceDuel(s, t.push);
+      assert.ok(Math.abs(t.x - x - knock) < 0.001);
+      assert.ok(c.cd > 0);
+    },
+  );
+  test(classes[id][0] + " finisher can be rolled or interrupted", () => {
+    const s = opener(),
+      t = s.cats[1];
+    step(s, [idle, [0, 1, 0, 1, rollCode]]);
+    assert.ok(t.rolling);
+    advanceDuel(s, delay);
+    assert.equal(t.hits, times.length - 1);
+    const m = opener();
+    m.cats[0].stun = 4;
+    advanceDuel(m, delay + 1);
+    assert.equal(m.cats[1].hits, times.length - 1);
+    assert.equal(m.cats[0].windup, 0);
+  });
+  test(classes[id][0] + " late dodge rolls back a predicted finisher", () => {
+    const s = opener(),
+      net = new Rollback(opener(), [0, 1]);
+    const first = s.t,
+      dodge = [0, 1, 0, 1, rollCode];
+    for (let k = 0; k < delay + 2; k++) {
+      net.put(s.t, 0, idle);
+      if (k) net.put(s.t, 1, idle);
+      step(s, [idle, k ? idle : dodge]);
+      net.advance();
+    }
+    assert.ok(net.s.cats[1].hits > s.cats[1].hits);
+    net.put(first, 1, dodge);
+    net.put(s.t, 0, idle);
+    net.put(s.t, 1, idle);
+    net.advance();
+    step(s, [idle, idle]);
+    assert.deepEqual(net.s, s);
+  });
+}

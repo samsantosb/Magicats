@@ -1765,9 +1765,27 @@ export function draw(s, time) {
             body.position.y += 3.2 * Math.sin((Math.PI * c.leap) / 23);
           if (c.form) body.rotation.y = ((240 - c.form) * Math.PI * 2) / 15;
           else if (c.mirror) body.rotation.y = c.mirrorAngle;
-          else if (c.action === "sword" && c.casting)
-            body.rotation.y +=
-              (c.chain % 2 ? 1 : -1) * Math.sin(c.casting * 0.3);
+          else if (c.action === "sword" && castPose) {
+            const f = 1 - castPose / 19,
+              arc = Math.sin(f * Math.PI);
+            if (c.chain === 3) {
+              body.rotation.x += arc * 0.48;
+              body.position.y -= arc * 0.13;
+            } else if (c.chain === 4) {
+              body.rotation.y += 0.88 - f * 0.88 - 1.52 * arc;
+              body.rotation.z -= arc * 0.26;
+            } else {
+              body.rotation.y +=
+                (c.chain === 1 ? 1 : -1) * Math.sin(f * 6.28) * 0.87;
+            }
+          }
+        }
+        if (c.windup) {
+          const coil = Math.sin(((1 - c.windup / c.prepare) * Math.PI) / 2);
+          body.rotation.y +=
+            (c.skin === 9 ? 0.88 : c.skin === 7 ? -0.52 : 0) * coil;
+          body.rotation.x -= coil * (c.skin === 5 ? 0.44 : 0.18);
+          body.position.y -= coil * 0.14;
         }
         if (c.frenzy) body.rotation.y += Math.sin(c.frenzy * 0.52) * 1.1;
         const vault = c.glide
@@ -1785,17 +1803,18 @@ export function draw(s, time) {
         }
         if (castPose && (c.action === "claw" || c.action === "crush")) {
           const swing = 1 - castPose / 19;
-          body.rotation.y =
-            c.angle +
-            Math.sin(swing * Math.PI * 2) * (c.skin === 7 ? 0.84 : 0.55);
+          body.rotation.y +=
+            Math.sin(swing * Math.PI * 2) * (c.chain === 2 ? -0.78 : 0.78);
+          if (c.skin === 7 && c.chain === 3)
+            body.rotation.y -= (1 - swing) * 0.52;
           const lift = Math.sin(swing * Math.PI);
           if (c.skin === 5) {
-            body.rotation.y =
-              c.angle +
-              (c.chain === 3
+            body.rotation.y +=
+              c.chain === 3
                 ? 0
-                : (c.chain === 2 ? -1 : 1) * Math.sin(swing * 6.28) * 0.95);
-            body.rotation.x += lift * (c.chain === 3 ? 0.91 : 0.2);
+                : (c.chain === 2 ? -1 : 1) * Math.sin(swing * 6.28) * 0.95;
+            body.rotation.x +=
+              c.chain === 3 ? 0.85 * lift - 0.44 * (1 - swing) : 0.2 * lift;
             body.rotation.z += (c.chain === 2 ? -0.44 : 0.26) * lift;
             body.position.y += c.chain === 3 ? 0.55 * lift : 0;
           } else body.rotation.x += lift * 0.26;

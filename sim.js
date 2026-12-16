@@ -59,7 +59,7 @@ export const seasonBoost = (season, ids) =>
   seasons[season][1].some((id) => ids.includes(id)) ? 1.12 : 1;
 export const builds = [
   {
-    hp: 216,
+    hp: 246,
     def: 14,
     speed: 94,
     power: 101,
@@ -67,7 +67,7 @@ export const builds = [
     rite: 333,
   },
   {
-    hp: 217,
+    hp: 230,
     def: 4,
     speed: 103,
     power: 109,
@@ -75,7 +75,7 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 233,
+    hp: 220,
     def: 10,
     speed: 98,
     power: 96,
@@ -83,7 +83,7 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 175,
+    hp: 190,
     def: 6,
     speed: 100,
     power: 100,
@@ -91,7 +91,7 @@ export const builds = [
     rite: 111,
   },
   {
-    hp: 209,
+    hp: 230,
     def: 8,
     speed: 110,
     power: 108,
@@ -99,17 +99,17 @@ export const builds = [
     rite: 444,
   },
   {
-    hp: 224,
+    hp: 241,
     def: 12,
     speed: 97,
     power: 94,
     basic: 4,
     rite: 444,
   },
-  { hp: 209, def: 6, speed: 102, power: 100, basic: 1, rite: 111 },
-  { hp: 233, def: 10, speed: 115, power: 102, basic: 1, rite: 111 },
-  { hp: 208, def: 13, speed: 95, power: 96, basic: 1, rite: 111 },
-  { hp: 242, def: 17, speed: 103, power: 101, basic: 1, rite: 111 },
+  { hp: 229, def: 6, speed: 102, power: 100, basic: 1, rite: 111 },
+  { hp: 248, def: 10, speed: 115, power: 102, basic: 1, rite: 111 },
+  { hp: 234, def: 13, speed: 95, power: 96, basic: 1, rite: 111 },
+  { hp: 260, def: 17, speed: 103, power: 101, basic: 1, rite: 111 },
 ];
 export const allowed = (skin, code) =>
   !!builds[skin] && /^-?[1-4]{1,3}$/.test(code);
@@ -1112,7 +1112,7 @@ export const kits = [
       "Bastão Matabi",
       0.3,
       6,
-      "Avanço, corte de volta e pancada vertical. Segure M1 para encadear.",
+      "Avanço, golpe de volta e pancada que arremessa. Segure M1 para encadear.",
     ],
     [
       4,
@@ -1147,7 +1147,13 @@ export const kits = [
     ],
   ],
   [
-    [1, "Garra", 0.35, 9, "Cortes velozes com 25% de roubo de vida."],
+    [
+      1,
+      "Garra",
+      0.25,
+      9,
+      "Duas garradas e um corte cruzado com recuo curto. Rouba 25% de vida.",
+    ],
     [12, "Orbe de sangue", 5, 9, "Gasta 10 HP. Atordoa por 0,7 s no contato."],
     [
       -4,
@@ -1178,9 +1184,9 @@ export const kits = [
     [
       1,
       "Corte real",
-      0.65,
+      0.35,
       10,
-      "Quatro cortes em arco. O último golpe desacelera.",
+      "Dois cortes rápidos, estocada e varrida que empurra e desacelera.",
     ],
     [
       2,
@@ -1724,10 +1730,11 @@ function beamInput(s, c, i, ax, ay) {
   let ray = s.effects.find((e) => e.line && e.owner === i);
   if (pulse) {
     if (ray) s.effects.splice(s.effects.indexOf(ray), 1);
-    const recovery=c.cd; const old = [c.skill, c.casting, c.action, c.castTick, c.glow];
+    const recovery = c.cd;
+    const old = [c.skill, c.casting, c.action, c.castTick, c.glow];
     launch(s, c, i, arenaSpell(c.skin, 1), ax, ay);
-    c.cd=recovery; if(recovery)
-      [c.skill, c.casting, c.action, c.castTick, c.glow] = old;
+    c.cd = recovery;
+    if (recovery) [c.skill, c.casting, c.action, c.castTick, c.glow] = old;
     else c.skill = 0;
     c.slots[0].lock = c.slots[0].total = beamTicks;
   } else if (ray && s.t - ray.born < beamTicks) {
@@ -1805,6 +1812,37 @@ export function leapPoint(c, x, y) {
   const k = Math.max(1, Math.hypot(x, y) / 12);
   return aim(c.x, c.y, x / k, y / k);
 }
+// [ticks to next M1 (including recovery), base damage, stun, displacement, follow step]
+const strings = {
+  5: [
+    [18, 8, 8, 0.23, 1.12],
+    [21, 10, 10, 0.34, 1.35],
+    [73, 15, 16, 3.6, 0],
+  ],
+  7: [
+    [15, 7, 5, 0.1, 1.32],
+    [17, 8, 6, 0.14, 1.48],
+    [49, 10, 9, 1.05, 0],
+  ],
+  9: [
+    [21, 8, 7, 0.2, 1],
+    [20, 9, 7, 0.25, 1.1],
+    [26, 10, 9, 0.44, 1.45],
+    [92, 17, 13, 2.65, 0],
+  ],
+};
+function displace(c, t, stun, distance) {
+  if (!t.hp || t.dummy || t.dodge) return;
+  const dx = t.x - c.x,
+    dy = t.y - c.y;
+  const d = Math.hypot(dx, dy);
+  t.stun = Math.max(t.stun || 0, stun);
+  if (!d || (t.push && Math.hypot(t.vx, t.vy) * t.push > distance)) return;
+  t.push = Math.min(stun - 1, Math.ceil(distance / 0.35) + 2);
+  t.vx = ((dx / d) * distance) / t.push;
+  t.vy = ((dy / d) * distance) / t.push;
+  t.glide = 0;
+}
 function metalArea(s, c, r, damage, slow) {
   for (const t of s.cats) {
     if (!t.hp || t.team === c.team || t.dodge) continue;
@@ -1816,8 +1854,12 @@ function metalArea(s, c, r, damage, slow) {
       clearDistance(s, c, Math.atan2(dx, dy), d) + 0.001 < d
     )
       continue;
+    const before = t.hits;
     hit(c, t, { ids: [10], damage });
-    if (slow) t.slow = Math.max(t.slow, slow);
+    if (slow && t.hits > before) {
+      t.slow = Math.max(t.slow, slow);
+      displace(c, t, 12, 0.55);
+    }
   }
 }
 function bloodRush(s, c) {
@@ -1859,7 +1901,8 @@ function bloodRush(s, c) {
   if (--c.frenzy % 12 === 0) {
     const last = !c.frenzy;
     hit(c, t, { damage: last ? 15 : 7, ids: [9] });
-    t.stun = last ? 7 : 13;
+    if (last) displace(c, t, 12, 2.2);
+    else t.stun = Math.max(t.stun || 0, 13);
     effect(s, t, { ids: [9], color: colors[9] }, "rake", last ? 2.8 : 1.8, 14);
     s.effects.at(-1).angle = c.angle + (c.frenzy % 24 ? 1 : -1) * 0.75;
     if (last) {
@@ -1972,7 +2015,7 @@ function redirect(s, c, shape, range, dx, dy) {
     return;
   }
 }
-function launch(s, c, i, p, ax, ay) {
+function launch(s, c, i, p, ax, ay, release = false) {
   const dx = Math.sin(c.angle),
     dy = Math.cos(c.angle),
     n = p.ids.length;
@@ -2013,15 +2056,18 @@ function launch(s, c, i, p, ax, ay) {
     return;
   }
   if (p.type === "crush" || p.type === "claw" || p.type === "sword") {
-    const earth = c.skin === 5,
-      charged = !!c.matabi,
-      swing = earth || c.skin === 9 ? (c.chain || 0) + 1 : 0;
-    if (charged) c.matabi = 0;
-    if (earth && !charged && !c.push && !c.snare && swing <= 2) {
-      c.glide = 5;
-      c.glideX = dx * (swing === 1 ? 0.15 : 0.07);
-      c.glideY = dy * (swing === 1 ? 0.15 : 0.07);
+    const charged = !!c.matabi,
+      sequence = c.fixed && strings[c.skin],
+      swing = release ? sequence.length : sequence ? (c.chain || 0) + 1 : 0,
+      move = sequence && sequence[swing - 1];
+    if (!release && sequence && swing === sequence.length && !charged) {
+      c.windup = c.prepare = c.skin === 5 ? 12 : c.skin === 9 ? 14 : 8;
+      c.action = "prepare";
+      c.strikeAngle = c.angle;
+      return;
     }
+    if (charged) c.matabi = 0;
+    let nearest = Infinity;
     const reach = charged ? 6 : meleeReach;
     effect(s, c, p, p.type, reach, p.basic && c.skin === 7 ? 12 : 20);
     Object.assign(s.effects.at(-1), { swing, charged });
@@ -2048,28 +2094,47 @@ function launch(s, c, i, p, ax, ay) {
         continue;
       }
       const before = t.hits;
-      const damage =
-        c.skin === 9
-          ? [0, 9, 10, 12, 19][swing]
-          : earth
-            ? [0, 8, 10, 14][swing]
-            : c.fury
-              ? Math.round(p.damage * 1.35)
-              : p.damage;
+      const base = move ? move[1] : p.damage;
+      const damage = c.fury ? Math.round(base * 1.35) : base;
       hit(c, t, {
         ...p,
         damage: c.fixed && d > meleeCore ? Math.round(damage * 0.6) : damage,
       });
-      if (c.skin === 9 && swing === 4 && t.hits > before)
-        t.slow = Math.max(t.slow, 36);
-      if (earth && t.hits > before)
-        t.stun = Math.max(t.stun || 0, swing === 3 ? 11 : 5);
+      if (!move || t.hits === before) continue;
+      displace(c, t, move[2], move[3]);
+      if (c.skin === 9 && swing === 4) t.slow = Math.max(t.slow, 36);
+      if (x * dx + y * dy > d * 0.75) nearest = Math.min(nearest, d);
+      if (swing === sequence.length) {
+        effect(s, t, p, "spark", 1.55, 12);
+        signal(
+          c,
+          c.skin === 5 ? "Esmagar" : c.skin === 9 ? "Varrida" : "Dilacerar",
+        );
+      }
+    }
+    if (
+      move &&
+      move[4] &&
+      nearest < Infinity &&
+      !c.push &&
+      !c.snare &&
+      !c.dodge
+    ) {
+      const stride = Math.min(move[4], nearest - 1.6);
+      if (stride > 0) {
+        c.glide = 5;
+        c.glideX = (dx * stride) / c.glide;
+        c.glideY = (dy * stride) / c.glide;
+      }
     }
     if (victim) {
       const d = Math.hypot(victim.x - c.x, victim.y - c.y) || 1;
+      const before = victim.hits;
       hit(c, victim, { ...p, damage: 58 });
+      if (victim.hits === before) return;
       if (!victim.dummy) {
-        victim.glide = victim.stun = 0;
+        victim.glide = 0;
+        victim.stun = Math.max(victim.stun || 0, 17);
         victim.push = 18;
         victim.vx = ((victim.x - c.x) * 0.63) / d;
         victim.vy = ((victim.y - c.y) * 0.63) / d;
@@ -2352,11 +2417,12 @@ function basicRhythm(c, t) {
   c.chain = (c.chain || 0) + 1;
   const finish = c.chain === (c.skin === 9 ? 4 : 3);
   if (finish) {
-    primary.lock += c.skin === 7 ? 18 : 45;
+    if (!strings[c.skin]) primary.lock += 45;
     primary.total = primary.lock;
-    c.cd = c.recovery = 30;
+    c.cd = c.recovery = c.skin === 7 ? 28 : strings[c.skin] ? 38 : 30;
+    if (strings[c.skin]) c.recoil = c.skin === 7 ? 15 : 23;
   }
-  c.resetChain = t + primary.lock + (finish ? 0 : 21);
+  c.resetChain = t + primary.lock + (finish ? 0 : strings[c.skin] ? 36 : 21);
 }
 function cool(c, t) {
   if (c.chain && t >= c.resetChain) c.chain = 0;
@@ -2553,6 +2619,7 @@ function contactMove(s, c) {
         c.bash = false;
         break;
       }
+      t.stun = Math.max(t.stun || 0, 10);
       t.push = 6;
       t.vx = c.glideX * 0.8;
       t.vy = c.glideY * 0.8;
@@ -2833,6 +2900,23 @@ export function step(s, inputs) {
     if (c.dummy) return;
     cool(c, s.t);
     collect(s, c);
+    if (c.windup) {
+      if (c.freeze || c.lift || c.push || c.stun || !c.hp) {
+        c.windup = c.casting = 0;
+        signal(c, "Interrompido");
+      } else if (!--c.windup) {
+        c.angle = c.strikeAngle;
+        launch(
+          s,
+          c,
+          i,
+          arenaSpell(c.skin, kits[c.skin][0].code),
+          Math.sin(c.angle),
+          Math.cos(c.angle),
+          true,
+        );
+      }
+    }
     if (c.bash && c.freeze) {
       c.bash = false;
       c.glide = 0;
@@ -2855,7 +2939,8 @@ export function step(s, inputs) {
       flyKnight(s, c);
       return;
     }
-    if (!c.hp || c.freeze || c.stun || c.lift) return;
+    // Apply the impulse during hitstun, with normal terrain constraints.
+    if (!c.hp || c.freeze || c.lift || (c.stun && !c.push)) return;
     const [x, y, aimX, aimY, input] = inputs[i];
     const command =
         c.pouncing && input !== rollCode
@@ -2871,7 +2956,14 @@ export function step(s, inputs) {
       originY = c.y;
     // Roll is a single input, just like a cast. Store the direction so a
     // late correction or a change in cursor position cannot bend the arc.
-    if (c.skin === 9 && c.form && c.fixed && !c.dodge && c.form % 15 === 14)
+    if (
+      !c.stun &&
+      c.skin === 9 &&
+      c.form &&
+      c.fixed &&
+      !c.dodge &&
+      c.form % 15 === 14
+    )
       metalArea(s, c, spinRadius, 6, 0);
     if (
       !c.recoil &&
@@ -2903,7 +2995,13 @@ export function step(s, inputs) {
     }
     const v =
       ((builds[c.skin].speed / 100) *
-        (c.channelEnd ? 0.25 : 1) *
+        (c.channelEnd
+          ? 0.25
+          : c.windup
+            ? 0.73
+            : c.recoil && c.fixed
+              ? 0.8
+              : 1) *
         (c.snare ? 0 : 1) *
         (c.stormDrag ? 0.82 : 1) *
         (c.confuse ? -1 : 1) *
@@ -2953,7 +3051,7 @@ export function step(s, inputs) {
     c.x /= d;
     c.y /= d;
     resolveWalls(s, c);
-    if (c.wind && !c.dodge) {
+    if (c.wind && !c.dodge && !c.stun) {
       for (const t of s.cats) {
         if (!t.hp || t.team === c.team || t.dodge || c.swept & (1 << t.seat))
           continue;
@@ -2970,6 +3068,7 @@ export function step(s, inputs) {
         }
       }
     }
+    if (c.stun || c.windup) return;
     contactMove(s, c);
     if (!c.glide) c.bash = false;
     recoverEcho(s, c);
@@ -3146,14 +3245,10 @@ export function step(s, inputs) {
           index === 0 ? (c.skin === 5 ? 24 : 20) : transformed(c) ? 20 : 23;
         if (c.skin === 3 && index === 1 && c.form) slot.lock = slot.total = 48;
         if (magic.type === "leap") c.cd = c.recovery = leapTicks + 1;
-        if (c.skin === 7 && index === 0) {
-          slot.lock = slot.total = 21;
-          c.cd = c.recovery = 13;
-        }
-        if (c.skin === 5 && index === 0) {
-          const stage = (c.chain || 0) + 1;
-          slot.lock = slot.total = [0, 18, 22, 32][stage];
-          c.cd = c.recovery = stage === 1 ? 13 : 16;
+        if (index === 0 && strings[c.skin]) {
+          const move = strings[c.skin][c.chain || 0];
+          slot.lock = slot.total = move[0];
+          c.cd = c.recovery = Math.min(14, move[0] - 3);
         }
         if (index > 0 && !magic.lances) {
           c.recoil = 12;
@@ -3485,16 +3580,23 @@ export function bot(s, i) {
   const away = b.armor && !c.armor;
   // Approach in waves. Melee waits out hostile forms and recovery; ranged circles.
   const melee = !!pounceRange[c.skin],
-    phase = (s.t + i * 83 + (s.seed % 103)) % 300;
-  const exposed = b.stun || b.freeze || b.channelEnd || b.recoil || b.cd > 18;
+    phase = (s.t + i * 83 + (s.seed % 103)) % 360;
+  const exposed = b.freeze || b.channelEnd || (b.cd > 16 && !b.windup);
   const retreat =
     c.fixed &&
     !c.form &&
     ((b.skin === 9 && b.form) ||
       (c.hp < c.max * 0.31 && c.hp < b.hp) ||
-      (c.chain >= 3 && c.slots[0].lock > 25));
+      (c.chain === (c.skin === 9 ? 4 : 3) && c.slots[0].lock > 25));
   const engage =
-    c.form || c.matabi || exposed || phase < 207 || b.hp < b.max * 0.25;
+    c.form ||
+    c.matabi ||
+    c.fury ||
+    c.bash ||
+    exposed ||
+    phase < 214 ||
+    (c.chain && !retreat && d < 5) ||
+    b.hp < b.max * 0.2;
   const targetRange = c.armor
     ? 2
     : retreat
@@ -3502,12 +3604,12 @@ export function bot(s, i) {
       : melee
         ? engage
           ? 2.7
-          : 7.6
+          : 8.6
         : away
           ? 12
-          : [7.1, 7.8, 9.5, 7.8, 8.5, 3, 7.3, 3, 8, 3][c.skin];
+          : [8.5, 8.3, 8.7, 8.1, 9.1, 3, 8, 3, 9.2, 3][c.skin];
   const approach = Math.max(-1, Math.min(1, (d - targetRange) * 0.6));
-  const side = (phase < 150 ? 1 : -1) * (melee ? 0.3 : 0.7);
+  const side = Math.sin((phase * Math.PI) / 180) * (melee ? 0.4 : 0.69);
   let movement =
     d > targetRange + 4
       ? steer(c, x, y, [], s.effects)
@@ -3515,8 +3617,8 @@ export function bot(s, i) {
   if (c.fixed && !melee && !retreat && d < targetRange) {
     // Orbit instead of kiting at full speed forever.
     movement = [
-      (x * approach * 0.48 - y * side) / d,
-      (y * approach * 0.48 + x * side) / d,
+      (x * approach * 0.36 - y * side) / d,
+      (y * approach * 0.36 + x * side) / d,
     ];
   }
   if (
@@ -3531,7 +3633,7 @@ export function bot(s, i) {
     !c.rollCD &&
     d > 8 &&
     d < 12 &&
-    phase < 90
+    (exposed || (c.skin !== 9 && phase < 78))
   )
     return command(rollCode);
   if (c.fixed && retreat) {
@@ -3593,7 +3695,8 @@ export function bot(s, i) {
   )
     return command(meleeCode);
   if (
-    s.t > 300 &&
+    s.t > 420 + i * 52 &&
+    (d < 16 || c.skin === 1 || c.skin === 4) &&
     (c.skin !== 9 || d < 6) &&
     (c.skin !== 7 || (d < 10 && !blockedLane)) &&
     (!c.fixed || !c.cd) &&
@@ -3604,7 +3707,16 @@ export function bot(s, i) {
   )
     return command(10);
   if (c.cd || c.freeze || c.stun || c.lift || c.dodge) return command();
-  if (c.fixed && melee && !engage && d > 5 && !c.matabi) return command();
+  if (
+    c.fixed &&
+    !c.form &&
+    !c.matabi &&
+    !exposed &&
+    ((melee && !engage && d > 5) ||
+      (retreat && d > 5 && phase % 90 < 55) ||
+      (!melee && d > 6 && phase >= 213 && phase < 310))
+  )
+    return command();
   if (c.skin === 7 && c.fixed && c.form) return command();
   if (c.skin === 9 && c.fixed) {
     if (c.form) return command();
@@ -3614,8 +3726,8 @@ export function bot(s, i) {
         s.shots.some((p) => s.cats[p.i].team !== c.team && dist(p) < 6))
     )
       return command(2);
-    if (!c.slots[2].lock && d > 4 && d < 13) return command(3);
-    return command(d < 8 && !blockedLane ? 1 : 0);
+    if (!retreat && !c.slots[2].lock && d > 4 && d < 13) return command(3);
+    return command(d < (retreat ? 4 : 8) && !blockedLane ? 1 : 0);
   }
   if (
     c.fixed &&
@@ -3649,7 +3761,7 @@ export function bot(s, i) {
   // Retry the decision briefly if a basic attack was still recovering.
   const interval = transformed(c)
     ? 32
-    : Math.round(60 + (100 - builds[c.skin].speed) * 0.33);
+    : Math.round((c.fixed ? 72 : 60) + (100 - builds[c.skin].speed) * 0.33);
   const beat = s.t + 13 * i + (s.seed % 23);
   if (beat % interval >= (c.fixed ? 20 : 1)) {
     if (

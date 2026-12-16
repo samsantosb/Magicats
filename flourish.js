@@ -168,7 +168,7 @@ function contactArt(cat, x, y, u, t, me) {
   ctx.lineJoin = "round";
   ctx.lineWidth = 3;
   ctx.strokeStyle = "#372036";
-  if (age < 15) {
+  if (age >= 0 && age < 15) {
     const f = Math.min(1, age / 15);
     const [cx, cy] = screen(cat.impactX, cat.impactY, 1);
     const tone = cat.impactColor;
@@ -200,7 +200,7 @@ function contactArt(cat, x, y, u, t, me) {
 
   for (const n of cat.numbers || []) {
     const dt = t - n.tick;
-    if (dt >= 53) continue;
+    if (dt < 0 || dt >= 53) continue;
     const p = dt / 53,
       mine = n.source === me;
     const side = x > innerWidth - 203 ? -1 : 1;
@@ -231,7 +231,7 @@ function contactArt(cat, x, y, u, t, me) {
     ctx.fillText(digits, 0, 0);
     ctx.restore();
   }
-  if (block < 30) {
+  if (block >= 0 && block < 30) {
     const shield = cat.blockKind === "shield",
       label = shield ? "Escudo " + cat.blockAmount : "Esquiva";
     ctx.globalAlpha = Math.min(1, (30 - block) / 12);
@@ -356,6 +356,28 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
         ctx.fillText(label, x, yy);
         ctx.restore();
       }
+      if (cat.windup) {
+        const a = 1 - cat.windup / cat.prepare;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(1, (screen(0, 1)[1] - screen(0, 0)[1]) / u);
+        ctx.rotate(Math.PI / 2 - cat.strikeAngle);
+        ctx.strokeStyle = cat.glow;
+        ctx.lineCap = "round";
+        for (const sign of [-1, 1]) {
+          ctx.beginPath();
+          const end = sign * meleeHalfAngle;
+          ctx.arc(0, 0, meleeReach * u, end, end * (1 - a), sign > 0);
+          ctx.lineWidth = 3 + 4 * a;
+          ctx.globalAlpha = 0.27 + a * 0.35;
+          ctx.stroke();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = "#fffadd";
+          ctx.stroke();
+          ctx.strokeStyle = cat.glow;
+        }
+        ctx.restore();
+      }
       if (cat.casting) halo(x, y - u, cat.casting * 1.8, cat.glow);
 
       if (cat.moving)
@@ -382,7 +404,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
       ctx.fillText("Errou", mx + u, my);
       ctx.restore();
     }
-    if (mouse && c.hp && !s.end) {
+    if (mouse && c.hp && !c.windup && !s.end) {
       const [x, y] = screen(c.x, c.y),
         ax = mouse.x - c.x,
         ay = mouse.y - c.y;

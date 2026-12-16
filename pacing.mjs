@@ -129,7 +129,7 @@ for (let a = 0; a < names.length; a++)
             const row = records[c.skin];
             if (c.taken && first === undefined) first = s.t;
             if (c.hp) row.alive++;
-            if (c.castTick !== s.t) continue;
+            if (c.castTick !== s.t || c.action === "prepare") continue;
             if (cmds[i][4] === rollCode) {
               rolls++;
               row.rolls++;

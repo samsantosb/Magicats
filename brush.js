@@ -1496,13 +1496,19 @@ export function paintMagic(ctx, s, e, u, sub) {
     (e.type === "crush" && e.swing === 3 && !e.charged)
   ) {
     const rake = e.type === "rake",
-      slam = e.type === "crush";
+      slam = e.type === "crush",
+      thrust = e.type === "sword" && e.swing === 3;
     for (let j = 0; j < 3; j++) {
       const path = curve(34, (k) => {
         const z = Math.min(1, age / 7) * k;
         const a =
-          e.angle + (slam ? 0 : (e.swing % 2 ? 1 : -1) * (z * 2 - 1) * 1.1);
-        const d = r * (1 - j * 0.075) * (slam ? z : 1);
+          e.angle +
+          (thrust
+            ? (j - 1) * 0.1 * (1 - z)
+            : slam
+              ? 0
+              : (e.swing % 2 ? 1 : -1) * (z * 2 - 1) * 1.1);
+        const d = r * (1 - j * 0.075) * (slam || thrust ? z : 1);
         return [
           x + d * sin(a),
           y + d * 0.79 * cos(a) - u * (slam ? 2.2 * (1 - z) : 0.7 + j * 0.25),
@@ -1611,11 +1617,17 @@ export function paintMagic(ctx, s, e, u, sub) {
   if (e.type === "claw") {
     for (let j = -1; j <= 1; j++) {
       const path = curve(22, (k) => {
-        const a = e.angle + meleeHalfAngle * (2 * k - 1);
+        const a =
+          e.angle + (e.swing === 2 ? -1 : 1) * meleeHalfAngle * (2 * k - 1);
         const d = r * (0.78 + j * 0.1 + 0.09 * sin(f * pi));
         return [
           x + sin(a) * d,
-          y + cos(a) * d * 0.79 - u * (0.5 + sin(pi * k) * 0.66),
+          y +
+            cos(a) * d * 0.79 -
+            u *
+              (0.5 +
+                sin(pi * k) * 0.66 +
+                (e.swing === 3 ? j * (2 * k - 1) * 0.8 : (k - 0.5) * 0.5)),
         ];
       });
       stroke(path, u * 0.16 * (1 - f), "#893451");

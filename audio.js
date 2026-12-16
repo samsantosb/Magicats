@@ -192,7 +192,10 @@ export function sounds(s, me, finished) {
     if (c.castTick > old.cast) {
       if (c.skill === 0 && c.action !== "dash") {
         // Short, school-specific notes leave space between rapid attacks.
-        const tone = [420, 196, 988, 147, 698, 92, 523, 233, 1175, 784][c.skin];
+        const melee = [5, 7, 9].includes(c.skin);
+        const tone =
+          [420, 196, 988, 147, 698, 92, 523, 233, 1175, 784][c.skin] *
+          (melee ? (c.windup ? 0.6 : 1 + (c.chain - 1) * 0.12) : 1);
         voice(
           tone,
           tone * ([0, 2, 4, 6, 8].includes(c.skin) ? 1.45 : 0.48),

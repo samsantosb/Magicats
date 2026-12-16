@@ -785,7 +785,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v32-" + code,
+  let id = "magicats-sam-v33-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1633,6 +1633,10 @@ function interpolate({ s, history }, alpha) {
       const old = prev.cats[i];
       return {
         ...c,
+        windup:
+          c.windup && old.windup > c.windup
+            ? mix(old.windup, c.windup)
+            : c.windup,
         glide: old.glide > c.glide ? mix(old.glide, c.glide) : c.glide,
         dodge: old.dodge > c.dodge ? mix(old.dodge, c.dodge) : c.dodge,
         rolling:
@@ -1670,7 +1674,7 @@ function loop(now) {
         link.send({ ping: link.sentAt });
       }
   }
-  acc += Math.min(250, now - last);
+  acc += Math.max(0, Math.min(250, now - last));
   last = now;
   while (acc >= 1000 / 60) {
     if (running) tick();

@@ -40,6 +40,18 @@ Toque E para usar a habilidade da tabela. Segure por 0,22 s e solte para mirar a
 - Blood · Lua rubra — Gotas drenam vida em um anel que se fecha
 - Ice · Granizo — Cristais resfriam numa estrela de gelo
 
+### Combos de perto
+
+Segure M1 e acompanhe o adversário com WASD. Os primeiros golpes que acertam à frente dão um passo curto. O arco luminoso se fecha durante a preparação do último golpe. A direção já está definida nesse ponto. É a hora de rolar para o lado ou interromper o atacante com controle de grupo.
+
+| Mago | Sequência | Preparação final | Empurrão final em campo aberto |
+| --- | --- | --- | --- |
+| Terra | Avanço, retorno e pancada vertical | 0,20 s | 3,6 m |
+| Metal | Dois cortes, estocada e varrida | 0,23 s | 2,65 m |
+| Sangue | Duas garradas e corte cruzado | 0,13 s | 1,05 m |
+
+A recuperação do último golpe vale mesmo quando ele erra. Escudos que absorvem todo o dano do básico também evitam o empurrão. O espantalho fica parado para medir o dano.
+
 ### Técnicas e ultimates
 
 - **Blue** · Alinhe o tsunami para curar um aliado e empurrar o rival com a mesma onda. Chuva de monção — Por 7 s cura o time em 4 HP/s, desacelera rivais e fortalece água, raio e gelo em 25%.
