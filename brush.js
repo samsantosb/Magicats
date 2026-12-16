@@ -141,16 +141,16 @@ function cel(x, y, r, a, draw) {
   });
 }
 const pigments = [
-  "#74edff",
-  "#ffbf42",
-  "#fff2aa",
-  "#ff6b31",
-  "#c277f7",
-  "#91e764",
-  "#ffa952",
-  "#51cdff",
-  "#92ffdc",
-  "#ff4769",
+  "#a4e5f0",
+  "#efbf67",
+  "#fff0b9",
+  "#ff9466",
+  "#c9a4ea",
+  "#abd887",
+  "#e7ad76",
+  "#79c9e3",
+  "#a5e4cb",
+  "#e66c89",
 ];
 const pigment = (e, fallback) =>
   pigments[e.ids?.find((id) => id !== fallback)] ||
@@ -189,6 +189,83 @@ function basalt(x, y, r, a, c, ice = false) {
     }
   });
 }
+// Paint a moving crest along the same normal and span used by the contact test.
+function surge(e, age, u) {
+  const wet = e.type === "tsunami",
+    t = age * 0.17;
+  const rise = Math.min(1, (age + 1) / 7, e.life / 9),
+    dir = sin(e.angle) < 0 ? 1 : -1;
+  const base = curve(28, (k) => screen(...wallPoint(e, k * 2 - 1)));
+  stroke(base, u * 0.88, wet ? "#405d8f52" : "#8b445768");
+  stroke(base, u * 0.55, wet ? "#84dcd9" : "#f58957");
+  for (let j = -6; j <= 6; j++) {
+    const k = (dir * j) / 6,
+      [x, y] = screen(...wallPoint(e, k));
+    const sway = sin(t + j * 0.86),
+      h =
+        u *
+        rise *
+        (0.83 + 0.24 * sway + 0.16 * cos(j * 2.5 - t * 0.43) - 0.21 * k * k);
+    if (wet) {
+      if (j % 3 === 0 || j === -4)
+        cel(x, y, h * 1.33, 0.13 * sway, () => {
+          g.scale(sin(e.angle) < 0 ? -1 : 1, 1);
+          wash(
+            "M-92 6Q-52 -8 -44 -58C-38 -154 76 -145 71 -65Q32 -98 25 -63Q12 -17 73 -5Q5 25 -92 6Z",
+            "#528db7",
+            "#476e96",
+            3,
+          );
+          wash(
+            "M-76 5Q-42 -4 -30 -72Q-11 -131 54 -99C5 -104 -18 -15 49 -7Q3 10 -34 6Q-10 -5 -11 -39Q-34 0 -76 5",
+            "#83d6d7",
+          );
+          wash(
+            "M-69 -10Q-53 -25 -46 -64C-32 -138 56 -157 76 -69Q61 -82 50 -73Q43 -93 21 -78Q23 -100 -5 -88Q-18 -88 -22 -62L-35 -53Q-35 -29 -69 -10",
+            "#edffef",
+          );
+          wash("M-45 -5Q-15 -9 -9 -54Q-5 -8 -45 -5", paper);
+        });
+      else {
+        puff(x, y - h * 0.3, u * rise * 0.43, "#bfefe8bc", sway);
+        swirl(
+          x,
+          y - h * 0.27,
+          u * 0.37,
+          0.61,
+          t * 0.67 + j,
+          u * 0.066,
+          paper,
+          3.1,
+        );
+      }
+      if (j === 3 || j === -3) koi(x, y - h * 0.65, u * 0.95 * rise, t + j);
+    } else {
+      flameCrest(x, y - h * 0.98, h * 0.85, pi / 2 + 0.15 * sway, t + j);
+      flameCrest(
+        x + u * 0.17,
+        y - h * 0.47,
+        h * 0.42,
+        pi / 2 - 0.24 * sway,
+        t * 1.4 - j,
+      );
+    }
+    const f = (age * 0.036 + (j + 6) * 0.39) % 1;
+    const px = x + u * (0.31 * sin(j + t) + 0.37 * f),
+      py = y - h * (1.11 + f);
+    if (wet)
+      oval(
+        px,
+        py,
+        h * 0.115 * sin(f * pi),
+        h * 0.18 * sin(f * pi),
+        paper,
+        sway,
+      );
+    else cherryPetal(px, py, h * 0.21 * sin(f * pi), t + j, sway, "#ffdc94");
+  }
+  stroke(base, u * 0.085, paper);
+}
 function wall(e, age, u) {
   const c = pigment(e, 6),
     ice = e.ids?.includes(0);
@@ -207,6 +284,19 @@ function wall(e, age, u) {
     const h =
       u * (0.78 + 0.12 * cos(j * 2.56) + 0.08 * (1 - Math.abs(k))) * rise;
     oval(px, py, u * 0.53 * rise, u * 0.28 * rise, "#40284766");
+    if (e.ids?.includes(5)) {
+      for (const side of [-1, 1]) {
+        const stem = curve(14, (l) => [
+          px + side * h * 0.45 * sin(l * 4 + age * 0.05),
+          py - h * l * 1.67,
+        ]);
+        stroke(stem, h * 0.19, "#5c6150", 0.68);
+        stroke(stem, h * 0.118, "#99be68");
+        petal(...stem[9], h * 0.53, side * 0.76, "#b6db80");
+        sakura(...stem[14], h * 0.34, tau * k + age * 0.01, rise);
+      }
+      continue;
+    }
     basalt(px, py, h, k * 0.08, c, ice);
     const damage = 1 - e.hp / e.maxHP;
     if (damage > 0 && Math.abs(j) <= Math.ceil(half * damage)) {
@@ -382,13 +472,13 @@ function flameCrest(x, y, r, a, t) {
     g.scale(1, 1 + 0.15 * cos(t));
     wash(
       "M-160 14Q-96 34 -86 -19Q-97 -54 -153 -69Q-66 -78 -25 -45Q-10 -64 -57 -95Q36 -89 68 -45C125 16 53 98 -23 64Q-67 43 -93 74Q-85 39 -36 43Q-62 20 -160 14",
-      "#f05127",
-      "#a53437",
+      "#e7664a",
+      "#99404c",
       5,
     );
     wash(
       "M-115 -59Q-15 -43 -30 -7Q11 -17 4 -56C99 -17 58 62 -10 37Q-54 17 -92 25Q-12 6 -115 -59",
-      "#ffa326",
+      "#ffb75e",
     );
     wash("M-44 -25C18 10 30 -44 46 0Q45 47 -44 -25", paper);
   });
@@ -421,8 +511,8 @@ function torrent(e, u, age) {
         u * 0.07 * sin(((k * L) / u) * 1.9 - t),
       ]);
       stroke(path, width * 1.6, c + "55", 0.3);
-      stroke(path, width, dark ? "#37184d" : "#f5a548", 0.22);
-      stroke(path, width * 0.62, dark ? "#7b35a7" : paper, 0.12);
+      stroke(path, width, dark ? "#47345c" : "#e4a35c", 0.22);
+      stroke(path, width * 0.62, dark ? "#9060aa" : paper, 0.12);
       for (let j = 0; j < 3; j++) {
         const ribbon = curve(n, (k) => [
           k * L,
@@ -882,14 +972,27 @@ function wave(e, x, y, r, u, f, t, actor) {
       len = Math.hypot(ex - x, ey - y);
     if (len < 0.05 * u) return;
     local(x, y, Math.atan2(ey - y, ex - x), () => {
-      for (let j = -2; j <= 2; j++) {
-        const path = curve(20, (k) => [
+      const tint = pigments[affinity[actor.skin]];
+      g.globalAlpha *= 1 - f * f;
+      for (const side of [-1, 1]) {
+        const path = curve(25, (k) => [
           len * k,
-          u * (j * 0.38 + 0.25 * sin(t + k * 7 + j)) * sin(pi * k),
+          side * u * (0.4 + 0.27 * sin(k * 6 - t)) * sin(pi * k),
         ]);
-        stroke(path, u * 0.15, c);
-        stroke(path, u * 0.06, paper);
-        petal(...path[16], u * 0.28, t + j, paper);
+        stroke(path, u * 0.58, tint + "66");
+        stroke(path, u * 0.23, tint);
+        stroke(path.slice(5, 22), u * 0.065, paper);
+        for (let j = 0; j < 3; j++) {
+          const [a, b] = path[4 + j * 8];
+          const h = b + side * u * f * (0.72 + j * 0.14),
+            w = u * (0.13 + 0.11 * sin(f * pi));
+          if (actor.skin === 0) koi(a, h, u * 0.56, t + side * j);
+          else if (actor.skin === 1) flameCrest(a, h, w, 0, t + j);
+          else if (actor.skin === 4) swift(a, h, w * 1.55, 0, t + j);
+          else if (actor.skin === 8) shard(a, h, w * 1.6, pi + t, tint);
+          else if (actor.skin === 3) nightWings(a, h, w * 0.69, t + j);
+          else cherryPetal(a, h, w, t + j, cos(j + t), tint);
+        }
       }
     });
     return;
@@ -951,6 +1054,17 @@ export function projectile(ctx, p, u, time) {
       }
     }
     if (p.type === "fireball") {
+      if (p.infused) {
+        for (const side of [-1, 1])
+          flameCrest(
+            -u * 0.63,
+            u * side * 0.41,
+            u * 0.71,
+            side * -0.44,
+            t + side,
+          );
+        starBloom(0, 0, u * 0.92);
+      }
       fire(0, 0, u * 0.52, 0, t);
       flameCrest(0, 0, u * 0.69, 0, t * 0.52);
     } else if (p.type === "orb" && p.ids[0] === 6) {
@@ -963,6 +1077,9 @@ export function projectile(ctx, p, u, time) {
           pi,
           "#e7a767",
         );
+    } else if (p.type === "shards" && p.ids[0] === 8) {
+      swift(0, 0, u * 0.55, 0, t);
+      swirl(0, 0, u * 0.59, 0.45, t * 0.3, u * 0.056, paper, 3.6);
     } else if (p.type === "shards") {
       shard(0, 0, u * 0.69, pi, "#3baced");
       shard(-u * 0.21, u * 0.08, u * 0.36, pi + 0.45, "#80ffff");
@@ -1007,7 +1124,22 @@ export function paintMagic(ctx, s, e, u, sub) {
     torrent(e, u, age);
   if (areas.includes(e.type) && !["sphere", "void"].includes(e.type))
     fieldArt(e, age, u);
+  if (e.type === "flower") {
+    const open = sin(pi * f);
+    for (let j = 0; j < 5; j++) {
+      const a = (tau * j) / 5 + f * 0.4;
+      sakura(
+        x + r * 0.68 * cos(a),
+        y + r * 0.48 * sin(a),
+        u * 0.54 * open,
+        a,
+        open,
+      );
+    }
+    sakura(x, y - u * 0.59 * open, u * 0.91 * open, t * 0.21, open);
+  }
   if (e.type === "wall") wall(e, age, u);
+  if (["tsunami", "firewall"].includes(e.type)) surge(e, age, u);
   if (e.type === "clash") {
     scatter(x, y - u * 0.6, r, f, [
       colors.indexOf(e.color),
@@ -1036,8 +1168,8 @@ export function paintMagic(ctx, s, e, u, sub) {
           y + cos(a) * d * 0.79 - u * (0.5 + sin(pi * k) * 0.66),
         ];
       });
-      stroke(path, u * 0.16 * (1 - f), "#821638");
-      stroke(path, u * 0.105 * (1 - f), "#ff547a");
+      stroke(path, u * 0.16 * (1 - f), "#893451");
+      stroke(path, u * 0.105 * (1 - f), "#eb7390");
       stroke(path, u * 0.034 * (1 - f), paper);
       petal(
         ...path[Math.min(22, Math.floor(22 * Math.sqrt(f)))],
@@ -1111,7 +1243,7 @@ export function paintMagic(ctx, s, e, u, sub) {
         y + cos(a) * r * 0.62,
         u * 0.6 * sin(pi * f),
         0.5 * sin(a),
-        "#ffbe4e",
+        "#efbd74",
       );
     }
     for (let j = 0; j < 4; j++) {
@@ -1120,7 +1252,7 @@ export function paintMagic(ctx, s, e, u, sub) {
           d = r * (1 - j * 0.09);
         return [x + sin(a) * d, y + cos(a) * d * 0.79 - u * 0.4 * sin(pi * k)];
       });
-      stroke(path, u * (0.16 - j * 0.023), j % 2 ? paper : "#ff9e28");
+      stroke(path, u * (0.16 - j * 0.023), j % 2 ? paper : "#eaaa57");
     }
     for (let j = 0; j < 9; j++) {
       const a = e.angle + (j - 4) * 0.255,
@@ -1674,8 +1806,16 @@ function homing(s, e, age, u) {
 // A short brush flourish anchored to the caster. Petals fan forward on
 // attacks, circle on protection and lift off the ground on ultimates.
 function castBloom(c, x, y, u, sub) {
-  if (!c.casting || c.skill == null) return;
-  const phase = Math.min(1, (19 - c.casting + sub) / 19);
+  const life = [13, 23, 29, 35, 54][c.skill];
+  if (
+    !life ||
+    !Number.isFinite(sub) ||
+    sub < 0 ||
+    sub >= life ||
+    (c.action === "dash" && !c.casting)
+  )
+    return;
+  const phase = sub / life;
   const lift = Math.sin(phase * pi);
   const id = affinity[c.skin],
     ink = pigments[id];
@@ -1687,6 +1827,30 @@ function castBloom(c, x, y, u, sub) {
   const radius =
     u * (0.46 + (c.skill === 4 ? 2.18 : 1.08) * (1 - (1 - phase) ** 3));
   const turn = phase * 1.6;
+  const sweep = curve(22, (k) => {
+    const a = facing + (k - 0.5) * (ring ? 4.9 : 1.95) + turn - 0.72;
+    const d = radius * (0.66 + 0.23 * k + 0.12 * sin(k * pi));
+    return [x + cos(a) * d, y + 0.63 * sin(a) * d - u * phase * 0.46];
+  });
+  stroke(sweep, u * 0.34, ink + "4a");
+  stroke(sweep, u * 0.12, ink);
+  stroke(sweep.slice(6, 19), u * 0.052, paper);
+  if (c.skill > 0) {
+    for (let j = 0; j < 4; j++) {
+      const [a, b] = sweep[3 + 5 * j];
+      const size = u * (0.1 + 0.19 * lift);
+      if (id === 5) sakura(a, b, size * 1.6, turn + j, lift);
+      else
+        cherryPetal(
+          a,
+          b + u * phase * 0.5,
+          size,
+          turn * 2 + j,
+          sin(turn * 3 + j),
+          j % 2 ? paper : ink,
+        );
+    }
+  }
   for (let j = 0; j < count; j++) {
     const a =
       facing +
@@ -1752,7 +1916,7 @@ export function accents(ctx, s, u, sub) {
   for (const c of s.cats) {
     if (!c.hp) continue;
     const [x, y] = screen(c.x, c.y, 1);
-    castBloom(c, x, y, u, sub);
+    castBloom(c, x, y, u, s.t + sub - c.castTick);
     incarnation(c, u, c.armor ? s.t + sub : sub);
     if (c.reactionTime > 20) {
       const f = 1 - c.reactionTime / 40;
@@ -1778,10 +1942,34 @@ export function accents(ctx, s, u, sub) {
           -pi / 2,
           s.t * 0.3 + j,
         );
+    if (c.eclipse) nightWings(x, y - u * 1.32, u * 0.36, s.t * 0.14);
+    if (c.rime)
+      for (let j = 0; j < c.rimeCount; j++)
+        shard(
+          x + (j - 0.5) * u * 0.87,
+          y - u * 1.3,
+          u * 0.35,
+          pi / 2,
+          "#bcf5ff",
+        );
     if (c.wet) swirl(x, y + u * 0.48, u * 0.74, 0.4, s.t * 0.11, 2, "#50dafa");
     if (c.guard || c.freeze) {
       const t = (s.t + sub) * 0.071;
-      if (c.freeze || !c.waterVeil) {
+      cel(x, y + u * 0.05, u * (1.18 + 0.035 * sin(t)), 0, () => {
+        wash(
+          "M-99 -8A99 99 0 1 0 99 -8Q86 69 22 72Q-64 79 -99 -8",
+          "#6776ad54",
+        );
+        wash(
+          "M-99 0A99 99 0 1 0 99 0A99 99 0 1 0 -99 0",
+          (c.wardColor || "#94ddf6") + "18",
+          paper + "ad",
+          2.7,
+        );
+        wash("M-90 -20Q-80 -80 -24 -87Q-66 -62 -71 -32Z", paper + "c4");
+        wash("M17 91Q84 80 88 20Q72 71 17 91", paper);
+      });
+      if (c.freeze || c.skin === 5 || c.skin === 8) {
         for (let j = 0; j < 5; j++) {
           const a = t + (j * tau) / 5;
           basalt(
@@ -1790,10 +1978,10 @@ export function accents(ctx, s, u, sub) {
             u * 0.34,
             0.2 * cos(a),
             c.wardColor || "#ffbe5a",
-            !!c.freeze,
+            !!c.freeze || c.skin === 8,
           );
         }
-      } else koi(x, y, 1.18 * u, t);
+      } else if (c.waterVeil) koi(x, y, 1.18 * u, t);
       swirl(x, y, u * 1.13, 0.64, t, u * 0.05, paper);
     }
     if (c.hit)
@@ -1812,5 +2000,140 @@ export function accents(ctx, s, u, sub) {
       stroke(path, 0.15 * u * sin(f * pi), c.glow);
       stroke(path, 0.064 * u * sin(f * pi), paper);
     }
+  }
+}
+// Split tips, a cool fold and a narrow rim of reflected sunlight.
+function cherryPetal(x, y, r, a, fold, blush = "#ffc2cd") {
+  cel(x, y, r, a, () => {
+    g.scale(1, 0.23 + 0.77 * Math.abs(fold));
+    wash(
+      "M-92 0C-48 -50 28 -91 92 -34Q103 -17 73 -4L99 13C67 65 3 61 -92 0Z",
+      blush,
+      "#98546c88",
+      5,
+    );
+    wash(
+      "M-92 0Q-4 17 74 -5L98 13Q44 77 -92 0",
+      fold < 0 ? "#dd839e" : "#f198ac",
+    );
+    wash("M-67 -8Q11 -79 78 -38Q4 -52 -67 -8", paper);
+    wash("M-81 0Q-25 -9 37 -3Q-30 -4 -81 0", "#fff2de");
+  });
+}
+function sakura(x, y, r, a, open) {
+  if (r < 1) return;
+  local(x, y, a, () => {
+    g.scale(1, 0.68 + 0.3 * open);
+    for (let j = 0; j < 5; j++) {
+      const b = (tau * j) / 5,
+        d = r * 0.47 * open;
+      cherryPetal(
+        cos(b) * d,
+        sin(b) * d,
+        r * (0.35 + 0.28 * open),
+        b,
+        0.45 + 0.52 * open,
+        j % 2 ? "#ffdfdb" : "#fff1df",
+      );
+    }
+    oval(0, 0, r * 0.21, r * 0.21, "#b95972");
+    for (let j = 0; j < 5; j++)
+      oval(
+        r * 0.16 * cos(j * 1.257),
+        r * 0.16 * sin(j * 1.257),
+        r * 0.06,
+        r * 0.064,
+        "#ffe8a4",
+      );
+  });
+}
+// The blossom bough sits in front of the sky, behind the selection panel.
+let branchLayer;
+function bough(time) {
+  const k = Math.min(innerWidth * 0.25, innerHeight * 0.4) / 720;
+  if (!branchLayer) {
+    branchLayer = document.createElement("canvas");
+    branchLayer.width = 820;
+    branchLayer.height = 450;
+    const target = g;
+    g = branchLayer.getContext("2d");
+    paintBough(0);
+    g = target;
+  }
+  local(innerWidth, 0, 0.013 * sin(time * 0.92), () =>
+    g.drawImage(branchLayer, -800 * k, -36 * k, 820 * k, 450 * k),
+  );
+}
+function paintBough(time) {
+  cel(800, 36, 720, 0, () => {
+    wash(
+      "M12 4Q-10 13 -31 12L-49 25Q-72 35 -107 32Q-69 30 -54 23L-35 8L-3 -3Z",
+      "#684554",
+      "#563846",
+      1,
+    );
+    wash("M-5 3L-32 10L-53 25L-34 7Z", "#ba806f");
+    wash(
+      "M-30 9Q-53 1 -75 8Q-86 13 -96 9Q-83 11 -76 6Q-52 -1 -27 7Z",
+      "#6e4d55",
+    );
+    wash("M-17 9Q-18 38 -42 51Q-22 36 -21 8Z", "#684554");
+    for (const [x, y, n] of [
+      [-13, 9, 10],
+      [-32, 10, 7],
+      [-47, 25, 6],
+      [-72, 30, 5],
+      [-91, 32, 4],
+      [-65, 6, 6],
+      [-82, 10, 4],
+      [-24, 36, 6],
+      [-38, 49, 3],
+    ]) {
+      for (let j = n; j >= 0; j--) {
+        const a = j * 2.4 + x,
+          d = 2.9 * Math.sqrt(j);
+        const px = x + d * cos(a),
+          py = y + d * sin(a) + 0.48 * sin(x + time * 1.33);
+        if (j % 4 === 2) petal(px, py, 5, a + 0.24 * sin(time + j), "#6c8a79");
+        else
+          sakura(
+            px,
+            py,
+            3.7 + (j % 3) * 0.95,
+            a + 0.07 * sin(time + j),
+            0.83 + 0.14 * cos(a),
+          );
+      }
+    }
+  });
+}
+export function cherryWind(ctx, t, menu, season) {
+  g = ctx;
+  if (menu) bough(t);
+  const amount = menu ? 39 : season === 0 ? 32 : 10;
+  for (let i = 0; i < amount; i++) {
+    const z = 0.5 + 0.5 * cos(i * 7.3),
+      phase = i + t * (0.74 + z * 0.34);
+    const y =
+      ((i * 0.382 + t * (0.024 + 0.032 * z)) % 1) * (innerHeight + 60) - 30;
+    const x =
+      ((i * 0.619 + t * (0.016 + z * 0.01)) % 1) * (innerWidth + 180) -
+      90 +
+      48 * sin(phase) +
+      17 * cos(phase * 2.1);
+    if (menu && x < innerWidth * 0.45) continue;
+    const r = (2.4 + z * z * 5.6) * (menu ? 1.36 : 1);
+    g.save();
+    g.globalAlpha =
+      (menu ? 0.94 : 0.76) * Math.min(1, Math.max(0, (innerHeight - y) / 85));
+    cherryPetal(
+      x,
+      y,
+      r,
+      0.28 + sin(phase) * 0.9 + phase * 0.22,
+      cos(phase * 1.72),
+      i % 2 ? "#ffe1d9" : "#ffc4d5",
+    );
+    g.restore();
   }
 }

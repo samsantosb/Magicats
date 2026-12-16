@@ -160,7 +160,20 @@ export function sounds(s, me, finished) {
     const old = seen[i] ?? { cast: -1, hits: 0, pickups: 0 };
     const pan = Math.max(-0.85, Math.min(0.85, (c.x - s.cats[me].x) / 18));
     if (c.castTick > old.cast) {
-      cast(c.action, pan);
+      if (c.skill === 0 && c.action !== "dash") {
+        // Short, school-specific notes leave space between rapid attacks.
+        const tone = [420, 196, 988, 147, 698, 92, 523, 233, 1175][c.skin];
+        voice(
+          tone,
+          tone * ([0, 2, 4, 6, 8].includes(c.skin) ? 1.45 : 0.48),
+          0.125,
+          0.095,
+          "triangle",
+          0,
+          pan,
+        );
+        voice(tone * 2, tone * 0.74, 0.11, 0.09, "noise", 0.015, pan);
+      } else cast(c.action, pan);
       old.cast = c.castTick;
     }
     if (c.hits > old.hits) {

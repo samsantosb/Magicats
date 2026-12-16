@@ -579,22 +579,131 @@ function cat(g, id, kind = 0) {
   const headEnd = g.children.length;
   const rod = group(g, -0.62, 0.54, 0.23);
   rod.rotation.z = 0.16;
-  disc(rod, "#79453c", 0.19, 0.045, 1.46, 1, 8);
-  disc(rod, trim, 0.87, 0.08, 0.175, 0.8, 8);
-  shape(rod, trim, 0, 1.13, 0, 0.212, 0.248, 0.212, "ring", 0.102);
-  shape(rod, gem, 0, 1.13, 0, 0.119, 0.185, 0.12, "rock");
-  for (let j = 0; j < id; j++)
-    shape(
+  // Each school carries a different silhouette. The grip remains the pivot.
+  const ornament = (...args) => shape(rod, ...args);
+  if (id !== 7 && id !== 4) {
+    disc(
       rod,
-      trim,
-      (j % 2 ? 1 : -1) * 0.206,
-      1.16 + Math.floor(j / 2) * 0.11,
-      0,
-      0.065,
-      0.095,
-      0.05,
-      "rock",
+      id === 8 ? "#8bc3cf" : "#774856",
+      0.16,
+      0.042,
+      id === 5 ? 1.22 : 1.43,
+      1,
+      10,
     );
+    disc(rod, trim, 0.8, 0.072, 0.16, 0.84, 12);
+  }
+  if (id === 0) {
+    ornament(trim, 0, 1.13, 0, 0.23, 0.255, 0.21, "ring", 0.11);
+    ornament(gem, 0, 1.1, 0, 0.122, 0.185, 0.12, "rock");
+    for (const side of [-1, 1])
+      ornament("#9dedee", side * 0.114, 1.47, 0, 0.08, 0.19, 0.052).rotation.z =
+        -side * 0.74;
+  } else if (id === 1) {
+    disc(rod, gold, 0.93, 0.24, 0.26, 0.38, 8).rotation.z = Math.PI;
+    for (let j = -1; j <= 1; j++)
+      ornament(
+        j ? "#ff8554" : "!#ffe19a",
+        j * 0.124,
+        1.19,
+        0,
+        0.13,
+        j ? 0.39 : 0.64,
+        0.13,
+        "cone",
+      ).rotation.z = -j * 0.31;
+  } else if (id === 2) {
+    ornament(trim, 0, 1.14, 0, 0.26, 0.26, 0.2, "ring", 0.1);
+    for (let j = 0; j < 8; j++) {
+      const a = (j * Math.PI) / 4;
+      ornament(
+        "#ffd678",
+        Math.sin(a) * 0.29,
+        1.14 + Math.cos(a) * 0.29,
+        0,
+        0.054,
+        j % 2 ? 0.096 : 0.173,
+        0.058,
+        "rock",
+      ).rotation.z = -a;
+    }
+    ornament(gem, 0, 1.14, 0, 0.155, 0.155, 0.155);
+  } else if (id === 3) {
+    for (let j = -5; j <= 5; j++) {
+      const a = j * 0.405,
+        r = 0.104 - Math.abs(j) * 0.013;
+      ornament(
+        j % 2 ? "#604077" : "#ae83bd",
+        -0.25 * Math.cos(a),
+        1.15 + 0.25 * Math.sin(a),
+        0,
+        r,
+        r,
+        r,
+        "rock",
+      );
+    }
+    ornament(gem, 0.034, 1.15, 0.035, 0.09, 0.16, 0.09, "rock");
+  } else if (id === 4) {
+    for (let j = -3; j <= 3; j++) {
+      const a = j * 0.37;
+      ornament(
+        j % 2 ? "#9fdbca" : "#fff2cb",
+        Math.sin(a) * 0.45,
+        0.06 + Math.cos(a) * 0.45,
+        0,
+        0.114,
+        0.49,
+        0.064,
+      ).rotation.z = -a;
+    }
+    ornament(trim, 0, 0.06, 0.04, 0.1, 0.11, 0.08);
+  } else if (id === 5) {
+    ornament("#634051", 0, 0.97, 0, 0.44, 0.29, 0.24, "rock");
+    for (const side of [-1, 1])
+      ornament("#d08a60", side * 0.314, 0.97, 0, 0.17, 0.31, 0.27, "rock");
+    ornament(trim, 0, 0.97, 0.23, 0.18, 0.18, 0.06, "rock");
+  } else if (id === 6) {
+    for (let j = 0; j < 5; j++) {
+      const a = j * Math.PI * 0.4;
+      ornament(
+        j % 2 ? "#ffc1c7" : "#fff1dc",
+        Math.sin(a) * 0.18,
+        1.11 + Math.cos(a) * 0.18,
+        0,
+        0.133,
+        0.195,
+        0.071,
+      ).rotation.z = -a;
+    }
+    ornament(gold, 0, 1.11, 0.062, 0.115, 0.115, 0.08);
+    ornament("#8bc57d", -0.15, 0.74, 0, 0.095, 0.24, 0.058).rotation.z = 0.98;
+  } else if (id === 7) {
+    for (const j of [-1, 0, 1])
+      ornament(
+        j ? "#bb425f" : "#ffe3bc",
+        j * 0.143,
+        0.19,
+        0.24,
+        0.091,
+        0.095,
+        0.46,
+        "rock",
+      ).rotation.x = -0.51;
+    ornament("#65243e", 0, 0.08, -0.01, 0.27, 0.19, 0.23);
+  } else {
+    for (const j of [-1, 0, 1])
+      ornament(
+        j ? "#77bddb" : "#d2ffff",
+        j * 0.13,
+        1.13,
+        0,
+        0.097,
+        j ? 0.3 : 0.54,
+        0.096,
+        "rock",
+      ).rotation.z = -j * 0.53;
+  }
   const decorate = (...a) => shape(hat, ...a);
   const wings = [];
   if (id === 0) {
@@ -892,7 +1001,15 @@ function cat(g, id, kind = 0) {
           (j ? 1 : -1) * (0.15 * Math.sin(time * 5) + lift * 0.5)),
     );
     hat.rotation.z = -0.06 + 0.052 * Math.sin(time * 2) + run * stride * 0.11;
-    rod.rotation.x = 0.13 * Math.sin(time * 3.4) + lift * 1.12;
+    const beat = Math.sin(phase * Math.PI * 2) * lift;
+    rod.rotation.x =
+      0.13 * Math.sin(time * 3.4) +
+      lift * [0.73, 1.24, 0.24, 0.85, 0.34, 1.61, 0.59, 0.18, 0.94][id];
+    rod.rotation.z +=
+      beat * [0.48, 0.14, 0.24, -0.41, 0.92, 0.23, 0.55, -0.8, 0.12][id];
+    head.rotation.z +=
+      beat * [0.07, 0.13, 0.04, -0.1, 0.12, 0.05, 0.15, 0.19, -0.04][id];
+    tail.rotation.z += beat * 0.21;
     rod.position.y = 0.54 + lift * 0.31;
     g.rotation.x = run * lean - lift * 0.24 + hit * 0.13;
     g.rotation.z = run * stride * 0.079 + 0.024 * Math.sin(time * 2);
@@ -908,7 +1025,7 @@ function cat(g, id, kind = 0) {
       0.042 +
       0.036 * Math.sin(time * 3) +
       run * bounce * Math.abs(stride) +
-      lift * 0.17 +
+      lift * [0.12, 0.16, 0.24, 0.08, 0.28, 0.035, 0.17, 0.09, 0.055][id] +
       hit * 0.22;
   };
 }
@@ -928,7 +1045,7 @@ const field = new T.Mesh(
   new T.MeshBasicMaterial({ map: ground }),
 );
 // Repaint foliage using its original luminance, preserving the illustrated shadows.
-const foliage = { value: new T.Vector2() };
+const foliage = { value: new T.Vector3() };
 const breeze = { value: 0 };
 function landscape(shader) {
   seasonal(shader);
@@ -945,7 +1062,13 @@ function landscape(shader) {
  float fleck=sin(garden.x*3.8+sin(garden.y*6.+drift))+sin(garden.y*4.2+sin(garden.x*5.-drift));
  float cloud=smoothstep(.3,1.41,canopy+fleck*.15);
  float rays=smoothstep(1.45,1.95,canopy+fleck*.54);
- diffuseColor.rgb*=mix(vec3(.68,.79,.88),vec3(1.14,1.06,.89),cloud);
+ vec3 groundPaint=diffuseColor.rgb;
+ float value=dot(groundPaint,vec3(.25,.65,.10));
+ float green=smoothstep(.01,.20,groundPaint.g-groundPaint.b);
+ groundPaint=mix(groundPaint,mix(vec3(.045,.09,.105),vec3(.93,1.,.61),value),green*.43);
+ vec3 shadeInk=groundPaint*vec3(.65,.78,.92)+vec3(.044,.026,.066);
+ vec3 sunInk=groundPaint*vec3(1.08,1.01,.88)+vec3(.066,.039,.019);
+ diffuseColor.rgb=mix(shadeInk,sunInk,.21+.79*cloud);
  diffuseColor.rgb+=vec3(.12,.082,.025)*rays*diffuseColor.g;
  `,
     );
@@ -953,12 +1076,19 @@ function landscape(shader) {
 function seasonal(shader) {
   shader.uniforms.foliage = foliage;
   shader.fragmentShader =
-    "uniform vec2 foliage;\n" +
+    "uniform vec3 foliage;\n" +
     shader.fragmentShader.replace(
       "#include <map_fragment>",
       `
  #include <map_fragment>
  float lightness=dot(diffuseColor.rgb,vec3(.27,.61,.12));
+ #ifdef CHERRY
+ // Keep the value structure of the painted canopy, including its dark branches.
+ float buds=smoothstep(.027,.185,lightness)*smoothstep(.616,.77,vMapUv.y);
+ vec3 rose=mix(vec3(.26,.11,.20),vec3(1.19,.72,.68),smoothstep(.045,.68,lightness));
+ rose+=vec3(.18,.23,.16)*smoothstep(.60,.94,lightness);
+ diffuseColor.rgb=mix(diffuseColor.rgb,rose,buds*(.74+.24*foliage.z));
+ #endif
  float leaf=smoothstep(-.06,.2,diffuseColor.g-diffuseColor.b);
  vec3 ochre=vec3(1.66,.69,.22)*lightness;
  diffuseColor.rgb=mix(diffuseColor.rgb,ochre,leaf*foliage.x*.78);
@@ -976,9 +1106,9 @@ function shade(parent, r) {
   const o = new T.Mesh(
     new T.CircleGeometry(r, 24),
     new T.MeshBasicMaterial({
-      color: 0x183738,
+      color: 0x382a4c,
       transparent: true,
-      opacity: 0.26,
+      opacity: 0.33,
       depthWrite: false,
     }),
   );
@@ -1031,6 +1161,7 @@ function tree(x, z, h, orange) {
   g.scale.set(h * 1.33, h * 1.33, 1);
   const offset = h * 0.53;
   g.position.set(variety === 1 ? h * 0.12 : 0, offset * 0.614, -offset * 0.79);
+  if (orange) g.material.defines = { CHERRY: 1 };
   g.material.onBeforeCompile = seasonal;
   base.add(g);
   grove.push(g);
@@ -1243,7 +1374,6 @@ export function arena(s, me, looks) {
   follow = me;
   actors.children.forEach((a) => {
     a.children[1].material.dispose();
-    a.children[2].material.dispose();
   });
   actors.traverse((o) => {
     if (o.isInstancedMesh) o.dispose();
@@ -1373,13 +1503,6 @@ export function arena(s, me, looks) {
     }
     a.children[0].scale.setScalar(0.94);
     shade(a, 0.79);
-    const bubble = shape(a, "!#ffffff", 0, 1, 0, 1.22, 1.55, 1.22);
-    bubble.material = new T.MeshBasicMaterial({
-      color: 0x73edff,
-      transparent: true,
-      opacity: 0.35,
-      wireframe: true,
-    });
     ring(
       a,
       i === me
@@ -1428,7 +1551,7 @@ export function draw(s, time) {
     const weight = (i) =>
       (season === i ? mix : 0) +
       (s.t >= seasonTicks && (season + 3) % 4 === i ? 1 - mix : 0);
-    foliage.value.set(weight(2), weight(3));
+    foliage.value.set(weight(2), weight(3), weight(0));
     field.material.color.multiply(tint);
     blades.material.color.copy(field.material.color);
     meadow.material.color.copy(field.material.color);
@@ -1463,8 +1586,7 @@ export function draw(s, time) {
       a.userData.run =
         (a.userData.run || 0) * (1 - blend) + Number(!!c.moving) * blend;
       a.visible = !!c.hp;
-      a.children[2].visible = !!(c.guard || c.freeze);
-      a.children[2].material.color.set(c.freeze ? "#ffffff" : "#6a75ff");
+
       const body = a.children[0],
         delta = c.angle - body.rotation.y;
       body.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * blend;
@@ -1479,10 +1601,13 @@ export function draw(s, time) {
         mantle.scale.setScalar(Math.max(0.001, f));
         body.scale.setScalar(0.94 + f * (c.skin === 5 ? 0.32 : 0.16));
       }
+      const attackTicks =
+        c.skill === 0 ? Math.min(19, c.slots[0].total || 19) : 19;
+      const castPose = 19 * Math.max(0, 1 - (19 - c.casting) / attackTicks);
       body.userData.animate(
         time + i,
         a.userData.run,
-        c.casting,
+        castPose,
         (a.userData.impact =
           (a.userData.impact || 0) * (1 - blend) + blend * (c.hit / 8)),
       );
@@ -1500,9 +1625,11 @@ export function draw(s, time) {
             vault * (c.glide && [0, 6, 8].includes(c.skin) ? -0.28 : 0.3);
           body.rotation.z += vault * (c.skin === 4 ? 0.46 : -0.12);
         }
-        if (c.casting && (c.action === "claw" || c.action === "crush")) {
-          const swing = 1 - c.casting / 19;
-          body.rotation.y += Math.sin(swing * Math.PI * 2) * 0.63;
+        if (castPose && (c.action === "claw" || c.action === "crush")) {
+          const swing = 1 - castPose / 19;
+          body.rotation.y =
+            c.angle +
+            Math.sin(swing * Math.PI * 2) * (c.skin === 7 ? 0.84 : 0.55);
           body.rotation.x += Math.sin(swing * Math.PI) * 0.26;
         }
         if (c.rolling) {

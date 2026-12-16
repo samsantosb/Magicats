@@ -51,13 +51,14 @@ export function gouache(shader) {
  float wash=texture2D(brushPaper,posInk*.19+vec2(.13,.73)).r-.5;
  float rimLight=max(normal.z,0.);
  float lightInk=dot(normal,normalize(vec3(-.46,.78,.56)))+.13*wash+.065*dry;
- vec3 shade=mix(vec3(.46,.38,.57),vec3(.84,.69,.75),smoothstep(-.46,-.09,lightInk));
+ vec3 shade=mix(vec3(.49,.42,.62),vec3(.87,.72,.81),smoothstep(-.46,-.09,lightInk));
  shade=mix(shade,vec3(1.13,1.01,.86),smoothstep(.06,.43,lightInk));
  vec3 paint=diffuseColor.rgb*shade*(1.+.31*dry+.23*wash);
+ paint+=vec3(.034,.023,.055)*(1.-smoothstep(-.24,.54,lightInk));
  paint+=vec3(.105,.065,.032)*smoothstep(.68,1.02,lightInk);
  paint+=vec3(.12,.06,.026)*(1.-smoothstep(.12,.46,rimLight))*smoothstep(.04,.44,lightInk);
  outgoingLight=mix(paint,outgoingLight,.16);
- outgoingLight=mix(vec3(.068,.029,.045),outgoingLight,smoothstep(.02,.23,rimLight+.034*dry));
+ outgoingLight=mix(vec3(.084,.043,.068),outgoingLight,smoothstep(.02,.23,rimLight+.034*dry));
  #include <opaque_fragment>
  `,
     );

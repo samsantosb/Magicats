@@ -16,19 +16,33 @@ No placar online, **Revanche** reinicia com os mesmos gatos se todos votarem em 
 
 ## Controles e habilidades
 
-Movimente-se com WASD e mire com o mouse. Tab alterna para o modo MOBA, com clique direito para andar e S para parar. A preferência fica salva. Cada tecla de 1 a 4 lança uma habilidade com recarga independente. Segure 1, Q ou clique esquerdo para repetir a básica. E também ativa a terceira habilidade. Espaço rola e R ativa a ultimate. O Malho de Terra vira um golpe reforçado no clique esquerdo durante a armadura.
+Movimente-se com WASD e mire com o mouse. Tab alterna para o modo MOBA, com clique direito para andar e S para parar. A preferência fica salva. Segure o clique esquerdo para repetir o ataque básico. As teclas 1, 2 e 3 lançam as outras habilidades na mira e interrompem o ataque contínuo. A tecla 4 ativa a ultimate. Para usar a barra, selecione um ícone e clique na arena. C cancela. Espaço rola.
 
-| Mago | 1 | 2 | 3 | 4 | R |
+| Mago | Clique esquerdo | 1 | 2 | 3 | 4 · Ultimate |
 | --- | --- | --- | --- | --- | --- |
-| Blue | Maré 0.45s | Raio 2.8s | Véu 6s | Chuva 7s | Monção das carpas 29s |
-| Red | Chama 0.4s | Bólido 2s | Impulso 5s | Cometas 7s | Insolação 32s |
-| White | Luz 0.34s | Sol 2.4s | Cura 6s | Santuário 8s | Serafim 30s |
-| Dark | Sombra 0.45s | Espectro 2.5s | Marca 5s | Vórtice 7s | Pacto do eclipse 28s |
-| Wind | Rajada 0.4s | Folhas 2.5s | Salto 4s | Ciclone 7s | Vendaval 30s |
-| Terra | Malho 0.68s | Muro 4s | Égide 6s | Abalo 7s | Colosso de âmbar 29s |
-| Forest | Broto 0.4s | Laço 4s | Raízes 5s | Jardim 7s | Sol em flor 28s |
-| Blood | Garra 0.43s | Presa 3.5s | Caçada 4.5s | Pulso 6s | Lua carmesim 30s |
-| Ice | Orbe 0.4s | Leque 2.5s | Cristal 6s | Nevasca 7s | Catedral de gelo 31s |
+| Blue | Maré 0.25s | Tsunami 4s | Mergulho 5s | Chuva 7s | Cortejo das carpas 31s |
+| Red | Chama 0.25s | Bólido 2s | Impulso 5s | Cortina 6s | Festival das brasas 33s |
+| White | Luz 0.2s | Sol 2.4s | Cura 6s | Santuário 8s | Asas da aurora 32s |
+| Dark | Sombra 0.3s | Espectro 2.5s | Marca 5s | Vórtice 7s | Eclipse duplo 29s |
+| Wind | Rajada 0.25s | Foice 2.5s | Salto 4s | Ciclone 7s | Dança das garças 30s |
+| Terra | Malho 0.35s | Muro 4s | Égide 6s | Abalo 7s | Guardião de âmbar 30s |
+| Forest | Broto 0.3s | Laço 4s | Raízes 5s | Jardim 7s | Jardim celeste 31s |
+| Blood | Garra 0.2s | Presa 3.5s | Caçada 3.5s | Pulso 6s | Lua da caçada 29s |
+| Ice | Orbe 0.25s | Leque 2.5s | Cristal 6s | Nevasca 7s | Inverno de vidro 32s |
+
+### Técnicas
+
+- **Blue · Surf** — Mergulhe pela crista do tsunami para ganhar 15 de escudo.
+- **Red · Forja** — Atravesse a cortina com o bólido para dobrar seu dano.
+- **White · Dueto** — Cura também irradia da esfera solar, mesmo à distância.
+- **Dark · Eclipse** — Acerte o feixe até 2 s após a Marca para detoná-la.
+- **Wind · Asa livre** — Salte pelo ciclone para recuperar o salto uma vez.
+- **Terra · Fortaleza** — Cada malho que acerta sob a égide recompõe 4 de escudo.
+- **Forest · Florada** — Ao atingir o jardim, o broto cria uma flor que cura aliados.
+- **Blood · Faro** — A presa contra um rival abaixo de meia vida recupera a caçada.
+- **Ice · Geada** — Dois orbes em 2 s preparam o leque para congelar o rival.
+
+No FFA, dois rivais a menos de 12 unidades ativam Instinto. Red e Dark recebem 22 pontos de defesa. Terra e Blood recebem 42 e recuperam a habilidade 2 em dobro enquanto estiverem cercados.
 
 Marca, Laço e Presa priorizam o oponente sob o cursor e procuram um rival alcançável perto da mira. Cura, Pulso e os escudos partem do próprio gato. Terra e Blood precisam se aproximar para acertar com a básica. Blue e Ice são classes distintas de água e gelo. O bônus de afinidade é de 15%.
 

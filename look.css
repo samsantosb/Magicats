@@ -1407,3 +1407,10 @@ main {
 @media (max-width:1050px) {
  #hud:not([hidden]) ~ #audio {right:12px;bottom:auto;top:72px}
 }
+
+#hud footer { pointer-events:auto; }
+#hud .rune, #hud .rune label, #special {cursor:pointer;}
+#hud .rune:hover .jewel, #special:hover {filter:brightness(1.18);}
+#special em {font-size:15px;min-width:25px;bottom:-8px;}
+#special.ready #timer {display:grid;place-items:center;}
+#timer svg {width:52px;height:52px;filter:drop-shadow(0 2px 2px #1f3345);}

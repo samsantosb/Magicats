@@ -1002,7 +1002,7 @@ test("every arena kit has four independent skills and a separate ultimate", () =
 });
 test("arena movements retreat, engage or bolster allies without consuming roll", () => {
   for (const [id, key, direction] of [
-    [0, 2, -1],
+    [0, 2, 1],
     [1, 2, 1],
     [3, 2, 1],
     [4, 2, 1],
@@ -1077,4 +1077,138 @@ test("Ice freezes nearby enemies and grants a timed shield", () => {
   t.x = 0;
   step(s, [[0, 0, 1, 0, 10], idle]);
   assert.ok(c.guard && t.freeze);
+});
+
+import { arenaSpell } from "./sim.js";
+const fireSlot = (s, index, x = 6, y = 0) =>
+  step(s, [[0, 0, x, y, kits[s.cats[0].skin][index].code, 1], idle]);
+const advanceDuel = (s, n) => {
+  for (let i = 0; i < n; i++) step(s, [idle, idle]);
+};
+
+test("arena skills use the native school and M1 is repeatable without spending a second slot", () => {
+  for (const [id, kit] of kits.entries()) {
+    for (const move of kit) {
+      assert.equal(move.icon, affinity[id]);
+      assert.deepEqual(
+        [...new Set(arenaSpell(id, move.code).ids)],
+        [affinity[id]],
+      );
+    }
+    assert.equal(arenaSpell(id, 222), null);
+    const s = arenaDuel(id);
+    for (let i = 0; i < 60; i++) fireSlot(s, 0);
+    assert.ok(s.cats[0].castTick >= 40);
+    assert.ok(kit[0].ticks <= 21);
+    assert.ok(s.cats[0].slots.slice(1).every((slot) => slot.lock === 0));
+  }
+});
+test("Blue rides the crest once, the wave displaces but never double hits", () => {
+  const s = arenaDuel(0),
+    [c, t] = s.cats;
+  fireSlot(s, 1);
+  advanceDuel(s, 6);
+  fireSlot(s, 2);
+  advanceDuel(s, 28);
+  assert.equal(c.guard, 15);
+  assert.equal(t.hits, 1);
+  assert.ok(t.x > 4 && t.wet);
+});
+test("Red ignites and repels enemies and forges a passing fireball only once", () => {
+  const s = arenaDuel(1),
+    t = s.cats[1];
+  t.x = -0.5;
+  fireSlot(s, 3);
+  advanceDuel(s, 6);
+  assert.ok(t.burn && t.push);
+  t.x = 10;
+  fireSlot(s, 1);
+  advanceDuel(s, 9);
+  assert.equal(s.shots[0].damage, 40);
+});
+test("White projects healing through the moving sun", () => {
+  const s = arenaDuel(2),
+    t = s.cats[1];
+  s.practice = true;
+  t.team = 0;
+  t.hp -= 40;
+  t.x = 6;
+  fireSlot(s, 1);
+  advanceDuel(s, 29);
+  const before = t.hp;
+  fireSlot(s, 2);
+  assert.equal(t.hp, before + 10);
+});
+test("Dark consumes the shadow mark with a beam", () => {
+  const s = arenaDuel(3),
+    t = s.cats[1];
+  fireSlot(s, 2);
+  advanceDuel(s, 15);
+  assert.ok(t.eclipse);
+  fireSlot(s, 0);
+  assert.equal(t.eclipse, 0);
+  assert.equal(t.reaction, "Eclipse");
+});
+test("Wind can refresh a leap only once per cyclone", () => {
+  const s = arenaDuel(4);
+  fireSlot(s, 3);
+  advanceDuel(s, 7);
+  fireSlot(s, 2);
+  advanceDuel(s, 13);
+  assert.equal(s.cats[0].slots[2].lock, 0);
+  fireSlot(s, 2, -6);
+  advanceDuel(s, 13);
+  assert.ok(s.cats[0].slots[2].lock > 0);
+});
+test("Terra repairs a damaged ward only on melee contact", () => {
+  const s = arenaDuel(5),
+    c = s.cats[0];
+  fireSlot(s, 2);
+  advanceDuel(s, 12);
+  c.guard = 8;
+  fireSlot(s, 0);
+  assert.equal(c.guard, 12);
+});
+test("Forest seeds bloom once in a garden", () => {
+  const s = arenaDuel(6);
+  fireSlot(s, 3, 1);
+  advanceDuel(s, 8);
+  fireSlot(s, 0);
+  advanceDuel(s, 6);
+  assert.equal(s.effects.filter((e) => e.type === "flower").length, 1);
+});
+test("Blood earns another leap by marking a wounded opponent", () => {
+  const s = arenaDuel(7);
+  s.cats[1].hp = 75;
+  s.cats[0].slots[2].lock = 100;
+  fireSlot(s, 1);
+  advanceDuel(s, 15);
+  assert.equal(s.cats[0].slots[2].lock, 0);
+});
+test("Ice primes a freeze with two orbs and consumes it with the fan", () => {
+  const s = arenaDuel(8),
+    t = s.cats[1];
+  fireSlot(s, 0);
+  advanceDuel(s, 15);
+  fireSlot(s, 0);
+  advanceDuel(s, 10);
+  assert.equal(t.rimeCount, 2);
+  fireSlot(s, 1);
+  advanceDuel(s, 10);
+  assert.ok(t.freeze);
+  assert.equal(t.rime, 0);
+});
+test("new wave and curtain contacts survive late rollback", () => {
+  const s = arenaDuel(0),
+    net = new Rollback(arenaDuel(0), [0, 1]);
+  for (let t = 0; t < 80; t++) {
+    const a = [0, 0, 6, 0, t === 0 ? 23 : t === 9 ? -3 : 0],
+      b = [0, 0, -6, 0, t === 1 ? 111 : 0];
+    step(s, [a, b]);
+    net.put(t, 0, a);
+    if (t !== 1) net.put(t, 1, b);
+    net.advance();
+  }
+  net.put(1, 1, [0, 0, -6, 0, 111]);
+  assert.deepEqual(net.s, s);
 });

@@ -9,7 +9,14 @@ import {
   bodyRadius,
 } from "./geometry.js";
 import { zones } from "./patterns.js";
-import { projectile, sky, paintMagic, drawItems, accents } from "./brush";
+import {
+  cherryWind,
+  projectile,
+  sky,
+  paintMagic,
+  drawItems,
+  accents,
+} from "./brush";
 import {
   canMark,
   meleeReach,
@@ -341,8 +348,9 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
           18,
           true,
         );
-      } else if (magic.type === "wall") {
+      } else if (magic.type === "wall" || magic.type === "firewall") {
         const w = wallShape(c, angle, magic.ids.length, scale);
+        if (magic.type === "firewall") w.size = 3.65 * scale;
         ctx.save();
         ctx.translate(...screen(w.x, w.y));
         ctx.scale(u, u * ratio);
@@ -382,7 +390,14 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
           ctx.strokeStyle = magic.color + "b9";
           ctx.lineWidth = 1.45 / u;
           ctx.beginPath();
-          if (shape.cone) {
+          if (magic.type === "tsunami") {
+            ctx.fillRect(
+              0,
+              -3.2 * scale,
+              Math.min(range, 21 * scale),
+              6.4 * scale,
+            );
+          } else if (shape.cone) {
             ctx.moveTo(0, 0);
             for (let j = 0; j <= 48; j++) {
               const b = (j / 24 - 1) * halfCone,
@@ -413,8 +428,8 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
     }
   }
   const season = seasonAt(s?.t || 0, s?.opening);
-  // Drifting petals and paired butterfly wings
-  for (let i = 0; i < 48; i++) {
+  cherryWind(ctx, t, !s, season);
+  for (let i = 0; s && season !== 0 && i < 32; i++) {
     const x = ((i * 0.618 + t * 0.019) % 1) * innerWidth + Math.sin(i + t) * 30,
       y = ((i * 0.374 + t * 0.042) % 1) * innerHeight;
     ctx.save();
