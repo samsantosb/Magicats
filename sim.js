@@ -62,7 +62,8 @@ export const builds = [
   {
     role: "Support",
     style: "Marés",
-    plan: "Alinhe um aliado e um rival no tsunami. Guarde a bolha para tirar quem mergulhar na sua linha de trás.",
+    difficulty: 2,
+    plan: "Alinhe o tsunami para curar e empurrar com uma onda. A bolha exige prever o próximo passo do rival.",
     hp: 239,
     def: 12,
     speed: 99,
@@ -73,7 +74,8 @@ export const builds = [
   {
     role: "DPS",
     style: "Incendiário",
-    plan: "Incendeie com M1 e feche a saída com a barreira. Lance as cinco lanças enquanto o alvo recua.",
+    difficulty: 1,
+    plan: "As lanças miram sozinhas e resistem a interrupções. Use a barreira para fechar a saída.",
     hp: 218,
     def: 6,
     speed: 102,
@@ -84,7 +86,8 @@ export const builds = [
   {
     role: "Support",
     style: "Curandeiro",
-    plan: "Atravesse um aliado ferido com o raio. Proteja o time antes do impacto e lute sob o anjo.",
+    difficulty: 1,
+    plan: "O escudo protege o time sem precisar mirar. Use o raio para curar um aliado e atingir quem está atrás.",
     hp: 228,
     def: 10,
     speed: 100,
@@ -95,7 +98,8 @@ export const builds = [
   {
     role: "DPS",
     style: "Explosão",
-    plan: "Puxe com o vórtice, solte as luas e clique no alvo para antecipar a próxima salva.",
+    difficulty: 1,
+    plan: "Os mísseis perseguem o alvo. Mantenha distância e use o vórtice quando alguém se aproximar.",
     hp: 202,
     def: 6,
     speed: 101,
@@ -106,7 +110,8 @@ export const builds = [
   {
     role: "DPS",
     style: "Flanqueador",
-    plan: "Entre pelo flanco, separe o suporte do time com a rajada e use o tornado para abrir a retirada.",
+    difficulty: 3,
+    plan: "A rajada exige controle fino. Empurre o rival para o tornado e deixe uma rota de fuga.",
     hp: 228,
     def: 8,
     speed: 114,
@@ -117,7 +122,8 @@ export const builds = [
   {
     role: "Tank",
     style: "Guardião",
-    plan: "Ative a Couraça perto do time. Intercepte o avanço e use o terceiro golpe para afastar o agressor.",
+    difficulty: 3,
+    plan: "O bastão bate forte, mas o último golpe demora. Espere a esquiva do rival antes de agarrar.",
     hp: 257,
     def: 20,
     speed: 96,
@@ -128,7 +134,8 @@ export const builds = [
   {
     role: "Support",
     style: "Domínio de área",
-    plan: "Plante o bosque na disputa. Atravesse as árvores com M1 para curar os aliados próximos e prender quem avançar.",
+    difficulty: 3,
+    plan: "Antecipe a luta e plante o bosque. Marque o alvo dos guardiões com M1 ou atravesse o bosque para curar.",
     hp: 232,
     def: 9,
     speed: 103,
@@ -139,7 +146,8 @@ export const builds = [
   {
     role: "DPS",
     style: "Duelista",
-    plan: "Espere a esquiva do alvo. Ative Caçada, apareça atrás do rival e recupere vida no corpo a corpo.",
+    difficulty: 2,
+    plan: "As garras curam de perto. Espere o rival rolar antes de teleportar para as costas dele.",
     hp: 240,
     def: 15,
     speed: 114,
@@ -150,7 +158,8 @@ export const builds = [
   {
     role: "Tank",
     style: "Controle",
-    plan: "Divida a luta com a muralha. Congele o primeiro rival que passar e guarde a nevasca para a disputa.",
+    difficulty: 1,
+    plan: "A bola de gelo desacelera e facilita o próximo acerto. Use a barreira para manter distância.",
     hp: 250,
     def: 14,
     speed: 96,
@@ -161,7 +170,8 @@ export const builds = [
   {
     role: "Tank",
     style: "Iniciador",
-    plan: "Salte sobre o grupo, reflita a resposta e abra espaço para seu time com o giro.",
+    difficulty: 2,
+    plan: "Mire o salto para desacelerar o grupo. Reflita os disparos na hora certa e entre no giro.",
     hp: 268,
     def: 20,
     speed: 101,

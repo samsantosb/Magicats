@@ -12,9 +12,17 @@
         <small>✦　 BOSQUE DO SOL　 ✦</small>
         <h1>Magicats</h1>
         <div class="rule">◆</div>
-        <nav id="roles" aria-label="Filtrar magos por função"></nav>
+        <div id="filters">
+          <nav id="roles" aria-label="Filtrar magos por função"></nav>
+          <select id="difficulty" aria-label="Filtrar por dificuldade de uso">
+            <option value="">Dificuldade</option>
+            <option>Fácil</option>
+            <option>Intermediário</option>
+            <option>Difícil</option>
+          </select>
+        </div>
         <div id="skins"></div>
-        <h2 id="title"></h2>
+        <h2 id="title" aria-live="polite"></h2>
 
         <div id="traits"></div>
         <div id="stats"></div>

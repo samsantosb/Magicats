@@ -2872,3 +2872,10 @@ test("Blood bot does not claw at a distant target while waiting for a pounce", (
     assert.notEqual(bot(s, 0)[4], kits[7][0].code);
   }
 });
+
+test("every role offers all three menu difficulty levels", () => {
+  for (const role of ["DPS", "Tank", "Support"]) {
+    const values = builds.filter((b) => b.role === role).map((b) => b.difficulty);
+    assert.deepEqual(new Set(values), new Set([1, 2, 3]));
+  }
+});

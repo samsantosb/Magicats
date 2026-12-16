@@ -1531,3 +1531,24 @@ main {
 .listen {display:flex;gap:8px;justify-content:center}
 #song small {display:block;margin:10px auto;color:#bbded6}
 #song p {margin:12px 0}
+
+#filters {display:flex; align-items:stretch; gap:6px; flex-wrap:wrap}
+#filters #roles {flex:1 1 205px}
+#difficulty {
+  flex:1 0 108px; max-width:128px; min-width:0; padding:0 6px; min-height:32px;
+  border:1px solid #d7bc8466; border-radius:13px; background:#132e37;
+  color:#ffe4ab; font:650 12px system-ui; cursor:pointer; color-scheme:dark;
+}
+#difficulty:focus-visible {outline:2px solid #ffe4ab}
+#lobby #title {gap:5px; flex-wrap:wrap}
+#lobby #title span {padding:4px 7px; font-size:12px; letter-spacing:0}
+#lobby #title .level {margin-left:auto;display:inline-flex;align-items:center;gap:6px;color:#ffdb8a}
+#title .level[data-rank="1"] {color:#99eac1}
+#title .level[data-rank="3"] {color:#ffab95}
+.level i {width:4px;height:7px;transform:skew(-12deg);margin-right:12px;background:currentColor;box-shadow:6px 0 var(--mid,currentColor),12px 0 var(--high,currentColor)}
+.level[data-rank="1"] {--mid:#45606a;--high:#45606a}
+.level[data-rank="2"] {--high:#45606a}
+@media(max-width:900px){
+ #lobby #title{font-size:21px}
+ #lobby #title span {font-size:11px;padding:3px 5px}
+}

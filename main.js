@@ -78,6 +78,7 @@ const $ = (id) => document.getElementById(id);
 const catsByMage = signatureCats;
 let breed = catsByMage[0];
 const roleIcon = { DPS: "✦", Support: "✚", Tank: "◆" };
+const levels = ["", "Fácil", "Intermediário", "Difícil"];
 function paintMage(button, id) {
   const [name, coat, fur] = classes[id],
     kind = catsByMage[id];
@@ -92,6 +93,8 @@ function paintMage(button, id) {
     style +
     " · " +
     breeds[kind].name;
+  button.dataset.level = levels[builds[id].difficulty];
+  button.title += " · " + button.dataset.level;
   button.dataset.role = role;
   button.dataset.icon = roleIcon[role];
   button.setAttribute("aria-label", button.title);
@@ -443,6 +446,18 @@ function powers(id) {
   $("powers").replaceChildren(...buttons);
   show(-1);
 }
+function filterMages() {
+  const role = $("roles").querySelector("[aria-pressed=true]").dataset.role;
+  const level = $("difficulty").value;
+  for (const el of $("skins").children)
+    el.hidden =
+      (role !== "Todos" && el.dataset.role !== role) ||
+      (level !== "" && el.dataset.level !== level);
+  // Browsing in a room must never revoke Ready or change the confirmed roster.
+  if (!peer && $("skins").children[skin].hidden)
+    $("skins").querySelector("button:not([hidden])")?.click();
+}
+$("difficulty").onchange = filterMages;
 for (const role of ["Todos", "DPS", "Support", "Tank"]) {
   const btn = document.createElement("button");
   btn.dataset.role = role;
@@ -451,10 +466,7 @@ for (const role of ["Todos", "DPS", "Support", "Tank"]) {
   btn.onclick = () => {
     for (const el of $("roles").children)
       el.setAttribute("aria-pressed", String(btn === el));
-    for (const el of $("skins").children)
-      el.hidden = role !== "Todos" && el.dataset.role !== role;
-    if (!peer && $("skins").children[skin].hidden)
-      $("skins").querySelector("button:not([hidden])").click();
+    filterMages();
   };
   $("roles").append(btn);
 }
@@ -480,14 +492,7 @@ buttons("skins", classes, (i) => {
   $("stats").lastElementChild.title =
     "Cada ponto reduz em 1 s a recarga base de 37 s.";
   $("title").innerHTML =
-    classes[i][0] +
-    ' Mage <span data-role="' +
-    b.role +
-    '">' +
-    roleIcon[b.role] +
-    " " +
-    b.role +
-    "</span>";
+    `${classes[i][0]} Mage <span class="level" data-rank="${b.difficulty}" aria-label="Dificuldade de uso · ${levels[b.difficulty]}"><i aria-hidden="true"></i>${levels[b.difficulty]}</span><span data-role="${b.role}">${roleIcon[b.role]} ${b.role}</span>`;
   powers(i);
   const sky = skies[i];
   $("recipes").textContent =
