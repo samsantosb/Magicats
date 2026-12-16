@@ -150,7 +150,7 @@ function paintField(e, u, age, preview = false) {
   }
   ctx.restore();
 }
-export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
+export function flourish(s, t, me, mouse, magic, sub = 0) {
   if (layer.width !== innerWidth || layer.height !== innerHeight) {
     layer.width = innerWidth;
     layer.height = innerHeight;
@@ -210,19 +210,6 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
         ctx.stroke();
         ctx.restore();
       }
-    }
-    if (destination && s.cats[me].hp && !s.end) {
-      const [x, y] = screen(destination.x, destination.y);
-      ctx.save();
-      ctx.shadowColor = "#134337";
-      ctx.shadowBlur = 5;
-      ctx.strokeStyle = "#a2ffe0";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.ellipse(x, y, u * 0.48, u * 0.24, 0, 0, tau);
-      ctx.stroke();
-      star(x, y - u * (0.44 + 0.08 * Math.sin(t * 7)), u * 0.23, "#fffada");
-      ctx.restore();
     }
     const { night } = daylight(s.t);
     if (night > 0.04) {
@@ -334,6 +321,31 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
           star(px, py - u * (3.4 + 0.1 * Math.sin(t * 5)), u * 0.28, tone);
           ctx.restore();
         }
+      } else if (magic.lantern) {
+        const d = clearDistance(
+          s,
+          c,
+          angle,
+          Math.min(Math.hypot(ax, ay), 17.5 * scale),
+        );
+        const [lx, ly] = screen(
+          c.x + Math.sin(angle) * d,
+          c.y + Math.cos(angle) * d,
+        );
+        ctx.strokeStyle = "#ffeabaac";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(
+          lx,
+          ly,
+          u * 1.85 * scale,
+          u * 1.85 * scale * ratio,
+          0,
+          0,
+          tau,
+        );
+        ctx.stroke();
+        star(lx, ly, 0.21 * u, magic.color);
       } else if (areas.includes(magic.type) && !shape.sphere) {
         const dest = aim(c.x, c.y, ax, ay, scale);
         paintField(
@@ -377,7 +389,12 @@ export function flourish(s, t, me, mouse, magic, sub = 0, destination) {
       } else {
         for (const offset of magic.type === "shards" ? fanAngles : [0]) {
           const a = angle + offset;
-          const range = clearDistance(s, c, a, shape.range);
+          const range = clearDistance(
+            s,
+            c,
+            a,
+            magic.returnAfter ? magic.returnAfter * 0.53 * scale : shape.range,
+          );
           ctx.save();
           ctx.translate(x, y);
           ctx.scale(u, u * ratio);

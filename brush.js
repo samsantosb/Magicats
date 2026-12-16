@@ -3,6 +3,7 @@ import { zones } from "./patterns.js";
 // Closed, tapered brush strokes in screen space. Position and phase come from simulation ticks.
 import { screen } from "./art";
 import {
+  armingTicks,
   affinity,
   ultimates,
   meleeHalfAngle,
@@ -1078,7 +1079,9 @@ export function projectile(ctx, p, u, time) {
           "#e7a767",
         );
     } else if (p.type === "shards" && p.ids[0] === 8) {
-      swift(0, 0, u * 0.55, 0, t);
+      swift(0, 0, u * 0.67, 0, t);
+      if (p.turnAt === 0)
+        cherryPetal(-u * 0.64, u * 0.2 * sin(t), u * 0.31, t * 0.28, cos(t));
       swirl(0, 0, u * 0.59, 0.45, t * 0.3, u * 0.056, paper, 3.6);
     } else if (p.type === "shards") {
       shard(0, 0, u * 0.69, pi, "#3baced");
@@ -1100,6 +1103,91 @@ export function projectile(ctx, p, u, time) {
       swirl(0, 0, u * 0.39, 0.69, t * 0.34, u * 0.038, paper);
     }
   });
+}
+// The rim closes as a trap arms. Its footprint stays fixed while petals unfold.
+function spellGarden(e, age, x, y, r, u) {
+  const ready = armingTicks[e.type],
+    grow = Math.min(1, age / ready);
+  const frost = e.type === "icebud",
+    stone = e.type === "tremor",
+    t = age * 0.075;
+  const tint = frost ? "#9de8fa" : stone ? "#fac984" : "#b2e79a";
+  g.save();
+  g.globalAlpha *= Math.min(1, e.life / 12);
+  oval(x, y, r, 0.79 * r, tint + "2b");
+  const rim = curve(40, (k) => [
+    x + r * cos(k * tau - pi / 2),
+    y + 0.79 * r * sin(k * tau - pi / 2),
+  ]);
+  stroke(rim, u * 0.035, tint + "bd", 0);
+  stroke(
+    curve(36, (k) => [
+      x + r * cos(k * tau * grow - pi / 2),
+      y + 0.79 * r * sin(k * tau * grow - pi / 2),
+    ]),
+    u * 0.045,
+    paper,
+    0.28,
+  );
+  for (let j = 0; j < 8; j++) {
+    const a = (tau * j) / 8;
+    if (stone) {
+      const d = r * (age < ready ? 0.48 * grow : 1);
+      const vein = curve(8, (k) => [
+        x + d * k * cos(a) + u * 0.08 * sin(k * 17),
+        y + 0.79 * d * k * sin(a),
+      ]);
+      stroke(vein, u * 0.094, "#694455");
+      stroke(vein, u * 0.045, "#ffe3ab");
+      if (age >= ready) basalt(...vein[8], u * 0.39, a, tint);
+    } else {
+      const b = a + t * 0.15,
+        h = 0.54 + 0.21 * sin(t + j);
+      const px = x + cos(b) * r * h,
+        py = y + 0.79 * sin(b) * r * h;
+      if (frost) shard(px, py, u * (0.19 + 0.38 * grow), b + pi, tint);
+      else {
+        const vine = curve(15, (k) => [
+          x + (px - x) * k + u * 0.24 * sin(k * pi),
+          y + (py - y) * k - u * 0.15 * sin(k * tau),
+        ]);
+        stroke(vine, u * 0.073, "#50836b");
+        petal(px, py, u * 0.46, b, tint);
+        if (j % 2) sakura(px, py, u * 0.22, b, grow);
+      }
+    }
+  }
+  if (!stone) {
+    if (frost) {
+      glow(x, y, u * 0.9, tint);
+      starBloom(x, y - u * 0.18, u * (0.24 + 0.4 * grow));
+    } else sakura(x, y - u * 0.13, u * 0.68, t * 0.18, grow);
+  }
+  g.restore();
+}
+function votive(x, y, u, r, t) {
+  const h = y - u * (1.1 + 0.12 * sin(t));
+  glow(x, h, r, "#ffd774");
+  oval(x, y, r, r * 0.79, "#ffdf942c");
+  swirl(x, y, r, 0.79, t * 0.3, u * 0.05, paper, 5.8);
+  cel(x, h, u * 0.71, 0.08 * sin(t), () => {
+    wash("M-63 -50Q-94 0 -54 64L54 64Q94 0 63 -50Z", "#ffcf75", "#965343", 5);
+    wash("M-32 -47Q-58 13 -22 64L20 64Q55 9 31 -46Z", "#fff2bc");
+    wash(
+      "M-87 -47L-36 -76L0 -104L39 -74L87 -47Z M-57 60H57L32 79H-32Z",
+      "#985455",
+      "#754655",
+      5,
+    );
+    wash("M0 -43Q4 -5 36 0Q4 6 0 45Q-6 5 -35 0Q-4 -3 0 -43", paper);
+  });
+  cherryPetal(
+    x + u * 0.14 * cos(t),
+    h + u * 0.76,
+    u * 0.19,
+    1.4 + 0.3 * sin(t),
+    1,
+  );
 }
 export function paintMagic(ctx, s, e, u, sub) {
   g = ctx;
@@ -1124,6 +1212,7 @@ export function paintMagic(ctx, s, e, u, sub) {
     torrent(e, u, age);
   if (areas.includes(e.type) && !["sphere", "void"].includes(e.type))
     fieldArt(e, age, u);
+  if (armingTicks[e.type]) spellGarden(e, age, x, y, r, u);
   if (e.type === "flower") {
     const open = sin(pi * f);
     for (let j = 0; j < 5; j++) {
@@ -1195,9 +1284,27 @@ export function paintMagic(ctx, s, e, u, sub) {
     glow(x, y, r * (1 - f), c);
     scatter(x, y - u * 0.4, r, f, e.ids);
   }
-  if (["nova", "heal", "veil", "dash"].includes(e.type))
+  if (e.type === "nova" && e.ids?.includes(9)) {
+    for (let j = 0; j < 7; j++) {
+      const path = curve(17, (k) => {
+        const b = (tau * j) / 7 + 0.7 * k,
+          d = r * (1 - 0.88 * k) * (1 - 0.62 * f);
+        return [x + d * cos(b), y + 0.79 * d * sin(b) - k * 0.63 * u];
+      });
+      stroke(path, u * 0.105, "#b1385e");
+      stroke(path, u * 0.04, "#ffc6bf");
+      cherryPetal(
+        ...path[Math.floor(16 * f)],
+        u * 0.22,
+        t + j,
+        sin(t),
+        "#ef7991",
+      );
+    }
+  } else if (["nova", "heal", "veil", "dash"].includes(e.type))
     wave(e, x, y, r, u, f, t, s.cats[e.owner]);
-  if (e.type === "sphere") {
+  if (e.anchored) votive(x, y, u, r, t);
+  else if (e.type === "sphere") {
     const a = e.angle ?? Math.atan2(e.dx, e.dy);
     for (let j = 1; j <= 4; j++) {
       const trail = curve(24, (k) => [

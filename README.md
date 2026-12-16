@@ -16,25 +16,27 @@ No placar online, **Revanche** reinicia com os mesmos gatos se todos votarem em 
 
 ## Controles e habilidades
 
-Movimente-se com WASD e mire com o mouse. Tab alterna para o modo MOBA, com Shift + clique direito para andar e S para parar. A preferência fica salva. Segure o clique esquerdo para repetir o ataque básico. Clique direito, Q e E lançam as outras habilidades na mira e interrompem o ataque contínuo. A tecla R ativa a ultimate. Para usar a barra, selecione um ícone e clique na arena. C cancela. Espaço rola.
+Use WASD para andar e o mouse para mirar. Segure M1 para repetir o básico. M2 e E lançam as outras habilidades. R ativa a ultimate. C cancela a seleção de um ícone. Espaço rola e cancela o ataque na fila.
 
-| Mago | Clique esquerdo | Clique direito | Q | E | R · Ultimate |
-| --- | --- | --- | --- | --- | --- |
-| Blue | Maré 0.25s | Tsunami 4s | Mergulho 5s | Chuva 7s | Cortejo das carpas 31s |
-| Red | Chama 0.25s | Bólido 2s | Impulso 5s | Cortina 6s | Festival das brasas 33s |
-| White | Luz 0.2s | Sol 2.4s | Cura 6s | Santuário 8s | Asas da aurora 32s |
-| Dark | Sombra 0.3s | Espectro 2.5s | Marca 5s | Vórtice 7s | Eclipse duplo 29s |
-| Wind | Rajada 0.25s | Foice 2.5s | Salto 4s | Ciclone 7s | Dança das garças 30s |
-| Terra | Malho 0.35s | Muro 4s | Égide 6s | Abalo 7s | Guardião de âmbar 30s |
-| Forest | Broto 0.3s | Laço 4s | Raízes 5s | Jardim 7s | Jardim celeste 31s |
-| Blood | Garra 0.2s | Presa 3.5s | Caçada 3.5s | Pulso 6s | Lua da caçada 29s |
-| Ice | Orbe 0.25s | Leque 2.5s | Cristal 6s | Nevasca 7s | Inverno de vidro 32s |
+Cada ataque básico acende uma pétala, mesmo quando erra. O terceiro acrescenta 0,75 s à recarga do básico e ocupa 0,5 s antes de poder usar outra habilidade. Para interromper a sequência antes disso, espere 0,35 s após M1 ficar disponível. A linha dourada sob o HP indica a recuperação. Você pode andar e rolar durante esse intervalo.
+
+| Mago | M1 | M2 | E | R · Ultimate |
+| --- | --- | --- | --- | --- |
+| Blue | Maré 0.7s | Tsunami 5s | Mergulho 6s | Cortejo das carpas 31s |
+| Red | Chama 0.65s | Bólido 3.5s | Cortina 8s | Festival das brasas 33s |
+| White | Luz 0.7s | Lanterna 4.5s | Cura 7.5s | Asas da aurora 32s |
+| Dark | Sombra 0.8s | Espectro 3.8s | Marca 6s | Eclipse duplo 29s |
+| Wind | Rajada 0.7s | Revoada 4.5s | Salto 5s | Dança das garças 30s |
+| Terra | Malho 0.85s | Muro 5.5s | Égide 7s | Guardião de âmbar 30s |
+| Forest | Broto 0.75s | Laço 5s | Sarça 6s | Jardim celeste 31s |
+| Blood | Garra 0.65s | Presa 4.5s | Caçada 4.5s | Lua da caçada 29s |
+| Ice | Orbe 0.7s | Leque 3.5s | Miragem 7s | Inverno de vidro 32s |
 
 ### Técnicas
 
 - **Blue · Surf** — Mergulhe pela crista do tsunami para ganhar 15 de escudo.
 - **Red · Forja** — Atravesse a cortina com o bólido para dobrar seu dano.
-- **White · Dueto** — Cura também irradia da esfera solar, mesmo à distância.
+- **White · Dueto** — A Lanterna estende a Cura a aliados distantes. As duas áreas não acumulam.
 - **Dark · Eclipse** — Acerte o feixe até 2 s após a Marca para detoná-la.
 - **Wind · Asa livre** — Salte pelo ciclone para recuperar o salto uma vez.
 - **Terra · Fortaleza** — Cada malho que acerta sob a égide recompõe 4 de escudo.
@@ -42,15 +44,17 @@ Movimente-se com WASD e mire com o mouse. Tab alterna para o modo MOBA, com Shif
 - **Blood · Faro** — A presa contra um rival abaixo de meia vida recupera a caçada.
 - **Ice · Geada** — Dois orbes em 2 s preparam o leque para congelar o rival.
 
-No FFA, dois rivais a menos de 12 unidades ativam Instinto. Red e Dark recebem 22 pontos de defesa. Terra e Blood recebem 42 e recuperam a habilidade Q em dobro enquanto estiverem cercados.
+Terra e Blood dão um bote automático ao usar M1 mirando num inimigo fora do alcance corpo a corpo. O bote do Terra alcança 7 unidades e recarrega em 4 s. O do Blood alcança 8 e recarrega em 3 s. A direção fica fixa por 10 quadros de simulação. Esquivar para o lado, recuar ou interromper o avanço pode evitar o golpe.
 
-Marca, Laço e Presa priorizam o oponente sob o cursor e procuram um rival alcançável perto da mira. Cura, Pulso e os escudos partem do próprio gato. Terra e Blood precisam se aproximar para acertar com a básica. Blue e Ice são classes distintas de água e gelo. O bônus de afinidade é de 15%.
+No FFA, dois rivais a menos de 12 unidades ativam Instinto em Blue, Red, White, Dark, Terra e Blood. A defesa extra e a resistência à lentidão duram até 2 s após sair do cerco. Terra e Blood recuperam E em dobro.
+
+Marca, Laço e Presa priorizam o oponente sob o cursor e procuram um rival alcançável perto da mira. Cura e os escudos partem do próprio gato. Terra e Blood precisam se aproximar para acertar com a básica. Blue e Ice são classes distintas de água e gelo. O bônus de afinidade é de 15%.
 
 Treino livre mantém um espantalho imóvel com HP renovável e mede o dano entre o primeiro e o último acerto (mínimo de um segundo). Os cristais aparecem a cada 19 a 29 segundos após o primeiro e concedem 10 segundos de bônus. Corações restauram até 30 HP. Ambos têm aviso prévio no radar.
 
 O áudio é sintetizado localmente após a primeira interação. O botão de música cria um player do YouTube só para quem informa o link. Reprodução e disponibilidade dependem do vídeo e do navegador.
 
-- O bosque tem raio jogável de 36 unidades. Três santuários dão 5% de dano cada após 2 s de ocupação exclusiva. Uma disputa suspende o bônus. Troncos internos bloqueiam movimento e ataques diretos. As copas ficam translúcidas perto dos gatos. Shift + clique direito também funciona no minimapa. O minimapa mostra todos os jogadores.
+- O bosque tem raio jogável de 36 unidades. Três santuários dão 5% de dano cada após 2 s de ocupação exclusiva. Uma disputa suspende o bônus. Troncos internos bloqueiam movimento e ataques diretos. As copas ficam translúcidas perto dos gatos. O minimapa mostra todos os jogadores.
 
 ## Arquitetura e limites
 
@@ -68,3 +72,5 @@ A estação muda a cada 22,5 s. Magias com pelo menos um elemento favorecido rec
 A estação inicial varia entre partidas. O treino começa na primavera. Partidas locais guardam só o quadro anterior para interpolação. Salas online preservam o histórico de rollback.
 
 Rode `node balance.mjs` para 1.152 duelos de bots. A opção `--validate` repete com outros ângulos e sementes. Use `node group-balance.mjs` para trios, quatro jogadores e duplas. A taxa de vitória também depende das escolhas dos bots.
+
+Use `node pacing.mjs` para medir duração e ataques por segundo. A opção `--dodge` acrescenta esquivas e atraso de 100 ms na mira manual em 1.152 duelos. Esse cenário favorece ataques instantâneos porque os bots reagem a projéteis em voo.

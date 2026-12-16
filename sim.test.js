@@ -981,17 +981,21 @@ function arenaDuel(id) {
   s.cats[0].y = s.cats[1].y = 0;
   return s;
 }
-test("every arena kit has four independent skills and a separate ultimate", () => {
+test("every arena kit has three independent skills plus R", () => {
   for (let i = 0; i < classes.length; i++) {
     const kit = kits[i];
-    assert.equal(new Set(kit.map((k) => k.code)).size, 4);
+    assert.equal(new Set(kit.map((k) => k.code)).size, 3);
     for (const [key, { code, ticks }] of kit.entries()) {
       const s = arenaDuel(i),
         c = s.cats[0];
+      if (key === 0) s.cats[1].x = -1;
       step(s, [[0, 0, 6, 0, code, 1], idle]);
       assert.equal(c.slots[key].lock, ticks, i + " slot " + key);
       assert.ok(locked(c, code));
       assert.equal(c.slots.filter((slot) => slot.lock).length, 1);
+      step(s, [[0, 0, 6, 0, 10], idle]);
+      assert.equal(c.ultimate, 0);
+      advanceDuel(s, c.cd - 1);
       step(s, [[0, 0, 6, 0, 10], idle]);
       assert.equal(c.ultimate, ultimates[i][1] * 60);
     }
@@ -1003,7 +1007,6 @@ test("every arena kit has four independent skills and a separate ultimate", () =
 test("arena movements retreat, engage or bolster allies without consuming roll", () => {
   for (const [id, key, direction] of [
     [0, 2, 1],
-    [1, 2, 1],
     [3, 2, 1],
     [4, 2, 1],
     [5, 2, 1],
@@ -1015,7 +1018,7 @@ test("arena movements retreat, engage or bolster allies without consuming roll",
     for (let j = 0; j < 16; j++) step(s, [idle, idle]);
     assert.ok((c.x + 3) * direction > 1, "motion " + id);
     assert.equal(c.rollCD, 0);
-    if (id === 1) assert.ok(s.cats[1].burn);
+
     if (id === 6) assert.ok(s.cats[1].snare);
   }
   const s = arenaDuel(2);
@@ -1032,7 +1035,7 @@ test("delayed fixed skill inputs preserve cooldowns, movement and snapshots", ()
       0,
       -6,
       0,
-      t === 2 ? -4 : t === 26 ? 11 : t === 46 ? 111 : 0,
+      t === 2 ? 1 : t === 26 ? 11 : t === 46 ? 111 : 0,
     ];
     commands.push(input);
     step(direct, [idle, input]);
@@ -1097,9 +1100,13 @@ test("arena skills use the native school and M1 is repeatable without spending a
     }
     assert.equal(arenaSpell(id, 222), null);
     const s = arenaDuel(id);
-    for (let i = 0; i < 60; i++) fireSlot(s, 0);
-    assert.ok(s.cats[0].castTick >= 40);
-    assert.ok(kit[0].ticks <= 21);
+    s.cats[1].x = -1;
+    const interval = kit[0].ticks;
+    assert.ok(interval >= 39 && interval <= 51);
+    for (let i = 0; i <= interval * 2; i++) {
+      fireSlot(s, 0);
+      assert.equal(s.cats[0].castTick, 1 + Math.floor(i / interval) * interval);
+    }
     assert.ok(s.cats[0].slots.slice(1).every((slot) => slot.lock === 0));
   }
 });
@@ -1107,7 +1114,7 @@ test("Blue rides the crest once, the wave displaces but never double hits", () =
   const s = arenaDuel(0),
     [c, t] = s.cats;
   fireSlot(s, 1);
-  advanceDuel(s, 6);
+  advanceDuel(s, 22);
   fireSlot(s, 2);
   advanceDuel(s, 28);
   assert.equal(c.guard, 15);
@@ -1118,9 +1125,10 @@ test("Red ignites and repels enemies and forges a passing fireball only once", (
   const s = arenaDuel(1),
     t = s.cats[1];
   t.x = -0.5;
-  fireSlot(s, 3);
+  fireSlot(s, 2);
   advanceDuel(s, 6);
   assert.ok(t.burn && t.push);
+  advanceDuel(s, 16);
   t.x = 10;
   fireSlot(s, 1);
   advanceDuel(s, 9);
@@ -1143,7 +1151,7 @@ test("Dark consumes the shadow mark with a beam", () => {
   const s = arenaDuel(3),
     t = s.cats[1];
   fireSlot(s, 2);
-  advanceDuel(s, 15);
+  advanceDuel(s, 22);
   assert.ok(t.eclipse);
   fireSlot(s, 0);
   assert.equal(t.eclipse, 0);
@@ -1151,28 +1159,28 @@ test("Dark consumes the shadow mark with a beam", () => {
 });
 test("Wind can refresh a leap only once per cyclone", () => {
   const s = arenaDuel(4);
-  fireSlot(s, 3);
-  advanceDuel(s, 7);
+  step(s, [[0, 0, 6, 0, 10], idle]);
+  advanceDuel(s, 22);
   fireSlot(s, 2);
-  advanceDuel(s, 13);
+  advanceDuel(s, 22);
   assert.equal(s.cats[0].slots[2].lock, 0);
   fireSlot(s, 2, -6);
-  advanceDuel(s, 13);
+  advanceDuel(s, 22);
   assert.ok(s.cats[0].slots[2].lock > 0);
 });
 test("Terra repairs a damaged ward only on melee contact", () => {
   const s = arenaDuel(5),
     c = s.cats[0];
   fireSlot(s, 2);
-  advanceDuel(s, 12);
+  advanceDuel(s, 22);
   c.guard = 8;
   fireSlot(s, 0);
   assert.equal(c.guard, 12);
 });
 test("Forest seeds bloom once in a garden", () => {
   const s = arenaDuel(6);
-  fireSlot(s, 3, 1);
-  advanceDuel(s, 8);
+  step(s, [[0, 0, 1, 0, 10], idle]);
+  advanceDuel(s, 22);
   fireSlot(s, 0);
   advanceDuel(s, 6);
   assert.equal(s.effects.filter((e) => e.type === "flower").length, 1);
@@ -1189,9 +1197,9 @@ test("Ice primes a freeze with two orbs and consumes it with the fan", () => {
   const s = arenaDuel(8),
     t = s.cats[1];
   fireSlot(s, 0);
-  advanceDuel(s, 15);
+  advanceDuel(s, kits[8][0].ticks - 1);
   fireSlot(s, 0);
-  advanceDuel(s, 10);
+  advanceDuel(s, 20);
   assert.equal(t.rimeCount, 2);
   fireSlot(s, 1);
   advanceDuel(s, 10);
@@ -1202,7 +1210,7 @@ test("new wave and curtain contacts survive late rollback", () => {
   const s = arenaDuel(0),
     net = new Rollback(arenaDuel(0), [0, 1]);
   for (let t = 0; t < 80; t++) {
-    const a = [0, 0, 6, 0, t === 0 ? 23 : t === 9 ? -3 : 0],
+    const a = [0, 0, 6, 0, t === 0 ? 23 : t === 24 ? -3 : 0],
       b = [0, 0, -6, 0, t === 1 ? 111 : 0];
     step(s, [a, b]);
     net.put(t, 0, a);
@@ -1211,4 +1219,210 @@ test("new wave and curtain contacts survive late rollback", () => {
   }
   net.put(1, 1, [0, 0, -6, 0, 111]);
   assert.deepEqual(net.s, s);
+});
+test("a missed basic leaves a real punish window while rolling stays available", () => {
+  for (let id = 0; id < 9; id++) {
+    const s = arenaDuel(id),
+      c = s.cats[0];
+    fireSlot(s, 0, -6);
+    assert.ok(c.cd >= 12);
+    for (let n = 0; n < 11; n++) fireSlot(s, 1);
+    assert.equal(c.skill, 0);
+    assert.equal(c.slots[1].lock, 0);
+    const d = arenaDuel(id);
+    fireSlot(d, 0, -6);
+    step(d, [[0, 0, 0, 1, rollCode], idle]);
+    assert.ok(d.cats[0].rolling);
+  }
+});
+test("haste and transformed passives cannot bypass the M1 floor", () => {
+  for (const id of [2, 3]) {
+    const s = arenaDuel(id),
+      c = s.cats[0];
+    c.buff = 1;
+    c.buffTime = 600;
+    step(s, [[0, 0, 6, 0, 10], idle]);
+    advanceDuel(s, 22);
+    fireSlot(s, 0);
+    assert.ok(c.slots[0].lock >= 33);
+    assert.ok(c.cd >= 12);
+  }
+});
+test("White parks the lantern and Dark keeps travelling", () => {
+  for (const id of [2, 3]) {
+    const s = arenaDuel(id);
+    fireSlot(s, 1, 3);
+    advanceDuel(s, 19);
+    const orb = s.effects.find((e) => e.type === "sphere");
+    assert.equal(!!orb.anchored, id === 2);
+    if (id === 2) assert.ok(Math.abs(orb.x) < 0.15);
+    else assert.ok(orb.x > 1);
+  }
+});
+test("missed Wind birds reverse once toward the caster and expire", () => {
+  const s = arenaDuel(4);
+  fireSlot(s, 1, 0, 6);
+  assert.equal(s.shots.length, 3);
+  advanceDuel(s, 24);
+  assert.ok(s.shots.some((p) => p.dy < 0));
+  advanceDuel(s, 28);
+  assert.equal(s.shots.length, 0);
+});
+test("Terra can echo a quake through a wall only once", () => {
+  const s = arenaDuel(5);
+  fireSlot(s, 1);
+  advanceDuel(s, 22);
+  step(s, [[0, 0, 6, 0, 10], idle]);
+  assert.equal(s.effects.filter((e) => e.type === "tremor").length, 1);
+  advanceDuel(s, 23);
+  step(s, [[0, 0, 6, 0, 10], idle]);
+  assert.equal(s.effects.filter((e) => e.type === "tremor").length, 1);
+});
+test("Forest leaves a single delayed root after the wall expires", () => {
+  const s = arenaDuel(6);
+  fireSlot(s, 2);
+  advanceDuel(s, 134);
+  const e = s.effects.find((e) => e.type === "briar");
+  assert.ok(e);
+  s.cats[1].x = e.x;
+  advanceDuel(s, 5);
+  assert.ok(!s.cats[1].snare);
+  advanceDuel(s, 10);
+  assert.ok(s.cats[1].snare);
+  advanceDuel(s, 3);
+  assert.ok(!s.effects.some((e) => e.type === "briar"));
+});
+test("Ice trap waits half a second and only triggers once", () => {
+  const s = arenaDuel(8);
+  s.cats[1].x = -1.5;
+  fireSlot(s, 2);
+  advanceDuel(s, 29);
+  assert.equal(s.cats[1].hits, 0);
+  advanceDuel(s, 1);
+  assert.ok(s.cats[1].freeze);
+  advanceDuel(s, 30);
+  assert.equal(s.cats[1].hits, 1);
+});
+
+test("removed abilities cannot be cast by stale clients", () => {
+  for (const [id, code] of [
+    333, -4, 111, 111, 444, 444, 111, -1, 111,
+  ].entries()) {
+    const s = arenaDuel(id);
+    assert.equal(s.cats[0].slots.length, 3);
+    step(s, [[0, 0, 5, 0, code], idle]);
+    assert.equal(s.cats[0].cd, 0);
+    assert.equal(arenaSpell(id, code), null);
+  }
+});
+test("third M1 costs 45 extra ticks, recovery still allows a different spell", () => {
+  for (const repeat of [false, true]) {
+    const s = arenaDuel(1),
+      c = s.cats[0];
+    for (let t = 0; t <= 78; t++) fireSlot(s, 0, -6);
+    assert.equal(c.chain, 3);
+    assert.equal(c.cd, 30);
+    assert.equal(c.slots[0].lock, 84);
+    if (repeat) {
+      for (let i = 0; i < 83; i++) fireSlot(s, 0, -6);
+      assert.equal(c.chain, 3);
+      fireSlot(s, 0, -6);
+      assert.equal(c.chain, 1);
+      advanceDuel(s, 60);
+      assert.equal(c.chain, 0);
+    } else {
+      advanceDuel(s, 29);
+      fireSlot(s, 1);
+      assert.ok(c.slots[1].lock && c.slots[0].lock);
+    }
+  }
+});
+test("automated approach commits to a direction and strikes only on arrival", () => {
+  for (const id of [5, 7]) {
+    const s = arenaDuel(id),
+      [c, t] = s.cats;
+    fireSlot(s, 0);
+    assert.equal(c.pounceCD, id === 5 ? 240 : 180);
+    advanceDuel(s, 9);
+    assert.equal(t.hp, t.max);
+    step(s, [[0, 0, -6, 0, 0], idle]);
+    assert.ok(t.hp < t.max);
+    assert.ok(c.x > 0 && c.slots[0].lock);
+    t.x = c.x + 6;
+    advanceDuel(s, 55);
+    const before = c.x;
+    fireSlot(s, 0);
+    assert.equal(c.x, before);
+  }
+});
+test("pounce respects cover, roots and aim, and can be dodged or cancelled", () => {
+  for (const scenario of [
+    "tree",
+    "wall",
+    "snare",
+    "miss",
+    "roll",
+    "sidestep",
+    "freeze",
+  ]) {
+    const s = arenaDuel(7),
+      [c, t] = s.cats;
+    if (scenario === "tree") {
+      c.y = t.y = 16;
+    }
+    if (scenario === "wall")
+      s.effects.push({
+        type: "wall",
+        angle: Math.PI / 2,
+        x: 0,
+        y: 0,
+        team: 1,
+        size: 4,
+        life: 99,
+      });
+    if (scenario === "snare") c.snare = 30;
+    fireSlot(s, 0, scenario === "miss" ? -6 : 6);
+    if (["tree", "wall", "snare", "miss"].includes(scenario))
+      assert.ok(!c.pounceCD);
+    if (scenario === "roll") step(s, [[0, 0, -6, 0, rollCode], idle]);
+    if (scenario === "sidestep") t.y += 5;
+    if (scenario === "freeze") c.freeze = 5;
+    advanceDuel(s, 16);
+    assert.equal(t.hp, t.max, scenario);
+    assert.ok(!c.pouncing);
+  }
+});
+test("White cannot stack Cure on itself or refresh it using R", () => {
+  const s = arenaDuel(2),
+    c = s.cats[0];
+  c.hp -= 100;
+  fireSlot(s, 1, 0.8);
+  advanceDuel(s, 22);
+  const hp = c.hp;
+  fireSlot(s, 2);
+  assert.equal(c.hp - hp, 13);
+  advanceDuel(s, 22);
+  const left = c.slots[2].lock;
+  step(s, [[0, 0, 6, 0, 10], idle]);
+  assert.equal(c.slots[2].lock, left - 1);
+  assert.equal(c.form, 240);
+});
+test("rollback reproduces a late pounce and three-hit recovery", () => {
+  for (const id of [5, 7]) {
+    const s = arenaDuel(id),
+      net = new Rollback(arenaDuel(id), [0, 1]);
+    const attack = [0, 0, 6, 0, kits[id][0].code];
+    const last = 10 + 2 * kits[id][0].ticks;
+    for (let t = 0; t <= last; t++) {
+      const input =
+        t === 0 || t === last || t === 10 + kits[id][0].ticks ? attack : idle;
+      step(s, [input, idle]);
+      net.put(t, 1, idle);
+      if (t !== 0) net.put(t, 0, input);
+      net.advance();
+      if (t === 14) net.put(0, 0, attack);
+    }
+    assert.equal(s.cats[0].chain, 3);
+    assert.deepEqual(net.s, s);
+  }
 });

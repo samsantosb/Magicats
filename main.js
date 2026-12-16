@@ -7,7 +7,7 @@ import {
   magePortrait,
   validBreed,
 } from "./breeds.js";
-import { delivery, clearDistance, walkable, steer } from "./geometry.js";
+import { delivery, clearDistance } from "./geometry.js";
 import { setupAudio, resetSounds, sounds } from "./audio";
 import {
   seasons,
@@ -97,8 +97,6 @@ let skin = 0,
   mode = 0,
   game,
   me = 0,
-  destination,
-  steering = false,
   pendingAim,
   selected = 0,
   cast = 0,
@@ -275,9 +273,15 @@ function emblem(id) {
   ][id];
   return `<svg viewBox="0 0 40 40" aria-hidden="true" stroke="#ffeec2" stroke-width=".82" stroke-linecap="round" stroke-linejoin="round">${drawing}<path fill="#fff9cf" stroke="none" d="M8 4L9 8L12 9L9 10L8 14L7 10L4 9L7 8Z"/></svg>`;
 }
-const keyLabel = ["M1", "M2", "Q", "E"];
-// Painted element on the primary, silhouettes of the actual actions on M2, Q and E.
+const keyLabel = ["M1", "M2", "E"];
+// Painted element on the primary, silhouettes of the actual actions on M2 and E.
 const signs = {
+  lamp: "M7 12L20 4L33 12ZM9 15Q5 21 11 29H29Q35 21 31 15ZM20 16L24 22L20 27L16 22ZM15 32H25M20 33V37",
+  returning:
+    "M7 29C-3 11 22 1 31 15L36 10L35 25L21 22L27 18Q12 9 7 29ZM13 32Q24 31 28 26Q26 34 13 32",
+  crystal:
+    "M20 3L26 17L20 31L14 17ZM5 11L12 16L15 29L8 25ZM35 11L28 16L25 29L32 25ZM10 34H30",
+
   tidal:
     "M2 30C14 27 10 8 24 7Q36 6 36 20Q29 13 24 19Q18 27 37 29Q22 36 14 30L4 34",
   dash: "M4 13H19L17 6L36 20L17 34L19 27H5L24 20Z",
@@ -305,15 +309,15 @@ const signs = {
   snow: "M20 5V35M7 12L33 28M7 28L33 12M12 4L20 10L28 4M12 36L20 30L28 36M4 17L10 20L4 23M36 17L30 20L36 23",
 };
 const signsByMage = [
-  "tidal dash rain",
-  "comet dash blaze",
-  "orbit heal shrine",
-  "orbit mark whirl",
-  "fan dash storm",
-  "wall shield fault",
-  "mark vine bloom",
-  "fang dash pulse",
-  "fan shield snow",
+  "tidal dash",
+  "comet blaze",
+  "lamp heal",
+  "orbit mark",
+  "returning dash",
+  "wall shield",
+  "mark vine",
+  "fang dash",
+  "fan crystal",
 ].map((row) => row.split(" "));
 function skillIcon(id, i) {
   if (!i) return emblem(affinity[id]);
@@ -449,8 +453,7 @@ function launch(skins, humans, index, training = false) {
   selected = 0;
   cast = 0;
   mouse = null;
-  destination = pendingAim = null;
-  steering = false;
+  pendingAim = null;
   finished = false;
   running = true;
   last = performance.now();
@@ -463,6 +466,12 @@ function launch(skins, humans, index, training = false) {
         `<div title="${description} · ${seconds}s" class="rune" style="--ink:${colors[icon]}"><div class="jewel">${skillIcon(skin, i)}<strong></strong><kbd>${keyLabel[i]}</kbd></div><label>${name}</label></div>`,
     )
     .join("");
+  const primary = $("keys").firstElementChild;
+  primary.insertAdjacentHTML(
+    "beforeend",
+    '<span class="rhythm" aria-hidden="true"><i></i><i></i><i></i></span>',
+  );
+  primary.title += " · Após o terceiro ataque, M1 demora mais 0,75 s.";
   $("special").title = ultimates[skin][2];
   $("timer").textContent = "";
   $("special").style.setProperty("--ink", ultimates[skins[me]][3]);
@@ -711,7 +720,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v23-" + code,
+  let id = "magicats-sam-v24-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -756,26 +765,7 @@ $("begin").onclick = () => {
   nextRound();
 };
 const directions = new Set();
-let keyboardMove = true,
-  rollAim = null;
-function setMovement(wasd) {
-  keyboardMove = wasd;
-  directions.clear();
-  destination = null;
-  steering = false;
-  $("wasd").setAttribute("aria-pressed", String(wasd));
-  $("moba").setAttribute("aria-pressed", String(!wasd));
-  $("hint").textContent = wasd ? "WASD" : "MOBA · Shift+M2";
-  try {
-    localStorage.setItem("magicats.movement", wasd ? "wasd" : "moba");
-  } catch {}
-}
-try {
-  keyboardMove = localStorage.getItem("magicats.movement") !== "moba";
-} catch {}
-setMovement(keyboardMove);
-$("wasd").onclick = () => setMovement(true);
-$("moba").onclick = () => setMovement(false);
+let rollAim = null;
 const direction = () => [
   Number(directions.has("KeyD")) - Number(directions.has("KeyA")),
   Number(directions.has("KeyS")) - Number(directions.has("KeyW")),
@@ -785,13 +775,9 @@ onkeydown = (e) => {
   if (finished && e.code === "Escape")
     return peer ? chooseResult(false) : leave();
   if (!running || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (["Tab", "Space"].includes(e.code)) e.preventDefault();
+  if (e.code === "Space") e.preventDefault();
   if (e.repeat) return;
-  if (e.code === "Tab") {
-    setMovement(!keyboardMove);
-    return;
-  }
-  if (keyboardMove && ["KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) {
+  if (["KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) {
     directions.add(e.code);
     return;
   }
@@ -802,19 +788,11 @@ onkeydown = (e) => {
         point = world();
       rollAim =
         x || y ? [x, y] : mouse ? [point.x - c.x, point.y - c.y] : [0, 0];
-      if (!keyboardMove) {
-        destination = null;
-        steering = false;
-      }
     }
     return;
   }
 
-  if (e.code === "KeyS") {
-    destination = null;
-    steering = false;
-  }
-  const slot = { KeyQ: 2, KeyE: 3, KeyR: 4 }[e.code];
+  const slot = { KeyE: 2, KeyR: 3 }[e.code];
   if (slot) {
     e.preventDefault();
     castAbility(slot, e.code);
@@ -841,7 +819,7 @@ function cancelBasic() {
 function castAbility(slot, source) {
   armed = null;
   cancelBasic();
-  if (slot === 4) requestUltimate();
+  if (slot === 3) requestUltimate();
   else requestSpell(slot, source);
 }
 function requestUltimate() {
@@ -860,7 +838,6 @@ function world() {
   return { x: dx, y: dy };
 }
 // A cursor over a visible model refers to its feet on the ground plane.
-// Movement deliberately ignores this correction.
 function spellTarget() {
   const ground = world();
   if (!mouse) return ground;
@@ -883,16 +860,6 @@ function spellTarget() {
     ? selectTarget(s, s.cats[me], point, skill.range)
     : point;
 }
-function move(onMap = false) {
-  let { x, y } = world();
-  if (onMap) {
-    const rect = $("radar").getBoundingClientRect();
-    x = (((mouse[0] - rect.left) / rect.width - 0.5) * radius) / 0.47;
-    y = (((mouse[1] - rect.top) / rect.height - 0.5) * radius) / 0.47;
-  }
-  const d = Math.max(1, Math.hypot(x, y) / radius);
-  destination = walkable({ x: x / d, y: y / d });
-}
 function requestSpell(index, source) {
   const c = game.s.cats[me],
     cmd = kits[skin][index].code;
@@ -907,12 +874,12 @@ function requestSpell(index, source) {
     return;
   }
   if (c.freeze > 13) return;
-  if (index === 0 && (locked(c, cmd) || c.cd > 13)) {
+  if (index === 0 && locked(c, cmd)) {
     held = cmd;
     channel = source;
     return;
   }
-  if (c.cd > 13 || locked(c, cmd)) return;
+  if (locked(c, cmd)) return;
   const magic = spell(skin, cmd);
   if (magic.type === "dash" && (c.snare || c.dodge || c.push)) return;
   const point = spellTarget();
@@ -934,17 +901,14 @@ onblur = () => {
   armed = null;
   directions.clear();
   rollAim = null;
-  destination = pendingAim = null;
-  steering = false;
+  pendingAim = null;
   held = cast = 0;
 };
 onmouseup = (e) => {
-  if (e.button === 2) steering = false;
   if (e.button === 0 && channel === "mouse") held = 0;
 };
 onpointermove = (e) => {
   mouse = [e.clientX, e.clientY];
-  if (steering && !(e.buttons & 2)) steering = false;
 };
 $("hud").oncontextmenu = (e) => e.preventDefault();
 // Mouse events report the second button even while the first is held.
@@ -955,10 +919,10 @@ $("hud").onmousedown = (e) => {
   if (e.target.closest("footer")) {
     held = 0;
     if (e.button === 0 && (rune || e.target.closest("#special"))) {
-      const i = rune ? [...$("keys").children].indexOf(rune) : 4;
+      const i = rune ? [...$("keys").children].indexOf(rune) : 3;
       cancelBasic();
       armed = i;
-      selected = i === 4 ? 0 : i;
+      selected = i === 3 ? 0 : i;
     }
     return;
   }
@@ -966,14 +930,8 @@ $("hud").onmousedown = (e) => {
   if (e.button === 0 && armed !== null) {
     const i = armed;
     armed = null;
-    if (i === 4) requestUltimate();
+    if (i === 3) requestUltimate();
     else requestSpell(i, i === 0 ? "mouse" : "bar");
-    return;
-  }
-  if (e.button === 2 && !keyboardMove && e.shiftKey) {
-    const onMap = !!e.target.closest("#radar");
-    steering = onMap ? false : performance.now() + 120;
-    move(onMap);
     return;
   }
   if (e.button === 2 && !e.target.closest("#radar"))
@@ -1003,26 +961,23 @@ function tick() {
   }
   pendingSince = 0;
   if (!game.frames.get(t)?.[me]) {
-    const following = steering && performance.now() >= steering;
-    if (following) move();
-    const dx = destination ? destination.x - c.x : 0,
-      dy = destination ? destination.y - c.y : 0,
-      d = Math.hypot(dx, dy);
-    if (d < (following ? 0.63 : 0.12)) destination = null;
     if (held === meleeCode && !c.armor) held = 0;
+    // Buffer one aim through recovery, including R. A roll cancels queued
+    // attacks so a stale click cannot fire from the landing position.
+    if (rollAim) {
+      cast = held = 0;
+      pendingAim = null;
+      armed = null;
+    }
     const fire =
-      !rollAim && !c.rolling && cast && !c.freeze && (cast === 10 || c.cd <= 1);
+      !rollAim && !c.rolling && !c.pouncing && cast && !c.freeze && c.cd <= 1;
     const target = fire
       ? pendingAim
       : held || (c.skin === 6 && c.form)
         ? spellTarget()
         : world();
     const v = [
-      ...(keyboardMove
-        ? direction()
-        : destination
-          ? steer(c, dx, dy, s.cats, s.effects)
-          : [0, 0]),
+      ...direction(),
       target.x - c.x,
       target.y - c.y,
       fire
@@ -1040,13 +995,6 @@ function tick() {
     if (fire && target.id !== undefined && [12, 21, 24, 42].includes(cast))
       v.push(target.id);
     if (fire) {
-      if (
-        cast !== 10 &&
-        selected !== 0 &&
-        !keyboardMove &&
-        ["dash", "veil", "ward", "mark"].includes(spell(skin, cast)?.type)
-      )
-        destination = null;
       cast = 0;
       pendingAim = null;
     }
@@ -1114,15 +1062,22 @@ function hud(s, now) {
             : "✦";
     else if (!$("timer").firstElementChild)
       $("timer").innerHTML = glyph(affinity[c.skin]);
-    $("special").classList.toggle("ready", !c.ultimate && !c.armor && !c.form);
+    $("special").classList.toggle(
+      "ready",
+      !c.ultimate && !c.armor && !c.form && !c.cd,
+    );
     $("special").style.setProperty(
       "--level",
       100 * (1 - c.ultimate / (60 * u[1])) + "%",
     );
-    $("ult").textContent = u[0] + (c.ultimate ? "" : " · PRONTA");
+    $("ult").textContent = u[0] + (c.ultimate || c.cd ? "" : " · PRONTA");
     $("ult").style.color = c.ultimate ? "#bdc4c7" : u[3];
     const skill = kits[c.skin][selected];
     $("quick").textContent = skill.description;
+    if ([5, 7].includes(c.skin))
+      $("roll").textContent +=
+        " · Bote " +
+        (c.pounceCD ? (Math.ceil(c.pounceCD / 6) / 10).toFixed(1) + "s" : "✓");
     if (c.armor || c.form) {
       $("ult").textContent =
         u[0] +
@@ -1234,17 +1189,11 @@ function hud(s, now) {
     });
     if (c.shrines) $("quick").textContent += " · +" + c.shrines * 5 + "% dano";
     const radar = $("radar");
-    radar.classList.toggle("route", !!destination);
-    if (destination) {
-      radar.style.setProperty(
-        "--goal-x",
-        50 + (47 * destination.x) / radius + "%",
-      );
-      radar.style.setProperty(
-        "--goal-y",
-        50 + (47 * destination.y) / radius + "%",
-      );
-    }
+    const rhythm = $("keys").querySelector(".rhythm");
+    rhythm.classList.toggle("spent", c.chain === 3);
+    rhythm
+      .querySelectorAll("i")
+      .forEach((node, i) => node.classList.toggle("lit", i < (c.chain || 0)));
     c.slots.forEach(({ lock, total }, i) => {
       const node = $("keys").children[i];
       node.classList.toggle("locked", !!lock);
@@ -1254,7 +1203,10 @@ function hud(s, now) {
         ? (Math.ceil(lock / 6) / 10).toFixed(1) + "s"
         : "";
     });
-    $("slots").textContent = skill.name + " · " + skill.seconds + "s";
+    $("slots").textContent =
+      c.armor && !selected
+        ? "Esmagar · 0.9s"
+        : skill.name + " · " + skill.seconds + "s";
     const focus = spell(c.skin, skill.code);
     const shape = delivery(focus);
     const route =
@@ -1274,7 +1226,21 @@ function hud(s, now) {
             ? c.beamAngle
             : Math.atan2(target.x - c.x, target.y - c.y);
       const d =
-        c.skin === 6 && c.form ? 72 : clearDistance(s, c, angle, shape.range);
+        c.skin === 6 && c.form
+          ? 72
+          : clearDistance(
+              s,
+              c,
+              angle,
+              focus.lantern
+                ? Math.min(
+                    17.5 * (c.buff === 2 ? 1.25 : 1),
+                    Math.hypot(target.x - c.x, target.y - c.y),
+                  )
+                : focus.returnAfter
+                  ? focus.returnAfter * 0.53 * (c.buff === 2 ? 1.25 : 1)
+                  : shape.range,
+            );
       const k = 131.6 / radius;
       pen.beginPath();
       pen.moveTo(140 + c.x * k, 140 + c.y * k);
@@ -1299,13 +1265,14 @@ function hud(s, now) {
         ? "Clique para lançar · C cancela"
         : !c.hp
           ? "Espectador"
-          : locked(c, skill.code)
-            ? "Recarga · " +
-              (Math.ceil(c.slots[selected].lock / 6) / 10).toFixed(1) +
-              "s"
-            : ["Clique esquerdo", "Clique direito", "Tecla Q", "Tecla E"][
-                selected
-              ] + " · Pronta";
+          : c.cd && !locked(c, skill.code)
+            ? "Recuperando · " + (Math.ceil(c.cd / 6) / 10).toFixed(1) + "s"
+            : locked(c, skill.code)
+              ? (!selected && c.chain === 3 ? "Fôlego · " : "Recarga · ") +
+                (Math.ceil(c.slots[selected].lock / 6) / 10).toFixed(1) +
+                "s"
+              : ["Clique esquerdo", "Clique direito", "Tecla E"][selected] +
+                " · Pronta";
   }
   s.cats.forEach((b, i) => {
     let bar = $("bars").children[i],
@@ -1319,6 +1286,10 @@ function hud(s, now) {
     bar.hidden = !b.hp;
     bar.style.transform =
       "translate3d(" + x + "px," + y + "px,0) translate(-50%,-100%)";
+    bar.style.setProperty(
+      "--recovery",
+      String(b.recovery ? b.cd / b.recovery : 0),
+    );
     if (!update) return;
     const timers = [
       ["snare", "Raiz"],
@@ -1352,7 +1323,6 @@ function hud(s, now) {
       (b.dummy ? "Espantalho" : i === me ? "Você" : classes[b.skin][0]) +
       " · " +
       b.hp +
-      (b.cd ? " · " + (Math.ceil(b.cd / 6) / 10).toFixed(1) + "s" : "") +
       (b.guard
         ? " +" + b.guard
         : b.freeze
@@ -1441,7 +1411,6 @@ function loop(now) {
     !game || finished || !mouse ? null : spellTarget(),
     spell(skin, kits[skin][selected].code),
     alpha,
-    destination,
   );
   requestAnimationFrame(loop);
 }

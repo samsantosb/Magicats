@@ -19,12 +19,7 @@
         <div id="traits"></div>
         <div id="stats"></div>
         <div id="powers"></div>
-        <div id="movement" role="group" aria-label="Movimento">
-          <b>Movimento</b
-          ><button id="moba" title="Shift + clique direito para andar">
-            MOBA</button
-          ><button id="wasd" title="Andar com W, A, S e D">WASD</button>
-        </div>
+        <div id="movement">WASD · Movimento　 Espaço · Rolagem</div>
         <div id="modes"></div>
         <div id="training">
           <button id="play">Batalha com bots</button
@@ -81,22 +76,20 @@
           </div>
         </div>
         <span id="commands"
-          ><b id="hint"></b> · Tab troca　<b id="roll"></b>　M1 · M2 · Q · E · R
-          ultimate</span
+          ><b>WASD</b>　<b id="roll"></b>　M1 · M2 · E · R ultimate</span
         >
       </footer>
     </div>
     <dialog>
       <h2>Como jogar</h2>
       <p>
-        <b>WASD</b> move pelo teclado com mira livre. Tab alterna os controles
-        durante a luta. Em <b>MOBA</b>, Shift + clique direito marca o destino
-        no chão ou minimapa. Segure para seguir o cursor. S para. Segure o
-        <b>clique esquerdo (M1)</b> para repetir o ataque básico.
-        <b>Clique direito (M2), Q e E</b> lançam magias na mira. <b>R</b> ativa
-        a ultimate. Também dá para clicar no ícone e depois na arena para
-        lançar. C cancela a seleção. Espaço rola na direção das teclas ou da
-        mira.
+        <b>WASD</b> move o gato. Mire com o mouse. Segure <b>M1</b> para repetir
+        o ataque. Cada ataque acende uma pétala. Após o terceiro, M1 leva mais
+        0,75 s para recarregar. Para zerar a sequência antes disso, espere 0,35
+        s após M1 ficar pronto. <b>M2 e E</b> lançam habilidades e interrompem o
+        ataque contínuo. <b>R</b> ativa a ultimate. Também dá para clicar no
+        ícone e depois na arena para lançar. C cancela a seleção. Espaço rola na
+        direção das teclas ou da mira.
       </p>
       <p>
         As estações mudam a cada 22,5 s. Os elementos indicados sob o minimapa
@@ -106,15 +99,19 @@
       <p><b id="spellKeys"></b></p>
       <p id="recipes" style="white-space: pre-line"></p>
       <p>
-        Cada habilidade tem sua própria recarga. O anel mostra quanto falta. A
-        afinidade ✦ dá 15% de dano extra. Em FFA, dois rivais a menos de 12
-        unidades ativam Instinto. Red e Dark ganham 22 pontos de defesa. Terra e
-        Blood ganham 42 e recarregam a habilidade Q em dobro.
+        O anel mostra a recarga de cada habilidade. A linha dourada sob o HP
+        mostra o tempo até o próximo ataque. Você pode andar e rolar nesse
+        intervalo. A rolagem cancela o ataque na fila. A afinidade ✦ dá 15% de
+        dano extra. Em FFA, dois rivais a menos de 12 unidades ativam Instinto
+        em Blue, Red, White, Dark, Terra e Blood. A defesa extra e a resistência
+        à lentidão duram até 2 s após sair do cerco. Terra e Blood também
+        recuperam E em dobro.
       </p>
       <p>
         Fogo queima, gelo e folhas desaceleram, sombra inverte o movimento por
-        0,7 s. Nos duelos, ocupe um círculo por 2 s para ganhar 5% de dano por
-        santuário. Uma disputa suspende o bônus.
+        0,25 s no ataque básico e 0,7 s nas outras magias. Nos duelos, ocupe um
+        círculo por 2 s para ganhar 5% de dano por santuário. Uma disputa
+        suspende o bônus.
       </p>
       <p>
         A colisão de projéteis rivais pode criar uma Fagulha por 4 s. Quem pegar
