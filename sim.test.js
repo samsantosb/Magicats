@@ -1539,11 +1539,12 @@ test("Forest sidesteps and Wind banks in flight", () => {
     assert.ok(s.cats[0].y > 2);
   }
 });
-test("Blood brakes and Terra pushes while shielded", () => {
+test("Blood buffs in place and Terra pushes while shielded", () => {
   const b = arenaDuel(7);
   fireSlot(b, 2);
   advanceDuel(b, 11);
-  assert.ok(b.cats[0].x > 0 && b.cats[0].x < 2.1);
+  assert.equal(b.cats[0].x, -3);
+  assert.equal(b.cats[0].fury, 349);
   const t = arenaDuel(5);
   fireSlot(t, 2);
   advanceDuel(t, 10);
@@ -1808,7 +1809,7 @@ test("Blood rush chains six contacts or misses entirely", () => {
     assert.ok(!c.form);
   }
 });
-test("Incoming damage or a roll interrupts either lance channel and keeps cooldown", () => {
+test("Only frost loses its channel on damage, rolling cancels both and keeps cooldown", () => {
   for (const id of [1, 8])
     for (const roll of [true, false]) {
       const s = arenaDuel(id),
@@ -1818,7 +1819,11 @@ test("Incoming damage or a roll interrupts either lance channel and keeps cooldo
       step(s, roll ? [[0, 1, 0, 1, rollCode], idle] : [idle, [0, 0, -6, 0, 1]]);
       advanceDuel(s, 90);
       assert.ok(!c.channelEnd && c.slots[1].lock);
-      assert.equal(t.hits, 0);
+      if (!roll) assert.ok(c.taken > 0);
+      assert.equal(
+        (t.numbers || []).filter((n) => n.amount > 1).length,
+        !roll && id === 1 ? 5 : 0,
+      );
     }
 });
 
@@ -2180,7 +2185,7 @@ test("Heroic Leap previews a safe landing inside range at walls and trunks", () 
   assert.ok(Math.hypot(c.x - dest.x, c.y - dest.y) < 0.0001);
 });
 test("blocked movement does not spend E or grant a stationary shield", () => {
-  for (const id of [9, 5, 7, 4]) {
+  for (const id of [9, 5, 4]) {
     const s = arenaDuel(id),
       c = s.cats[0];
     c.snare = 20;
@@ -2263,4 +2268,74 @@ test("giant boulder cannot hit through the near face of cover", () => {
   advanceDuel(s, 20);
   assert.equal(t.hits, 0);
   assert.ok(w.hp < 40);
+});
+
+test("Fire lances resolve during stun without granting control immunity", () => {
+  const s = arenaDuel(1),
+    [c, t] = s.cats;
+  fireSlot(s, 1);
+  c.stun = 100;
+  advanceDuel(s, 74);
+  assert.ok(c.stun && !c.channelEnd);
+  assert.equal(t.numbers.filter((n) => n.amount > 1).length, 5);
+});
+test("losing caster or target cancels protected fire lances before release", () => {
+  for (const seat of [0, 1]) {
+    const s = arenaDuel(1);
+    fireSlot(s, 1);
+    s.cats[seat].hp = 0;
+    advanceDuel(s, 80);
+    assert.equal(s.cats[1].hits, 0);
+  }
+});
+
+test("Blood can weave E during recovery without moving or cancelling the next claw", () => {
+  const s = arenaDuel(7),
+    [c, t] = s.cats;
+  t.x = -1.5;
+  c.hp -= 80;
+  fireSlot(s, 0);
+  const cd = c.cd,
+    x = c.x;
+  fireSlot(s, 2);
+  assert.equal(c.cd, cd - 1);
+  assert.equal(c.x, x);
+  assert.equal(c.fury, 360);
+  assert.equal(c.slots[2].lock, 840);
+  advanceDuel(s, c.slots[0].lock - 1);
+  const before = c.hp;
+  fireSlot(s, 0);
+  assert.equal(c.slots[0].lock, 14);
+  assert.equal(c.hp - before, Math.round(0.45 * t.lastDamage));
+  advanceDuel(s, 360);
+  assert.equal(c.fury, 0);
+});
+test("Blood assisted R catches lateral movement but respects dodge and cover", () => {
+  for (const kind of ["run", "roll", "wall"]) {
+    const s = arenaDuel(7),
+      [c, t] = s.cats;
+    c.x = -5;
+    t.x = 5;
+    t.y = 2;
+    if (kind === "wall")
+      s.effects.push({
+        type: "wall",
+        x: 0,
+        y: 1,
+        angle: Math.PI / 2,
+        size: 4,
+        hp: 50,
+        team: 1,
+        life: 110,
+        total: 110,
+        ids: [6],
+        builder: 1,
+      });
+    for (let n = 0; n < 86; n++)
+      step(s, [
+        [0, 0, 10, 0, n ? 0 : 10],
+        [0, 1, 0, 1, kind === "roll" && n === 6 ? rollCode : 0],
+      ]);
+    assert.equal(t.hits, kind === "run" ? 6 : 0, kind);
+  }
 });

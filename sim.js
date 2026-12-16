@@ -524,7 +524,7 @@ export const ultimates = [
   [
     "Frenesi carmesim",
     29,
-    "Avança 11 m. Ao alcançar um rival, prende-o durante seis garradas que drenam vida.",
+    "Avança até 11 m com mira assistida. Ao alcançar um rival, prende-o por seis garradas com dreno.",
     "#ff5472",
     84,
   ],
@@ -615,6 +615,25 @@ function special(s, c, i, ax, ay) {
   }
   if (c.skin === 7 && c.fixed) {
     c.hunt = 16;
+    c.huntTarget = -1;
+    let best = Infinity;
+    for (const t of s.cats) {
+      const dx = t.x - c.x,
+        dy = t.y - c.y,
+        d = Math.hypot(dx, dy);
+      if (!d || d > 12.8 || !canMark(s, c, t, 12.8)) continue;
+      const alignment = (dx * Math.sin(c.angle) + dy * Math.cos(c.angle)) / d;
+      if (alignment < 0.87) continue;
+      const score = Math.hypot(dx - ax, dy - ay) + 6 * (1 - alignment);
+      if (score < best) {
+        best = score;
+        c.huntTarget = t.seat;
+      }
+    }
+    if (c.huntTarget >= 0) {
+      const target = s.cats[c.huntTarget];
+      c.angle = Math.atan2(target.x - c.x, target.y - c.y);
+    }
     c.prey = -1;
     c.vx = (Math.sin(c.angle) * 11) / 16;
     c.vy = (Math.cos(c.angle) * 11) / 16;
@@ -1037,9 +1056,9 @@ export const kits = [
     [
       11,
       "Lanças de fogo",
-      5,
+      10,
       3,
-      "Canalize por 0,75 s para atingir um alvo com 5 lanças. Dano direto ou rolagem interrompe.",
+      "Cinco lanças após 0,75 s. Dano e controle não interrompem a conjuração. Role para cancelar.",
     ],
     [
       111,
@@ -1158,9 +1177,9 @@ export const kits = [
     [
       -4,
       "Caçada",
-      5,
+      14,
       9,
-      "Avança e ganha +18% de velocidade e +35% de dano nas garras por 2,5 s.",
+      "Por 6 s, +20% de movimento, +25% de velocidade de ataque e 45% de roubo de vida.",
     ],
   ],
   [
@@ -1292,7 +1311,7 @@ export function arenaSpell(id, code) {
         type: "mark",
         lances: true,
         range: 16,
-        damage: 8,
+        damage: ice ? 8 : 4,
       };
     if (ice) return { ...p, type: "wall", ids: [0, 0, 0] };
   }
@@ -1321,6 +1340,7 @@ export function arenaSpell(id, code) {
       ? { ...p, type: "moon", damage: 6, blast: 2.45, range: 72 }
       : { ...p, type: "void" };
   if (id === 1 && index === 2) return { ...p, type: "firewall", damage: 10 };
+  if (id === 7 && index === 2) return { ...p, type: "fury", range: 0 };
   if (id === 7 && index === 1)
     return { ...p, type: "bloodball", range: 72, damage: 17 };
   return p;
@@ -1548,7 +1568,8 @@ function hit(c, t, p) {
   if (has(3)) {
     t.freeze = t.slow = 0;
     if (!t.wet && !has(7)) {
-      t.burn = 90;
+      // A volley must not restart the first burn tick on every lance.
+      if (p.type !== "lances" || !t.burn) t.burn = 90;
       t.burnOwner = c.seat;
     }
     t.wet = 0;
@@ -1603,11 +1624,12 @@ function hit(c, t, p) {
     t.stun = Math.max(t.stun || 0, p.line ? 4 : 6);
     t.poise = 45;
   }
-  if (dealt && t.channelEnd) interruptLances(t);
+  if (dealt && t.channelEnd && t.skin !== 1) interruptLances(t);
   if (dealt && p.blast && has(0))
     t.slow = Math.max(t.slow, t.skin === 8 ? 18 : 36);
 
-  if (c.skin === 7) restore(c, Math.round(dealt * (c.form ? 0.55 : 0.25)));
+  if (c.skin === 7)
+    restore(c, Math.round(dealt * (c.form ? 0.55 : c.fury ? 0.45 : 0.25)));
   if ((c.form && c.skin === 2 && (!c.fixed || p.basic)) || p.beam)
     restore(c, Math.round(dealt * (p.beam ? 0.3 : c.fixed ? 0.2 : 0.35)));
   t.tint = p.color || colors[p.ids[0]];
@@ -1840,7 +1862,7 @@ export function leapPoint(c, x, y, s) {
 }
 export const mobilityE = (skin, code) =>
   (skin === 9 && code === skyCode) ||
-  ([4, 5, 7, 9].includes(skin) && code === kits[skin][2].code);
+  ([4, 5, 9].includes(skin) && code === kits[skin][2].code);
 
 // [ticks to next M1 (including recovery), base damage, stun, displacement, follow step]
 const strings = {
@@ -1907,6 +1929,14 @@ function metalArea(s, c, r, damage, slow) {
 function bloodRush(s, c) {
   if (c.hunt) {
     c.hunt--;
+    const marked = s.cats[c.huntTarget];
+    if (marked && canMark(s, c, marked, 13)) {
+      const delta = Math.atan2(marked.x - c.x, marked.y - c.y) - c.angle;
+      c.angle += Math.max(
+        -0.085,
+        Math.min(0.085, Math.atan2(Math.sin(delta), Math.cos(delta))),
+      );
+    } else c.huntTarget = -1;
     const d = Math.hypot(c.vx, c.vy),
       travel = clearDistance(s, c, c.angle, d);
     c.x += Math.sin(c.angle) * travel;
@@ -1919,8 +1949,8 @@ function bloodRush(s, c) {
         t.hp &&
         t.team !== c.team &&
         !t.dodge &&
-        Math.hypot(t.x - c.x, t.y - c.y) < 1.65 &&
-        canMark(s, c, t, 1.65),
+        Math.hypot(t.x - c.x, t.y - c.y) < 2.05 &&
+        canMark(s, c, t, 2.05),
     );
     if (t) {
       c.hunt = 0;
@@ -2137,8 +2167,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
         continue;
       }
       const before = t.hits;
-      const base = move ? move[1] : p.damage;
-      const damage = c.fury ? Math.round(base * 1.35) : base;
+      const damage = move ? move[1] : p.damage;
       hit(c, t, {
         ...p,
         damage: c.fixed && d > meleeCore ? Math.round(damage * 0.6) : damage,
@@ -2239,12 +2268,12 @@ function launch(s, c, i, p, ax, ay, release = false) {
     });
     return;
   }
+  if (p.type === "fury") {
+    c.fury = 360;
+    signal(c, "Caçada");
+    return;
+  }
   if (p.type === "dash") {
-    if (c.fixed && c.skin === 7) {
-      c.haste = Math.max(c.haste, 150);
-      c.fury = 150;
-      c.slow = 0;
-    }
     if (c.fixed && c.skin === 4) c.rollCD = 0;
     c.dodge = 11;
     c.vx = (dx * airDistance) / c.dodge;
@@ -2981,7 +3010,11 @@ export function step(s, inputs) {
       c.glide = 0;
       c.pouncing = false;
     }
-    if (c.channelEnd && (c.freeze || c.stun || c.lift || c.push))
+    if (
+      c.skin !== 1 &&
+      c.channelEnd &&
+      (c.freeze || c.stun || c.lift || c.push)
+    )
       interruptLances(c);
     if (c.fixed && c.skin === 7 && c.form) {
       if (c.stun || c.freeze || c.lift || c.push)
@@ -2998,12 +3031,31 @@ export function step(s, inputs) {
     // Apply the impulse during hitstun, with normal terrain constraints.
     if (!c.hp || c.freeze || c.lift || (c.stun && !c.push)) return;
     const [x, y, aimX, aimY, input] = inputs[i];
+    // Blood can weave the self-buff into recovery without cancelling the attack.
+    const weave =
+      c.fixed &&
+      c.skin === 7 &&
+      input === kits[7][2].code &&
+      c.cd &&
+      !c.rolling &&
+      !c.stun &&
+      !c.slots[2].lock;
+    if (weave) {
+      c.fury = 360;
+      c.slots[2].lock = c.slots[2].total = Math.ceil(
+        kits[7][2].ticks * (c.buff === 1 ? 0.7 : 1),
+      );
+      c.skyCast = false;
+      signal(c, "Caçada");
+    }
     const command =
         c.pouncing && input !== rollCode
           ? c.armor
             ? meleeCode
             : kits[c.skin][0].code
-          : input,
+          : weave
+            ? 0
+            : input,
       cast =
         c.skin === 5 && Math.abs(command) === stoneCode
           ? Math.sign(command) * 4
@@ -3061,7 +3113,7 @@ export function step(s, inputs) {
         (c.snare ? 0 : 1) *
         (c.stormDrag ? 0.82 : 1) *
         (c.confuse ? -1 : 1) *
-        (c.haste ? 1.18 : 1) *
+        (c.fury ? 1.2 : c.haste ? 1.18 : 1) *
         (c.buff === 4 ? 1.25 : 1) *
         (c.skin === 4 && c.proc ? 1.25 : 1) *
         (c.slow
@@ -3305,12 +3357,18 @@ export function step(s, inputs) {
         if (magic.type === "leap") c.cd = c.recovery = leapTicks + 1;
         if (index === 0 && strings[c.skin]) {
           const move = strings[c.skin][c.chain || 0];
-          slot.lock = slot.total = move[0];
-          c.cd = c.recovery = Math.min(14, move[0] - 3);
+          slot.lock = slot.total = c.fury
+            ? Math.round(move[0] / 1.25)
+            : move[0];
+          c.cd = c.recovery = Math.min(14, slot.lock - 3);
         }
         if (index > 0 && !magic.lances) {
           c.recoil = 12;
           c.cd = c.recovery = Math.max(c.cd, transformed(c) ? 21 : 28);
+        }
+        if (magic.type === "fury") {
+          c.recoil = 0;
+          c.cd = c.recovery = 5;
         }
         if (index === 0) c.recoil = 7;
         if (magic.lances) c.cd = c.recovery = lanceWindup;
@@ -3726,6 +3784,34 @@ export function bot(s, i) {
         s.effects,
       );
   }
+  // A targeted salvo has a visible tell. React on the next decision beat,
+  // never while committed to a cast, and keep the same dodge rules as players.
+  if (
+    c.fixed &&
+    !c.recoil &&
+    !c.rollCD &&
+    !c.dodge &&
+    !c.snare &&
+    !c.stun &&
+    !c.freeze &&
+    !c.push &&
+    !c.lift &&
+    !c.channelEnd &&
+    !c.form &&
+    !nearEdge &&
+    phase % 7 === 0 &&
+    s.effects.some(
+      (e) =>
+        e.type === "lances" &&
+        e.target === i &&
+        e.release - s.t <= 8 &&
+        e.release - s.t >= 2 &&
+        s.cats[e.owner].channelEnd === e.release,
+    )
+  ) {
+    const sign = side < 0 ? -1 : 1;
+    return [0, 0, (-y / d) * sign, (x / d) * sign, rollCode];
+  }
   if (
     c.fixed &&
     !c.rollCD &&
@@ -3817,14 +3903,7 @@ export function bot(s, i) {
   )
     return command(1);
   if (c.matabi && d < 6 && !blockedLane) return command(stoneCode);
-  if (
-    c.fixed &&
-    c.skin === 7 &&
-    d >= 5 &&
-    d <= 10 &&
-    !c.slots[2].lock &&
-    !blockedLane
-  )
+  if (c.fixed && c.skin === 7 && d <= 10 && !c.slots[2].lock && !blockedLane)
     return command(-4);
   if (
     c.fixed &&
@@ -3884,7 +3963,7 @@ export function bot(s, i) {
         return command(code);
       }
       if (c.skin === 7 && index === 1 && c.hp <= 10) continue;
-      if (c.skin === 7 && index === 2 && d < 5) continue;
+      if (c.skin === 7 && index === 2 && d > 11) continue;
       if (index === 2 && code < 0 && (d > 9 || (c.skin === 5 && d < 4)))
         continue;
       if (blockedLane && code > 0 && code !== 111) continue;

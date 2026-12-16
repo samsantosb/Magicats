@@ -2484,6 +2484,28 @@ export function accents(ctx, s, u, sub) {
   for (const c of s.cats) {
     if (!c.hp) continue;
     const [x, y] = screen(c.x, c.y, 1);
+    if (c.fury) {
+      const phase = (s.t + sub) * 0.095;
+      for (const dir of [-1, 1]) {
+        swirl(
+          x,
+          y + u * 0.5,
+          u * 1.12,
+          0.48,
+          phase + dir * pi * 0.5,
+          0.09 * u,
+          "#fc7a9a",
+          2.15,
+        );
+        petal(
+          x + dir * cos(phase) * u * 1.12,
+          y + u * (0.5 + dir * sin(phase) * 0.52),
+          u * 0.18,
+          phase,
+          "#ffe2c2",
+        );
+      }
+    }
     if (c.wind) {
       for (let k = 0; k < 4; k++)
         swirl(

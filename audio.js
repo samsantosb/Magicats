@@ -1,3 +1,9 @@
+import { imminent } from "./awareness.js";
+let pending = [],
+  volume = 0.64;
+const gates = new Map();
+let scale = 1,
+  priority = 0;
 // Audio lives outside rollback. Track cast ticks and damage counters, never object identity.
 let ac,
   bus,
@@ -11,7 +17,7 @@ function wake() {
   if (!ac) {
     ac = new AudioContext();
     bus = ac.createGain();
-    bus.gain.value = enabled ? 0.46 : 0;
+    bus.gain.value = enabled ? volume * 0.65 : 0;
     const limiter = ac.createDynamicsCompressor();
     bus.connect(limiter).connect(ac.destination);
     noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
@@ -22,6 +28,14 @@ function wake() {
 }
 function voice(a, b, duration, gain, type = "sine", delay = 0, pan = 0) {
   if (!enabled || !ac || ac.state !== "running") return;
+  // Leave room for threats even if several ults overlap.
+  pending = pending.filter((t) => t > ac.currentTime);
+  if (
+    pending.length >=
+    (priority >= 10 ? 12 : priority >= 8 ? 10 : priority >= 5 ? 8 : 6)
+  )
+    return;
+  pending.push(ac.currentTime + delay + duration + 0.01);
   const start = ac.currentTime + delay,
     end = start + duration,
     env = ac.createGain(),
@@ -46,7 +60,7 @@ function voice(a, b, duration, gain, type = "sine", delay = 0, pan = 0) {
   control.exponentialRampToValueAtTime(b, end);
   env.gain.setValueAtTime(0.0001, start);
   env.gain.exponentialRampToValueAtTime(
-    gain,
+    gain * scale,
     start + Math.min(0.025, duration * 0.14),
   );
   env.gain.exponentialRampToValueAtTime(0.0001, end);
@@ -61,163 +75,209 @@ function notes(seq, gain = 0.12, step = 0.065) {
   });
 }
 export function setupAudio(button) {
+  const slider = globalThis.document?.getElementById("effectsVolume");
+  if (slider) {
+    try {
+      volume = Number(localStorage.getItem("magicats-volume") ?? 64) / 100;
+    } catch {}
+    if (!Number.isFinite(volume) || volume < 0 || volume > 1) volume = 0.64;
+    slider.value = Math.round(volume * 100);
+    slider.oninput = () => {
+      volume = Number(slider.value) / 100;
+      if (bus && enabled)
+        bus.gain.setTargetAtTime(volume * 0.65, ac.currentTime, 0.018);
+      try {
+        localStorage.setItem("magicats-volume", slider.value);
+      } catch {}
+    };
+  }
   for (const event of ["pointerdown", "keydown"])
     addEventListener(event, wake, { capture: true });
   button.onclick = () => {
     enabled = !enabled;
     if (bus)
-      bus.gain.setTargetAtTime(enabled ? 0.46 : 0, ac.currentTime, 0.012);
+      bus.gain.setTargetAtTime(
+        enabled ? volume * 0.65 : 0,
+        ac.currentTime,
+        0.012,
+      );
     button.textContent = enabled ? "Som ligado" : "Sem som";
     button.setAttribute("aria-pressed", String(enabled));
   };
   addEventListener("click", (e) => {
     if (e.target.closest("button")) voice(630, 970, 0.13, 0.14);
   });
-  addEventListener("keydown", (e) => {
-    if (
-      !e.repeat &&
-      /^[1-4]$/.test(e.key) &&
-      !document.querySelector("dialog[open]") &&
-      !document.getElementById("hud").hidden
-    )
-      voice(410 + e.key * 41, 530 + e.key * 57, 0.16, 0.092);
-  });
 }
 export function resetSounds() {
   seen = [];
   lastTick = -1;
   ended = false;
-  notes([392, 523, 784]);
+  gates.clear();
+  notes([392, 587], 0.08, 0.1);
 }
-function cast(kind, pan) {
-  const v = (a, b, d, g, w = "sine", offset = 0) =>
-    voice(a, b, d, g, w, offset, pan);
-  if (["mirror", "leap", "whirlwind"].includes(kind)) {
-    notes([523, 784, 1046], 0.09, 0.04);
-    v(900, 180, 0.23, 0.13, "triangle");
-    return;
-  }
-  v(550, 95, 0.26, 0.18, "noise");
-  if (
-    [
-      "aurora",
-      "heal",
-      "sun",
-      "angel",
-      "veil",
-      "monsoon",
-      "ward",
-      "bloom",
-    ].includes(kind)
-  ) {
-    notes([659, 988, 1318, 1568]);
-    return;
-  }
-  if (kind === "lances") {
-    v(235, 940, 0.75, 0.09, "triangle");
-    return;
-  }
-  if (kind === "fountain" || kind === "bubble") {
-    notes([370, 554, 740, 1108], 0.1, 0.06);
-    return;
-  }
-  if (kind === "claw" || kind === "crimson") {
-    v(880, 110, 0.14, 0.22, "noise");
-    v(190, 48, 0.25, 0.26, "triangle", 0.06);
-    if (kind === "crimson") v(112, 49, 0.41, 0.28, "triangle", 0.3);
-    return;
-  }
-  if (kind === "winter") {
-    notes([1175, 1568, 1976, 2349]);
-    v(3000, 590, 0.84, 0.2, "noise");
-    return;
-  }
-  if (["moon", "demon", "void", "beam", "sphere"].includes(kind)) {
-    v(290, 39, 0.84, 0.22, "triangle");
-    v(96, 430, 0.48, 0.115);
-    v(2200, 240, 0.52, 0.21, "noise");
-    return;
-  }
-  if (
-    ["crush", "colossus", "wall", "boulder", "root", "garden"].includes(kind)
-  ) {
-    for (let i = 0; i < 5; i++) {
-      v(134, 37, 0.25, 0.19, "triangle", i * 0.078);
-      v(870, 130, 0.25, 0.4, "noise", i * 0.078);
+const pitch = [330, 196, 660, 147, 494, 110, 392, 247, 554, 440];
+function play({ kind, pan, level, rank, c, enemy }) {
+  scale = level;
+  priority = rank;
+  const v = (a, b, d, g, w = "sine", delay = 0) =>
+    voice(a, b, d, g, w, delay, pan);
+  const hz = pitch[c.skin];
+  switch (kind) {
+    case "warning":
+      v(680, 920, 0.16, 0.16);
+      v(940, 1160, 0.14, 0.11, "sine", 0.07);
+      break;
+    case "ultimate":
+      v(enemy ? 330 : 220, enemy ? 110 : 440, 0.48, 0.2, "triangle");
+      v(hz, hz * (enemy ? 0.67 : 1.5), 0.55, 0.15, "sine", 0.08);
+      v(1700, 240, 0.39, 0.12, "noise");
+      break;
+    case "pickup":
+      v(587, 588, 0.24, 0.1);
+      v(880, 881, 0.3, 0.1, "sine", 0.075);
+      break;
+    case "hurt":
+      v(136, 44, 0.18, 0.22);
+      v(850, 210, 0.12, 0.16, "noise");
+      break;
+    case "landed":
+      v(1500, 510, 0.09, 0.105, "noise");
+      v(296, 170, 0.095, 0.095);
+      break;
+    case "block":
+      v(870, 650, 0.19, 0.085, "triangle");
+      break;
+    case "roll":
+      v(320, 1520, 0.23, 0.18, "noise");
+      break;
+    case "clash":
+      v(1430, 370, 0.22, 0.12, "noise");
+      v(660, 659, 0.24, 0.08);
+      break;
+    case "beam":
+      v(hz * 0.75, hz, 0.41, 0.1);
+      v(hz * 2, hz * 1.5, 0.35, 0.07, "noise");
+      break;
+    case "basic": {
+      const tone = hz * (1 + Math.max(0, (c.chain || 1) - 1) * 0.09);
+      v(tone, tone * 0.66, 0.14, 0.085, "triangle");
+      if (!enemy) v(1330, 320, 0.1, 0.07, "noise");
+      break;
     }
-    return;
+    case "skill":
+      if (["boulder", "wall", "crag", "ward"].includes(c.action)) {
+        v(143, 40, 0.36, 0.21, "triangle");
+        v(750, 98, 0.31, 0.23, "noise");
+      } else if (
+        ["fountain", "aurora", "sun", "bubble", "mirror"].includes(c.action)
+      ) {
+        v(510, 520, 0.36, 0.1);
+        v(765, 775, 0.26, 0.075, "sine", 0.075);
+      } else if (c.action === "lances") v(220, 760, 0.56, 0.115, "triangle");
+      else if (["moon", "void", "bloodball"].includes(c.action)) {
+        v(260, 65, 0.38, 0.16, "triangle");
+        v(1300, 240, 0.28, 0.15, "noise");
+      } else {
+        v(460, 1600, 0.29, 0.17, "noise");
+        v(hz, hz * 0.5, 0.25, 0.09);
+      }
+      break;
   }
-  if (["bolt", "shards", "orb", "blizzard"].includes(kind)) {
-    v(3700, 280, 0.22, 0.28, "noise");
-    notes(kind === "bolt" ? [1550, 550, 230] : [1120, 1500, 2240], 0.08, 0.036);
-    return;
-  }
-  if (["gale", "gust", "dash"].includes(kind)) {
-    v(380, 2200, 0.43, 0.42, "noise");
-    v(1720, 270, 0.62, 0.4, "noise", 0.2);
-    return;
-  }
-  v(2000, 140, 0.65, 0.42, "noise");
-  v(192, 53, 0.36, 0.16);
-  if (["solstice", "rain", "meteor"].includes(kind))
-    for (let i = 0; i < 6; i++)
-      v(2400, 240, 0.42, 0.31, "noise", 0.14 * i + 0.14);
+  priority = 0;
+  scale = 1;
 }
 export function sounds(s, me, finished) {
   if (finished && !ended) {
     ended = true;
+    priority = 10;
     notes(
-      s.end === s.cats[me].team + 1
-        ? [392, 523, 659, 784, 1047]
-        : [440, 392, 293],
-      0.2,
-      0.122,
+      s.end === s.cats[me].team + 1 ? [392, 523, 784] : [392, 294],
+      0.13,
+      0.12,
     );
+    priority = 0;
   }
-  if (s.t <= lastTick) return;
-  if (s.effects.some((e) => e.type === "clash" && e.born > lastTick)) {
-    notes([1318, 988, 392], 0.11, 0.045);
-    cast("gust", 0);
+  if (ended || s.t <= lastTick) return;
+  const player = s.cats[me],
+    queue = [];
+  function cue(kind, c, rank, gap, level, key = kind, x = c.x) {
+    if (level <= 0) return;
+    queue.push({
+      kind,
+      c,
+      rank,
+      gap,
+      level,
+      key,
+      enemy: c.team !== player.team,
+      pan: Math.max(-0.8, Math.min(0.8, (x - player.x) / 16)),
+    });
   }
-  if (
-    s.effects.some(
-      (e) => e.type === "detonate" && s.t - e.total + e.life > lastTick,
-    )
-  )
-    voice(154, 48, 0.27, 0.14, "triangle");
-  lastTick = s.t;
+  const danger = imminent(s, me);
+  if (danger && danger.id !== seen[me]?.danger && danger.remaining >= 5)
+    cue("warning", player, 10, 46, 1, "warning", danger.x);
+  const clash = s.effects.find(
+    (e) =>
+      e.type === "clash" &&
+      e.born > lastTick &&
+      Math.hypot(e.x - player.x, e.y - player.y) < 10,
+  );
+  if (clash) cue("clash", player, 3, 30, 0.5, "clash", clash.x);
   s.cats.forEach((c, i) => {
     const old = seen[i] ?? { cast: -1, hits: 0, pickups: 0 };
-    const pan = Math.max(-0.85, Math.min(0.85, (c.x - s.cats[me].x) / 18));
-    if (c.castTick > old.cast) {
-      if (c.skill === 0 && c.action !== "dash") {
-        // Short, school-specific notes leave space between rapid attacks.
-        const melee = [5, 7, 9].includes(c.skin);
-        const tone =
-          [420, 196, 988, 147, 698, 92, 523, 233, 1175, 784][c.skin] *
-          (melee ? (c.windup ? 0.6 : 1 + (c.chain - 1) * 0.12) : 1);
-        voice(
-          tone,
-          tone * ([0, 2, 4, 6, 8].includes(c.skin) ? 1.45 : 0.48),
-          0.125,
-          0.095,
-          "triangle",
-          0,
-          pan,
+    const self = i === me,
+      ally = !self && c.team === player.team;
+    const distance = Math.hypot(c.x - player.x, c.y - player.y);
+    const near = self
+      ? 1
+      : Math.max(0, 1 - distance / 22) * (ally ? 0.42 : 0.82);
+    if (c.castTick > old.cast && c.action && c.action !== "prepare") {
+      const ray = c.skill === 0 && c.action === "beam";
+      if (c.action === "dash" || c.action === "windride")
+        cue("roll", c, self ? 6 : 4, 12, near);
+      else if (c.skill === 4)
+        cue(
+          "ultimate",
+          c,
+          9,
+          14,
+          self ? 0.83 : ally ? 0.32 : Math.max(0.55, near),
         );
-        voice(tone * 2, tone * 0.74, 0.11, 0.09, "noise", 0.015, pan);
-      } else cast(c.action, pan);
-      old.cast = c.castTick;
+      else if (ray) {
+        if (c.castTick - (old.rayAt ?? -100) > 15) cue("beam", c, 4, 22, near);
+        old.rayAt = c.castTick;
+      } else if (c.skill === 0) {
+        if (!ally && distance < 13)
+          cue(
+            "basic",
+            c,
+            self ? 4 : 1,
+            self ? 12 : 22,
+            near,
+            self ? "local" : "remote",
+          );
+      } else cue("skill", c, self ? 6 : 4, 9, near);
     }
     if (c.hits > old.hits) {
-      voice(156, 46, 0.2, 0.23, "sine", 0, pan);
-      voice(2600, 280, 0.14, 0.36, "noise", 0, pan);
-      old.hits = c.hits;
+      const own = c.numbers?.at(-1)?.source === me;
+      if (self) cue("hurt", c, 8, 15, c.lastDamage >= 12 ? 1 : 0.63);
+      else if (own) cue("landed", c, 5, 14, c.lastDamage >= 10 ? 1 : 0.72);
     }
-    if (c.pickups > old.pickups && i === me) {
-      notes([784, 988, 1318]);
-      old.pickups = c.pickups;
-    }
+    if (self && c.blockAt > lastTick) cue("block", c, 5, 21, 0.85);
+    if (self && c.pickups > old.pickups) cue("pickup", c, 7, 18, 0.9);
+    old.hits = Math.max(old.hits, c.hits);
+    old.cast = Math.max(old.cast, c.castTick ?? -1);
+    old.pickups = c.pickups;
+    if (self && danger) old.danger = danger.id;
     seen[i] = old;
   });
+  lastTick = s.t;
+  queue.sort((a, b) => b.rank - a.rank || b.level - a.level);
+  for (const event of queue) {
+    if ((gates.get(event.key) ?? -1) > s.t) continue;
+    if (event.rank < 5 && (gates.get("quiet") ?? -1) > s.t) continue;
+    if (event.rank >= 8) gates.set("quiet", s.t + 10);
+    gates.set(event.key, s.t + event.gap);
+    play(event);
+  }
 }

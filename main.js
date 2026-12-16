@@ -8,6 +8,7 @@ import {
   validBreed,
 } from "./breeds.js";
 import { delivery, clearDistance, bodyRadius } from "./geometry.js";
+import { imminent, rollWait, placePlates } from "./awareness.js";
 import { setupAudio, resetSounds, sounds } from "./audio";
 import {
   seasons,
@@ -214,7 +215,7 @@ function results(s) {
     "　✦　" +
     Math.ceil(s.t / 60) +
     " s　✦　" +
-    (peer ? "Sala " + code : "Treino");
+    (peer ? "Sala " + code : "Contra bots");
   $("scores").replaceChildren();
   s.cats
     .map((c, i) => ({ ...c, i }))
@@ -300,10 +301,12 @@ function emblem(id) {
   return `<svg viewBox="0 0 40 40" aria-hidden="true" stroke="#ffeec2" stroke-width=".82" stroke-linecap="round" stroke-linejoin="round">${drawing}<path fill="#fff9cf" stroke="none" d="M8 4L9 8L12 9L9 10L8 14L7 10L4 9L7 8Z"/></svg>`;
 }
 const aimedE = (id) => mobilityE(id, kits[id][2].code);
-const altKey = (id) => (aimedE(id) ? "Shift+E" : "Segure E");
+const altKey = (id) => (id === 7 || aimedE(id) ? "Shift+E" : "Segure E");
 const keyLabel = ["M1", "M2", "E"];
 // Painted element on the primary, silhouettes of the actual actions on M2 and E.
 const signs = {
+  frenzy:
+    "M20 35C15 29 4 23 4 13Q6 3 15 7L20 12L25 7Q34 3 36 13C36 23 25 29 20 35ZM4 20H13L17 13L22 26L26 20H36",
   tree: "M20 3L8 16H13L4 28H17V36H23V28H36L27 16H32Z",
   orbBlood: "M20 3Q-6 32 20 36Q46 32 20 3ZM13 24Q12 29 19 30",
   leap: "M5 29Q14 -12 32 22L35 13M32 22L23 19M4 33H36",
@@ -356,7 +359,7 @@ const signsByMage = [
   "whirl dash",
   "rock shield",
   "mark tree",
-  "orbBlood dash",
+  "orbBlood frenzy",
   "lances wall",
   "shield leap",
 ].map((row) => row.split(" "));
@@ -537,9 +540,12 @@ function launch(skins, humans, index, training = false) {
   );
   if (skin === 2 || skin === 3)
     primary.querySelector(".rhythm").classList.add("energy");
-  $("moveHint").textContent = aimedE(skin)
-    ? "E → M1" + (skin === 9 ? "" : " · Shift+E → M1")
-    : "Segure E · Área";
+  $("moveHint").textContent =
+    skin === 7
+      ? "E · Caçada · Shift+E → M1"
+      : aimedE(skin)
+        ? "E → M1" + (skin === 9 ? "" : " · Shift+E → M1")
+        : "Segure E · Área";
   if (aimedE(skin))
     $("keys").lastElementChild.title += " · E e M1 para confirmar";
   if (skin !== 9)
@@ -557,7 +563,7 @@ function launch(skins, humans, index, training = false) {
   $("bars").innerHTML = skins
     .map(
       () =>
-        '<div class="bar"><small></small><span></span><div><i></i></div></div>',
+        '<div class="bar"><small></small><span></span><div><i></i></div><em></em></div>',
     )
     .join("");
 }
@@ -808,7 +814,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v34-" + code,
+  let id = "magicats-sam-v35-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -853,7 +859,8 @@ $("begin").onclick = () => {
   nextRound();
 };
 const directions = new Set();
-let rollAim = null;
+let rollAim = null,
+  rollUntil = 0;
 const direction = () => [
   Number(directions.has("KeyD")) - Number(directions.has("KeyA")),
   Number(directions.has("KeyS")) - Number(directions.has("KeyW")),
@@ -877,18 +884,8 @@ onkeydown = (e) => {
   if (e.code === "Space") {
     eDown = null;
     const c = game.s.cats[me];
-    if (
-      !c.rollCD &&
-      !c.recoil &&
-      !c.leap &&
-      !(c.skin === 7 && c.form) &&
-      !c.dodge &&
-      !c.freeze &&
-      !c.stun &&
-      !c.lift &&
-      !c.snare &&
-      !c.push
-    ) {
+    if (c.hp && rollWait(c) <= 6) {
+      rollUntil = game.s.t + 6;
       const [x, y] = direction(),
         point = world();
       rollAim =
@@ -902,7 +899,10 @@ onkeydown = (e) => {
     cancelBasic();
     if (!cast) {
       selected = 2;
-      if (aimedE(skin)) {
+      if (skin === 7 && !e.shiftKey) {
+        castAbility(2, null);
+        selected = 0;
+      } else if (skin === 7 || aimedE(skin)) {
         const c = game.s.cats[me];
         eDown = null;
         armed = null;
@@ -922,6 +922,7 @@ onkeydown = (e) => {
     return;
   }
   if (e.code === "KeyC") {
+    rollAim = null;
     eDown = null;
     armed = null;
     cast = 0;
@@ -1101,12 +1102,17 @@ $("hud").onmousedown = (e) => {
     if (e.button === 0 && (rune || e.target.closest("#special"))) {
       const i = rune ? [...$("keys").children].indexOf(rune) : 3;
       cancelBasic();
+      if (skin === 7 && i === 2) {
+        castAbility(2, null);
+        selected = 0;
+        return;
+      }
       armed = i;
       selected = i === 3 ? 0 : i;
     }
     return;
   }
-  if (e.button === 2 && (armed === 2 || armed === skyCode) && aimedE(skin)) {
+  if (e.button === 2 && (armed === skyCode || (armed === 2 && aimedE(skin)))) {
     armed = null;
     selected = 0;
     return;
@@ -1114,7 +1120,7 @@ $("hud").onmousedown = (e) => {
   if (e.button === 2) armed = null;
   if (e.button === 0 && armed !== null) {
     const i = armed;
-    if ((i === 2 || i === skyCode) && aimedE(skin)) {
+    if (i === skyCode || (i === 2 && aimedE(skin))) {
       const c = game.s.cats[me];
       heldBasic = false;
       if (
@@ -1172,6 +1178,7 @@ function tick() {
     }
     // Buffer one aim through recovery, including R. A roll cancels queued
     // attacks so a stale click cannot fire from the landing position.
+    if (rollAim && t > rollUntil) rollAim = null;
     if (rollAim) {
       cast = 0;
       repeat = null;
@@ -1214,7 +1221,7 @@ function tick() {
       !c.freeze &&
       !c.lift &&
       !c.stun &&
-      c.cd <= 1 &&
+      (c.cd <= 1 || (skin === 7 && cast === kits[7][2].code && !c.form)) &&
       (!basic || c.slots[0].lock <= 1);
     const target = fire
       ? repeat && cast !== 10 && !basic
@@ -1226,7 +1233,7 @@ function tick() {
         ? spellTarget()
         : world();
     const v = [...direction(), target.x - c.x, target.y - c.y, fire ? cast : 0];
-    if (rollAim) {
+    if (rollAim && !rollWait(c)) {
       v[2] = rollAim[0];
       v[3] = rollAim[1];
       v[4] = rollCode;
@@ -1287,12 +1294,15 @@ function hud(s, now) {
     $("health").style.setProperty("--level", (100 * c.hp) / c.max + "%");
     $("health").classList.toggle("critical", c.hp / c.max < 0.25);
     $("vital").textContent = c.hp + " / " + c.max;
-    $("roll").textContent = c.rollCD
-      ? "Espaço · " + (Math.ceil(c.rollCD / 6) / 10).toFixed(1) + "s"
-      : "Espaço · Rolar";
+    const wait = rollWait(c);
+    $("roll").textContent = rollAim
+      ? "Esquiva na fila"
+      : wait
+        ? "Espaço · " + (Math.ceil(wait / 6) / 10).toFixed(1) + "s"
+        : "Espaço · Rolar";
     $("roll").style.setProperty(
       "--fill",
-      100 * (1 - c.rollCD / rollCooldown) + "%",
+      100 * Math.max(0, 1 - wait / rollCooldown) + "%",
     );
     if (c.ultimate || c.armor || c.form)
       $("timer").textContent = c.ultimate
@@ -1319,7 +1329,7 @@ function hud(s, now) {
         ? skies[c.skin]
         : activeSkill();
     $("quick").textContent = skill.description;
-    if ([5, 7].includes(c.skin))
+    if (pounceRange[c.skin])
       $("roll").textContent +=
         " · Bote " +
         (c.pounceCD ? (Math.ceil(c.pounceCD / 6) / 10).toFixed(1) + "s" : "✓");
@@ -1341,7 +1351,7 @@ function hud(s, now) {
         "Cerejeiras · Pétalas curam e ferem",
         "Frenesi · Seis cortes com dreno",
         "Três acertos congelam por 1,2 s",
-        "Espada mágica · Raio de 6 m",
+        "Espada mágica · Sangramento até ×8",
       ][c.skin];
     }
     const warning = s.cats
@@ -1585,13 +1595,16 @@ function hud(s, now) {
           "%";
   if (c.skin === 9 && c.form)
     $("combo").textContent = "Valsa · " + (c.form / 60).toFixed(1) + "s";
+  if (c.fury && !armed && !c.form)
+    $("quick").textContent =
+      "Caçada · " + (c.fury / 60).toFixed(1) + "s · Velocidade ↑ · Dreno 45%";
   if (c.matabi) {
     $("combo").textContent =
       s.t - c.matabi < 60
         ? "Carregando · " + Math.floor((100 * (s.t - c.matabi)) / 60) + "%"
         : "M1 · Impacto Matabi pronto";
   }
-  if ((armed === 2 || armed === skyCode) && aimedE(skin)) {
+  if (armed === skyCode || (armed === 2 && aimedE(skin))) {
     $("combo").textContent = "M1 confirma · M2 ou C cancela";
     $("quick").textContent =
       armed === 2 && (c.snare || c.push)
@@ -1601,17 +1614,38 @@ function hud(s, now) {
     $("combo").textContent = "Movimento na fila";
   if (c.channelEnd)
     $("combo").textContent =
-      "Conjurando · " + ((c.channelEnd - s.t) / 60).toFixed(1) + "s";
+      (c.skin === 1 ? "Conjuração protegida · " : "Conjurando · ") +
+      ((c.channelEnd - s.t) / 60).toFixed(1) +
+      "s";
+  const anchors = s.cats.map((b) => {
+    if (!b.hp) return;
+    const pos = screen(b.x, b.y, 2.88 + leapHeight(b.leap));
+    if (
+      pos[0] < -30 ||
+      pos[0] > innerWidth + 30 ||
+      pos[1] < -100 ||
+      pos[1] > innerHeight + 32
+    )
+      return;
+    return pos;
+  });
+  const plates = placePlates(anchors, me, innerWidth);
   s.cats.forEach((b, i) => {
-    let bar = $("bars").children[i],
-      [x, y] = screen(b.x, b.y, 2.88 + leapHeight(b.leap));
+    const bar = $("bars").children[i];
     const dot = $("radar").children[i];
     dot.hidden = !b.hp;
     dot.style.left = 50 + (47 * b.x) / radius + "%";
     dot.style.top = 50 + (47 * b.y) / radius + "%";
     dot.style.background =
       i === me ? "#fff79a" : b.team === c.team ? "#6dffff" : "#ff5858";
-    bar.hidden = !b.hp;
+    bar.hidden = !plates[i];
+    if (bar.hidden) return;
+    const [x, y] = plates[i],
+      dx = anchors[i][0] - x,
+      dy = anchors[i][1] - y;
+    const length = Math.hypot(dx, dy);
+    bar.style.setProperty("--link", length > 20 ? length + "px" : "0px");
+    bar.style.setProperty("--angle", Math.atan2(dy, dx) + "rad");
     bar.style.transform =
       "translate3d(" + x + "px," + y + "px,0) translate(-50%,-100%)";
     bar.style.setProperty(
@@ -1657,20 +1691,29 @@ function hud(s, now) {
     if (!b.dummy && i !== me) {
       if (b.form)
         timers.push(ultimates[b.skin][0] + " " + Math.ceil(b.form / 60) + "s");
-
-      if (!b.form && b.ultimate)
-        timers.push("★ " + Math.ceil(b.ultimate / 60) + "s");
-      b.slots.forEach(({ lock }, j) => {
-        if (j && lock)
-          timers.push(
-            (j === 2 && b.skyCast ? skies[b.skin] : kits[b.skin][j]).name +
-              " " +
-              Math.ceil(lock / 60) +
-              "s",
-          );
-      });
     }
-    bar.querySelector("small").textContent = timers.join(" · ");
+    const status = bar.querySelector("small");
+    const warning = i === me ? imminent(s, me) : null;
+    status.classList.toggle("threat", !!warning);
+    status.textContent = warning
+      ? "⚠ " +
+        warning.name +
+        " · " +
+        (Math.ceil(warning.remaining / 6) / 10).toFixed(1) +
+        "s"
+      : timers.slice(0, 2).join(" · ");
+    const readiness = bar.querySelector("em");
+    readiness.hidden = b.dummy || i === me;
+    if (!readiness.hidden) {
+      const display = (key, ticks) =>
+        key + (ticks ? " " + Math.ceil(ticks / 60) : " ✓");
+      readiness.textContent = [
+        display("↝", b.rollCD),
+        display("M2", b.slots[1].lock),
+        display("E", b.slots[2].lock),
+        display("R", b.ultimate),
+      ].join("  ");
+    }
     bar.style.setProperty(
       "--guard",
       Math.min(100, (b.guard / Math.max(1, b.max)) * 100) + "%",

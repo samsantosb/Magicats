@@ -31,7 +31,7 @@ Ande com WASD, mire com o mouse e role com Espaço. Segure M1 para atacar enquan
 | Ice | Bola de gelo | Lanças de gelo | Barreira de gelo | Nevasca |
 | Metal | Corte real | Escudo espelhado | Salto heroico | Valsa das lâminas |
 
-Com Metal, Terra, Sangue e Vento, aperte E, mire e confirme com M1. M2 ou C cancela. Para as áreas alternativas desses gatos use Shift+E e confirme com M1. Nos demais gatos, toque E para a técnica ou segure por 0,22 s e solte para a área.
+Com Metal, Terra e Vento, aperte E, mire e confirme com M1. M2 ou C cancela. Em Sangue, E ativa Caçada imediatamente por 6 s (+20% de movimento, +25% de velocidade de ataque e 45% de roubo de vida). Para Abalo, Lua rubra ou Ciclone use Shift+E e confirme com M1. Nos demais gatos, toque E para a técnica ou segure por 0,22 s e solte para a área.
 
 As habilidades de área alternativas são as seguintes.
 
@@ -63,7 +63,7 @@ A recuperação do último golpe vale mesmo quando ele erra. Escudos que absorve
 - **Wind** · Atravesse o alvo durante a ventania e empurre-o contra os tornados. Tempestade de raios — Seis ondas de raios miram os rivais por 4 s. Cada impacto atordoa.
 - **Terra** · Cada golpe sob a couraça recompõe 4 de escudo até o máximo inicial. Impacto Matabi — Carregue por 1 s. O próximo M1 atinge um rival com força brutal e o atordoa por 1 s.
 - **Forest** · Ao atravessar o bosque, o broto cria uma flor que cura aliados. Tempestade de cerejeiras — Por 7 s as cerejeiras florescem no mapa. Pétalas ferem rivais e curam aliados a cada segundo.
-- **Blood** · Atordoe com M2 antes da investida para garantir a sequência. Frenesi carmesim — Avança 11 m. Ao alcançar um rival, prende-o durante seis garradas que drenam vida.
+- **Blood** · Atordoe com M2 antes da investida para garantir a sequência. Frenesi carmesim — Avança até 11 m com mira assistida. A rolagem quebra a perseguição. Ao alcançar um rival, prende-o por seis garradas com dreno.
 - **Ice** · Cerque o rival com a barreira. Três pulsos da mesma Nevasca congelam por 1,2 s. Nevasca — Tempestade de 10 m de raio na mira por 5 s. Cada terceiro pulso acertado congela por 1,2 s.
 - **Metal** · Aponte o escudo para a ameaça. Salte e use R para manter inimigos no giro. Valsa das lâminas — Espada encantada por 4 s. Cada corte que tira vida acumula sangramento até 8 vezes por atacante. Cada acúmulo causa 1 de dano por segundo. O efeito acaba 2 s após o último corte.
 
@@ -103,3 +103,30 @@ Números dourados mostram seu dano no HP e os avermelhados mostram as outras fon
 O ataque básico tem assistência curta de mira até 1,8 unidade do cursor, limitada a 10 graus e com visão livre. Segurar o botão atualiza a mira até o disparo. Os bots usam uma posição observada há 100 a 183 ms para mirar o básico após os primeiros quadros e têm um pequeno desvio angular. A colisão continua igual para todos.
 
 White e Dark canalizam o feixe enquanto M1 estiver pressionado. A barra cheia dura 3 s e há um pulso a cada 0,2 s. Ao esgotar, espere a barra recuperar 25% para retomar. A transformação de Dark libera o feixe do custo de energia. No treino, o espantalho avisa quando recupera a vida após um golpe fatal.
+
+## Leitura da arena e áudio
+
+Aperte Espaço nos últimos 100 ms de uma restrição para guardar uma rolagem. A direção fica definida no momento do comando. C cancela a fila. Abaixo do HP dos outros jogadores, ↝ mostra a recarga da rolagem e ✓ indica que aquela recarga terminou. Outros efeitos, como congelamento, ainda podem impedir o uso.
+
+O aviso vermelho destaca o impacto mais próximo de lanças, meteoros, raios da tempestade, bolha, salto e finalizadores que ameaçam a posição atual. O som de alerta tem prioridade sobre ataques básicos. Configure o volume dos efeitos em **Como jogar**. A música do YouTube tem controle independente.
+
+Lanças de Fogo leva 0,75 s para conjurar e tem recarga de 10 s. Dano e controle não interrompem as cinco lanças. A própria rolagem cancela a preparação. O alvo pode esquivar dos impactos ou usar uma barreira. Lanças de Gelo continua sujeita a interrupção por dano.
+
+### Auditoria reproduzível
+
+Rode `node arena-audit.mjs` para simular 60 partidas por modo com as mesmas sementes e medir a mixagem da perspectiva do primeiro jogador. O teste conta fontes agendadas pelo Web Audio e o percentil 95 dos picos de simultaneidade por partida. Cada efeito pode ter várias fontes. A contagem exclui a música e os acordes de abertura e encerramento. O script aceita um módulo de áudio anterior como argumento para comparar as mesmas lutas.
+
+```sh
+git show c1010d6:audio.js > /tmp/magicats-audio-anterior.mjs
+node arena-audit.mjs /tmp/magicats-audio-anterior.mjs
+node arena-audit.mjs
+```
+
+| Modo | Fontes/s antes | Fontes/s agora | Pico P95 antes | Pico P95 agora |
+| --- | --- | --- | --- | --- |
+| 1v1 | 17,58 | 8,51 | 25 | 8 |
+| FFA de 3 | 23,23 | 8,10 | 30 | 9 |
+| FFA de 4 | 28,38 | 7,69 | 36 | 9 |
+| 2v2 | 30,46 | 8,04 | 34 | 9 |
+
+Essas medições descrevem a densidade dos sons. O conforto em fones e caixas de som precisa de avaliação com jogadores.

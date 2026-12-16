@@ -1416,3 +1416,14 @@ main {
 #hud .rhythm.energy{height:7px;width:70px;border-radius:6px;border:1px solid #ffe6ac;background:linear-gradient(90deg,var(--ink) var(--energy),#152431 var(--energy));box-shadow:0 1px 4px #172c3e;transition:background .1s}
 #hud .rhythm.energy.empty{--ink:#ff907b}
 #hud .energy i{display:none}
+
+.effectsLevel {display:flex;align-items:center;gap:14px;justify-content:center;padding:8px;font-weight:700}
+#effectsVolume {accent-color:#edaa4d;max-width:42%;cursor:pointer}
+#bars .bar em:not([hidden]){
+ position:absolute;top:calc(100% + 1px);left:50%;transform:translateX(-50%);
+ font:600 10px/1.35 system-ui;font-variant-numeric:tabular-nums;white-space:pre;
+ color:#fff3cb;background:#142338da;border-radius:6px;padding:1px 5px
+}
+#bars .bar small.threat {background:#8a2635;color:#fff2cf;border:1px solid #ffcb84;font-size:12px;letter-spacing:.15px}
+#bars .bar small:not(:empty){max-width:205px;text-overflow:ellipsis;overflow:hidden}
+#bars .bar::before{content:"";position:absolute;z-index:-1;left:50%;bottom:4px;width:var(--link);height:1.5px;transform-origin:left;transform:rotate(var(--angle));background:linear-gradient(to right,#fff0ab66,#fff2bd);box-shadow:0 1px 2px #36294266}
