@@ -7,7 +7,7 @@ import {
   magePortrait,
   validBreed,
 } from "./breeds.js";
-import { delivery, clearDistance } from "./geometry.js";
+import { delivery, clearDistance, bodyRadius } from "./geometry.js";
 import { setupAudio, resetSounds, sounds } from "./audio";
 import {
   seasons,
@@ -15,6 +15,8 @@ import {
   seasonTicks,
   canMark,
   meleeCode,
+  meleeReach,
+  pounceRange,
   rollCode,
   rollCooldown,
   affinity,
@@ -45,6 +47,7 @@ import {
   skies,
   skyCode,
   echoReady,
+  leadTarget,
   equip,
   radius,
   Rollback,
@@ -211,7 +214,7 @@ function results(s) {
         classes[c.skin][0] +
         " Mage" +
         (c.i === me ? " (você)" : "");
-      hp.textContent = c.hp + " HP";
+      hp.textContent = c.hp + " HP · " + c.dealt + " dano";
       row.append(hp);
       $("scores").append(row);
     });
@@ -735,7 +738,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v25-" + code,
+  let id = "magicats-sam-v26-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -878,25 +881,34 @@ function spellTarget() {
     point = ground;
   for (const cat of s.cats) {
     if (!cat.hp || cat.team === s.cats[me].team) continue;
-    const [x, y] = screen(cat.x, cat.y, 1.25);
+    const [x, y] = screen(cat.x, cat.y, 1.34);
     const score =
-      ((mouse[0] - x) / (0.82 * u)) ** 2 + ((mouse[1] - y) / (1.05 * u)) ** 2;
+      ((mouse[0] - x) / (0.98 * u)) ** 2 + ((mouse[1] - y) / (1.23 * u)) ** 2;
     if (score < best) {
       best = score;
       point = { x: cat.x, y: cat.y, id: s.cats.indexOf(cat) };
     }
   }
   const skill = spell(skin, activeSkill().code);
+  if (point.id !== undefined && skill.type !== "mark")
+    return aimedAt(s, point, skill);
   return skill.type === "mark"
     ? selectTarget(s, s.cats[me], point, skill.range)
     : point;
+}
+function aimedAt(s, point, skill) {
+  const t = s.cats[point.id];
+  if (!t?.hp) return point;
+  const prev = game.history.get(s.t - 1)?.before.cats[point.id];
+  const { x, y } = leadTarget(s.cats[me], t, prev, skill);
+  return { x, y, id: point.id };
 }
 function requestSpell(index, source) {
   const c = game.s.cats[me],
     cmd = kits[skin][index].code;
   if (cast) return;
   selected = index;
-  if (c.armor && source === "mouse") {
+  if (c.armor && source === "mouse" && !c.slots[0].lock) {
     if (!cast) {
       cast = held = meleeCode;
       pendingAim = spellTarget();
@@ -906,7 +918,12 @@ function requestSpell(index, source) {
   }
   if (c.freeze > 13) return;
   if (index === 0 && locked(c, cmd)) {
-    held = cmd;
+    held = c.armor ? meleeCode : cmd;
+    // Preserve a tap in the last 150ms without queuing a whole sequence.
+    if (c.slots[0].lock <= 9) {
+      cast = held;
+      pendingAim = spellTarget();
+    }
     channel = source;
     return;
   }
@@ -1017,10 +1034,19 @@ function tick() {
       pendingAim = null;
       armed = null;
     }
+    const basic = cast === meleeCode || cast === kits[skin][0].code;
     const fire =
-      !rollAim && !c.rolling && !c.pouncing && cast && !c.freeze && c.cd <= 1;
+      !rollAim &&
+      !c.rolling &&
+      !c.pouncing &&
+      cast &&
+      !c.freeze &&
+      c.cd <= 1 &&
+      (!basic || c.slots[0].lock <= 1);
     const target = fire
-      ? pendingAim
+      ? basic && pendingAim?.id !== undefined
+        ? aimedAt(s, pendingAim, spell(skin, kits[skin][0].code))
+        : pendingAim
       : held || (c.skin === 6 && c.form)
         ? spellTarget()
         : world();
@@ -1213,6 +1239,16 @@ function hud(s, now) {
         ) +
         " DPS";
     }
+    if (!s.practice) {
+      const dps = (c.dealt * 60) / Math.max(60, s.t - (c.damageSince ?? s.t));
+      $("clock").textContent +=
+        " · " +
+        c.dealt +
+        " dano · " +
+        dps.toFixed(1) +
+        " DPS" +
+        (c.absorbed ? " · " + c.absorbed + " escudo" : "");
+    }
     const pickupKey = s.items.map((d) => d.ready).join("-");
     if ($("radar").dataset.pickups !== pickupKey) {
       $("radar").dataset.pickups = pickupKey;
@@ -1320,6 +1356,28 @@ function hud(s, now) {
           ? "Fora de alcance ou sem visão"
           : "Aponte sobre um inimigo";
     }
+    if (!selected && mouse && c.hp) {
+      const t = s.cats[spellTarget().id];
+      if (t) {
+        const dx = t.x - c.x,
+          dy = t.y - c.y,
+          d = Math.hypot(dx, dy);
+        const melee = !!pounceRange[c.skin];
+        const reach = melee
+          ? c.pounceCD || c.snare
+            ? meleeReach
+            : pounceRange[c.skin]
+          : delivery(focus, c.buff === 2 ? 1.25 : 1).range +
+            (shape.cone ? bodyRadius : 0);
+        if (t.dodge) $("quick").textContent = "Esquivando";
+        else if (d > reach)
+          $("quick").textContent = "Fora de alcance · aproxime-se";
+        else if (clearDistance(s, c, Math.atan2(dx, dy), d) < d)
+          $("quick").textContent = "Alvo atrás de cobertura";
+        else if (t.guard)
+          $("quick").textContent = "Escudo inimigo · " + t.guard;
+      }
+    }
     const eButton = $("keys").lastElementChild;
     eButton.classList.toggle("aiming", skyAiming());
     eButton.querySelector("label").textContent =
@@ -1393,6 +1451,10 @@ function hud(s, now) {
       });
     }
     bar.querySelector("small").textContent = timers.join(" · ");
+    bar.style.setProperty(
+      "--guard",
+      Math.min(100, (b.guard / Math.max(1, b.max)) * 100) + "%",
+    );
     bar.querySelector("span").textContent =
       (b.dummy ? "Espantalho" : i === me ? "Você" : classes[b.skin][0]) +
       " · " +

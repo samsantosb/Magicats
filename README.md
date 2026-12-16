@@ -96,3 +96,9 @@ A estação inicial varia entre partidas. O treino começa na primavera. Partida
 Rode `node balance.mjs` para 1.152 duelos de bots. A opção `--validate` repete com outros ângulos e sementes. Use `node group-balance.mjs` para trios, quatro jogadores e duplas. A taxa de vitória também depende das escolhas dos bots.
 
 Use `node pacing.mjs` para medir duração e ataques por segundo. A opção `--dodge` acrescenta esquivas e atraso de 100 ms na mira manual em 1.152 duelos. Esse cenário favorece ataques instantâneos porque os bots reagem a projéteis em voo.
+
+### Leitura dos acertos
+
+Números dourados mostram seu dano no HP e os avermelhados mostram as outras fontes. Escudo aparece em azul. O placar mostra o dano acumulado e o DPS médio desde o primeiro dano no HP, com mínimo de um segundo. A absorção do escudo é contada à parte.
+
+Nos feixes básicos de White e Dark, o núcleo luminoso dura 8 quadros de simulação. Cada rival pode ser atingido uma vez por feixe. Uma esquiva no contato protege contra o resto daquele feixe. Projéteis mirados diretamente no gato antecipam até 1,65 unidade de movimento antes de sair. A trajetória permanece livre para esquiva.

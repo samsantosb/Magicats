@@ -1581,3 +1581,122 @@ test("late release of a sky spell and a Ninth Life roll converge with direct pla
   assert.ok(direct.cats[0].echoUsed);
   assert.deepEqual(net.s, direct);
 });
+import { leadTarget } from "./sim.js";
+test("M1 lowers real opponent HP for all nine kits in local bot mode", () => {
+  for (const id of kits.keys()) {
+    const state = arenaDuel(id),
+      [c, t] = state.cats;
+    t.x = -1.5;
+    t.cd = 60;
+    const match = new Rollback(state, [0], true, 24);
+    for (let n = 0; n < 11; n++) {
+      match.put(n, 0, [
+        0,
+        0,
+        t.x - c.x,
+        t.y - c.y,
+        n === 0 ? kits[id][0].code : 0,
+      ]);
+      match.advance();
+    }
+    assert.ok(t.hp < t.max, classes[id][0]);
+    assert.equal(c.dealt, t.max - t.hp);
+    assert.equal(
+      t.numbers.reduce((sum, n) => sum + n.amount, 0),
+      c.dealt,
+    );
+  }
+});
+test("blocked hits show absorption, partial damage and evades separately", () => {
+  for (const shield of [20, 4, 0]) {
+    const s = arenaDuel(2),
+      [c, t] = s.cats;
+    t.guard = shield;
+    t.ward = 60;
+    if (!shield) t.dodge = 5;
+    fireSlot(s, 0);
+    assert.equal(t.blockKind, shield ? "shield" : "evade");
+    assert.equal(c.absorbed, shield - t.guard);
+    assert.equal(c.dealt, t.max - t.hp);
+    assert.equal(c.dealt > 0, shield === 4);
+  }
+});
+test("moving cat lead compensates lateral travel without following after launch", () => {
+  for (const [lead, dodge] of [
+    [false, false],
+    [true, false],
+    [true, true],
+  ]) {
+    const s = arenaDuel(6),
+      [c, t] = s.cats;
+    const point = lead
+      ? leadTarget(c, t, { x: t.x, y: -0.12 }, arenaSpell(6, 1))
+      : t;
+    fireSlot(s, 0, point.x - c.x, point.y - c.y);
+    for (let n = 0; n < 19; n++)
+      step(s, [idle, [0, dodge ? -0.68 : 0.68, 0, 0, 0]]);
+    assert.equal(t.taken > 0, lead && !dodge);
+  }
+});
+test("burn damage credited to caster survives rollback, arena damage excluded", () => {
+  const s = arenaDuel(1),
+    net = new Rollback(arenaDuel(1), [0, 1]);
+  for (let n = 0; n < 58; n++) {
+    const input = n === 1 ? [0, 0, 6, 0, 1] : idle;
+    step(s, [input, idle]);
+    net.put(n, 1, idle);
+    if (n !== 1) net.put(n, 0, input);
+    net.advance();
+  }
+  net.put(1, 0, [0, 0, 6, 0, 1]);
+  assert.deepEqual(net.s, s);
+  assert.ok(s.cats[1].hits > 1);
+  assert.equal(s.cats[0].dealt, s.cats[1].taken);
+});
+import { beamTicks } from "./sim.js";
+test("Light and Dark register a crossing on the bright frames once, not on the afterimage", () => {
+  for (const id of [2, 3])
+    for (const dt of [0, beamTicks - 1, beamTicks]) {
+      const s = arenaDuel(id),
+        [c, t] = s.cats;
+      t.y = dt ? 1.2 : 0;
+      fireSlot(s, 0);
+      if (dt) {
+        advanceDuel(s, dt - 1);
+        t.y = 0.79;
+      }
+      advanceDuel(s, 13);
+      assert.equal(t.hits, Number(dt < beamTicks));
+      assert.equal(t.taken, c.dealt);
+    }
+});
+test("beams respect cover, evade frames and do not hit again after breaking a shield", () => {
+  for (const id of [2, 3])
+    for (const type of ["tree", "wall", "evade", "shield"]) {
+      const s = arenaDuel(id),
+        [c, t] = s.cats;
+      if (type === "tree") c.y = t.y = 16;
+      if (type === "wall")
+        s.effects.push({
+          type: "wall",
+          angle: Math.PI / 2,
+          x: 0,
+          y: 0,
+          team: 1,
+          size: 4,
+          life: 99,
+          hp: 5,
+          ids: [6],
+        });
+      if (type === "evade") t.dodge = 1;
+      if (type === "shield") {
+        t.ward = 30;
+        t.guard = 20;
+      }
+      fireSlot(s, 0);
+      advanceDuel(s, 12);
+      assert.equal(t.hp, t.max, type);
+      assert.equal(c.dealt, 0);
+      if (type === "shield") assert.equal(t.guard, 20 - c.absorbed);
+    }
+});

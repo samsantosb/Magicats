@@ -4,6 +4,7 @@ import { zones } from "./patterns.js";
 import { screen } from "./art";
 import {
   armingTicks,
+  beamTicks,
   affinity,
   ultimates,
   meleeHalfAngle,
@@ -500,7 +501,10 @@ function torrent(e, u, age) {
   const c = steam
     ? "#fff0c6"
     : pigment(e, bolt ? 1 : beam ? (dark ? 4 : 2) : wind ? 8 : flame ? 3 : 7);
-  const strength = Math.min(1, (1 - f) * 2.1);
+  const strength =
+    beam && e.line && age >= beamTicks
+      ? 0.27 * (1 - f)
+      : Math.min(1, (1 - f) * 2.1);
   g.globalAlpha *= strength;
   local(x, y, Math.atan2(dy, dx), () => {
     if (bolt) thunder(0, 0, L, 0, u, age, c);

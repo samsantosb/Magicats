@@ -170,7 +170,28 @@ export function practice(skin) {
   });
   return s;
 }
-function hurt(t, damage) {
+// Scoring and the impact cue use actual HP lost, after shields and resistance.
+// The simulation owns these counters so corrections cannot double count.
+function impact(t, kind, amount, source) {
+  if (kind === "damage") {
+    // Copy on write: older rollback snapshots must keep the previous list.
+    t.numbers = [
+      ...(t.numbers || []).filter((n) => t.tick - n.tick < 53).slice(-11),
+      { tick: t.tick, amount, seq: t.hits, source: source?.seat },
+    ];
+    t.impactDamage = amount;
+    t.impactAt = t.tick;
+    t.impactX = t.x;
+    t.impactY = t.y;
+    t.impactAngle = source ? Math.atan2(t.x - source.x, t.y - source.y) : 0;
+    t.impactColor = source ? colors[affinity[source.skin]] : "#ffc580";
+  } else {
+    t.blockAt = t.tick;
+    t.blockKind = kind;
+    t.blockAmount = amount;
+  }
+}
+function hurt(t, damage, source) {
   if (t.buff === 5) damage = Math.max(1, Math.round(damage * 0.7));
   const dealt = t.dummy ? damage : Math.min(t.hp, damage);
   t.hp = Math.max(0, t.hp - dealt);
@@ -184,6 +205,13 @@ function hurt(t, damage) {
   }
   if (t.dummy && t.hp === 0) t.hp = 100;
   t.taken += dealt;
+  if (dealt) {
+    impact(t, "damage", dealt, source);
+    if (source && source.team !== t.team) {
+      source.dealt += dealt;
+      source.damageSince ??= t.tick;
+    }
+  }
   t.lastDamage = dealt;
   t.hits++;
   t.hit = 8;
@@ -361,6 +389,8 @@ export function start(mode, skins, opening = 0) {
         rollCD: 0,
         rolling: 0,
         taken: 0,
+        dealt: 0,
+        absorbed: 0,
         hits: 0,
         buff: -1,
         buffTime: 0,
@@ -634,7 +664,11 @@ function climate(s) {
     if (c.scorched) {
       c.burn = Math.max(c.burn, 3);
       if (s.t % 30 === 0) {
-        hurt(c, c.fixed ? 2 : 3);
+        hurt(
+          c,
+          c.fixed ? 2 : 3,
+          s.cats.find((b) => b.skin === 1 && b.form && b.team !== c.team),
+        );
         c.tint = "#ff8041";
       }
     }
@@ -1216,7 +1250,11 @@ function signal(c, label) {
   c.reactionTime = 40;
 }
 function hit(c, t, p) {
-  if (!t.hp || t.dodge || c.team === t.team) return;
+  if (!t.hp || c.team === t.team) return;
+  if (t.dodge) {
+    impact(t, "evade", 0, c);
+    return;
+  }
   const has = (n) => p.ids.includes(n);
   let damage =
     Math.round(p.damage * (1 + c.shrines * 0.05) * (c.buff === 0 ? 1.3 : 1)) +
@@ -1266,6 +1304,8 @@ function hit(c, t, p) {
   if (t.guard) {
     const blocked = Math.min(t.guard, damage);
     t.guard -= blocked;
+    c.absorbed += blocked;
+    impact(t, "shield", blocked, c);
     damage -= blocked;
     if (!damage) return;
   }
@@ -1299,7 +1339,10 @@ function hit(c, t, p) {
   if (has(5)) t.slow = Math.max(t.slow, p.basic ? 18 : 98);
   if (has(3)) {
     t.freeze = t.slow = 0;
-    if (!t.wet && !has(7)) t.burn = 90;
+    if (!t.wet && !has(7)) {
+      t.burn = 90;
+      t.burnOwner = c.seat;
+    }
     t.wet = 0;
   }
   if (reaction === "Lama") {
@@ -1373,7 +1416,7 @@ function hit(c, t, p) {
     c.flare = 25;
     signal(c, "Revanche");
   }
-  const dealt = hurt(t, damage);
+  const dealt = hurt(t, damage, c);
   if (c.fixed && c.skin === 7 && c.form && p.type === "claw" && dealt)
     c.slots[2].lock = Math.max(0, c.slots[2].lock - 30);
   if (c.skin === 7) restore(c, Math.round(dealt * (c.form ? 0.55 : 0.25)));
@@ -1510,6 +1553,51 @@ function reposition(s, c, i, index, range, x, y) {
     15,
   );
   s.effects.at(-1).owner = i;
+}
+// The bright core persists briefly. One contact per seat (including a
+// successful dodge), with cover checked again if a wall rises mid-cast.
+export const beamTicks = 8;
+function traceBeam(s, e) {
+  const caster = s.cats[e.owner],
+    dx = Math.sin(e.angle),
+    dy = Math.cos(e.angle);
+  const range = clearDistance(s, e, e.angle, e.size);
+  e.size = range;
+  for (const t of s.cats) {
+    const bit = 1 << t.seat;
+    if (!t.hp || t.team === caster.team || e.touched & bit) continue;
+    const x = t.x - e.x,
+      y = t.y - e.y;
+    if (
+      !directedHit(e, x * dx + y * dy, x * dy - y * dx, range) ||
+      intercept(s, caster.team, e, x, y)
+    )
+      continue;
+    e.touched |= bit;
+    hit(caster, t, e);
+  }
+}
+function missileSpeed(c, p) {
+  return (
+    (c.fixed && c.skin === 8 ? 0.92 : p.type === "shards" ? 0.53 : 0.42) *
+    (c.buff === 2 ? 1.25 : 1)
+  );
+}
+// Only when directly pointing at a moving cat. Aim once, never steer a
+// projectile after launch. Capping lead keeps manual prediction valuable.
+export function leadTarget(c, t, prev, p) {
+  if (!prev || !shotTypes.includes(p.type) || t.dodge || t.push || t.glide)
+    return t;
+  const dx = t.x - prev.x,
+    dy = t.y - prev.y,
+    v = Math.hypot(dx, dy);
+  if (!v || v > 0.26) return t;
+  const frames = Math.min(
+    10,
+    1.65 / v,
+    Math.hypot(t.x - c.x, t.y - c.y) / missileSpeed(c, p),
+  );
+  return { x: t.x + dx * frames, y: t.y + dy * frames };
 }
 function launch(s, c, i, p, ax, ay) {
   const dx = Math.sin(c.angle),
@@ -1722,8 +1810,7 @@ function launch(s, c, i, p, ax, ay) {
   if (shape.shot) {
     const fan = p.type === "shards";
     for (const offset of fan ? fanAngles : [0]) {
-      const speed =
-        (c.fixed && c.skin === 8 ? 0.92 : fan ? 0.53 : 0.42) * scale;
+      const speed = missileSpeed(c, p);
       s.shots.push({
         ...p,
         born: s.t,
@@ -1747,11 +1834,26 @@ function launch(s, c, i, p, ax, ay) {
       ? clearDistance(s, c, c.angle, shape.range)
       : shape.range;
   effect(s, c, p, p.type, range, p.basic ? 14 : 27);
+  const beam = c.fixed && p.basic && p.type === "beam";
+  if (beam) {
+    const ray = s.effects.at(-1);
+    Object.assign(ray, {
+      owner: i,
+      touched: 0,
+      line: true,
+      width: shape.width,
+      basic: true,
+      damage: p.damage,
+      born: s.t,
+    });
+    traceBeam(s, ray);
+  }
   for (const t of s.cats) {
     const x = t.x - c.x,
       y = t.y - c.y,
       d = Math.hypot(x, y),
       front = x * dx + y * dy;
+    if (beam && t.team !== c.team) continue;
     if (!t.hp || !directedHit(shape, front, x * dy - y * dx, range)) continue;
     if (shape.cone && clearDistance(s, c, Math.atan2(x, y), d) < d) continue;
     if (t.team !== c.team && intercept(s, c.team, c, x, y)) continue;
@@ -1996,11 +2098,14 @@ function contactMove(s, c) {
 export function step(s, inputs) {
   if (s.end) return;
   s.t++;
+  for (const c of s.cats) c.tick = s.t;
   spawn(s);
   climate(s);
   for (const e of s.effects) if (e.life === 1) plantBriar(s, e);
   s.effects = s.effects.filter((e) => --e.life > 0);
   for (const e of [...s.effects]) {
+    if (e.type === "beam" && e.line && s.t - e.born < beamTicks)
+      traceBeam(s, e);
     if (e.type === "tsunami" || e.type === "firewall") sweep(s, e);
     if (armingTicks[e.type]) trigger(s, e);
     if (areas.includes(e.type)) pulse(s, e);
@@ -2059,7 +2164,7 @@ export function step(s, inputs) {
       if (c[k]) c[k]--;
 
     if (!c.ward) c.guard = 0;
-    if (c.burn && c.burn % 22 === 0) hurt(c, 1);
+    if (c.burn && c.burn % 22 === 0) hurt(c, 1, s.cats[c.burnOwner]);
     c.casting = Math.max(0, (c.casting || 0) - 1);
     c.moving = false;
     if (c.dummy) return;
@@ -2764,13 +2869,18 @@ export class Rollback {
       this.history.set(t, {
         used,
         before: {
-          cats: this.s.cats.map(({ x, y, casting, form, beamAngle }) => ({
-            x,
-            y,
-            casting,
-            form,
-            beamAngle,
-          })),
+          cats: this.s.cats.map(
+            ({ x, y, casting, form, beamAngle, glide, dodge, rolling }) => ({
+              glide,
+              dodge,
+              rolling,
+              x,
+              y,
+              casting,
+              form,
+              beamAngle,
+            }),
+          ),
         },
       });
     } else this.history.set(t, { before: snapshot(this.s), used });

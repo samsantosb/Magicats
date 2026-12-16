@@ -153,6 +153,96 @@ function paintField(e, u, age, preview = false) {
   }
   ctx.restore();
 }
+// The burst stays at contact. Text follows the target beside its plate,
+// with a second lane for absorption so a partial block can show both.
+function contactArt(cat, x, y, u, t, me) {
+  const age = t - cat.impactAt,
+    block = t - cat.blockAt;
+  if (!(age < 53 || block < 30)) return;
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#372036";
+  if (age < 15) {
+    const f = Math.min(1, age / 15);
+    const [cx, cy] = screen(cat.impactX, cat.impactY, 1);
+    const tone = cat.impactColor;
+    const size = u * Math.min(1.42, 0.54 + Math.sqrt(cat.impactDamage) * 0.14);
+    if (f < 1) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(Math.PI / 2 - cat.impactAngle);
+      ctx.globalAlpha = (1 - f) ** 0.72;
+      halo(0, 0, size * (0.65 + f), tone);
+      star(0, 0, size * 0.52 * (1 - f), "#fffae1");
+      for (let j = 0; j < 9; j++) {
+        const a = j * 2.4 + 0.18 * f,
+          d = size * (0.23 + (1 - (1 - f) ** 3) * (0.55 + (j % 3) * 0.19));
+        ctx.save();
+        ctx.rotate(a);
+        ctx.fillStyle = j % 2 ? tone : "#fff5c9";
+        ctx.beginPath();
+        ctx.moveTo(d * 0.53, 0);
+        ctx.quadraticCurveTo(d * 0.8, -size * 0.18 * (1 - f), d, 0);
+        ctx.quadraticCurveTo(d * 0.8, size * 0.09, d * 0.53, 0);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+  }
+  // High-contrast rising numerals. Simultaneous hits fan out in columns.
+
+  for (const n of cat.numbers || []) {
+    const dt = t - n.tick;
+    if (dt >= 53) continue;
+    const p = dt / 53,
+      mine = n.source === me;
+    const side = x > innerWidth - 203 ? -1 : 1;
+    const lane = n.seq % 3;
+    const size = (mine ? 30 : 21) + (n.amount >= 18 ? 5 : 0);
+    const pop = 1 + 0.33 * Math.sin(Math.PI * Math.min(1, dt / 12));
+    const xx =
+      x + side * (Math.max(40, 1.3 * u) + Math.min(1, p * 4) * 42 + lane * 39);
+    const yy = Math.max(28, y + 10 - 65 * Math.sqrt(p) - lane * 6);
+
+    ctx.save();
+    ctx.translate(xx, yy);
+    ctx.transform(pop, 0, -0.15, pop, 0, 0);
+    ctx.globalAlpha = Math.min(1, (1 - p) * 4);
+    ctx.font = "1000 " + size + "px Arial, sans-serif";
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = "#361728";
+    ctx.shadowColor = "#281726aa";
+    ctx.shadowOffsetY = 3;
+    const digits = String(n.amount);
+    ctx.strokeText(digits, 0, 0);
+    ctx.shadowOffsetY = 0;
+    const fill = ctx.createLinearGradient(0, -size * 0.8, 0, 0);
+    fill.addColorStop(0, "#ffffff");
+    fill.addColorStop(0.44, mine ? "#fffbdc" : "#ffc5a4");
+    fill.addColorStop(1, mine ? "#ffbe36" : "#ff665c");
+    ctx.fillStyle = fill;
+    ctx.fillText(digits, 0, 0);
+    ctx.restore();
+  }
+  if (block < 30) {
+    const shield = cat.blockKind === "shield",
+      label = shield ? "Escudo " + cat.blockAmount : "Esquiva";
+    ctx.globalAlpha = Math.min(1, (30 - block) / 12);
+    ctx.fillStyle = shield ? "#a2f6ff" : "#fff3ce";
+    ctx.font = "bold 14px system-ui";
+    ctx.strokeText(label, x - 68, y + 2 - block * 0.72);
+    ctx.fillText(label, x - 68, y + 2 - block * 0.72);
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, u * (0.83 + block * 0.012), 2, 4.3);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 export function flourish(s, t, me, mouse, magic, sub = 0) {
   if (layer.width !== innerWidth || layer.height !== innerHeight) {
     layer.width = innerWidth;
@@ -243,8 +333,9 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
     for (const p of s.shots) projectile(ctx, p, u, t);
     accents(ctx, s, u, sub);
     for (const cat of s.cats) {
-      if (!cat.hp) continue;
       const [x, y] = screen(cat.x, cat.y, 1);
+      contactArt(cat, x, y, u, s.t + sub, me);
+      if (!cat.hp) continue;
       if (cat.reactionTime || cat.healTime) {
         ctx.save();
         ctx.font = "bold 15px system-ui";
@@ -262,17 +353,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
         ctx.restore();
       }
       if (cat.casting) halo(x, y - u, cat.casting * 1.8, cat.glow);
-      if (cat.hit > 0) {
-        ctx.save();
-        ctx.font = "bold 18px system-ui";
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = "#402333";
-        ctx.fillStyle = "#fff3c2";
-        const py = y - u * (2.8 - cat.hit * 0.11);
-        ctx.strokeText("-" + cat.lastDamage, x + 15, py);
-        ctx.fillText("-" + cat.lastDamage, x + 15, py);
-        ctx.restore();
-      }
+
       if (cat.moving)
         for (let i = 0; i < 4; i++) {
           const f = (i / 4 + t * 2) % 1;
