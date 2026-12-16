@@ -1,4 +1,12 @@
 import {
+  openLane,
+  deliver,
+  drain,
+  Reconciliation,
+  facing,
+  clockRate,
+} from "./netplay.js";
+import {
   breeds,
   appearance,
   botBreeds,
@@ -128,6 +136,14 @@ let round = 0,
   rematch = new Set(),
   roomRequested = false,
   pendingSince = 0;
+let smoothing, loading, startAt, loadedAt;
+function syncStart() {
+  if (!host || !loading || loading.size !== players.length) return;
+  for (const link of links)
+    link.send({ round, startIn: Math.max(100, 650 - (link.rtt || 0) / 2) });
+  startAt = performance.now() + 650;
+  loading = null;
+}
 function nextRound() {
   // Ship the committed roster with the round so a late menu update cannot desync combat.
   links.forEach((c) =>
@@ -204,6 +220,7 @@ function results(s) {
   eDown = null;
   running = false;
   finished = true;
+  drain(links);
   const win = s.end === s.cats[me].team + 1;
   $("hud").hidden = true;
   $("result").hidden = false;
@@ -493,6 +510,11 @@ function launch(skins, humans, index, training = false) {
   clearTimeout(returnTimer);
   returnTimer = undefined;
   pendingSince = 0;
+  outbound.length = 0;
+  smoothing = new Reconciliation();
+  loading = peer ? new Set() : null;
+  startAt = peer ? Infinity : 0;
+  loadedAt = performance.now();
   $("result").hidden = true;
   me = index;
   const opening = peer ? (parseInt(code, 36) + round - 1) % 4 : localSeason;
@@ -678,6 +700,11 @@ function listen(c, p) {
       return;
     }
     links.push(c);
+    openLane(c, (m) => {
+      if (peer === p && links.includes(c)) receiveInputs(c, m);
+    });
+    c.sentAt = performance.now();
+    c.send({ ping: c.sentAt });
     if (!host) {
       status("Conectado. Aguardando confirmação da sala…");
       const announce = () => {
@@ -701,7 +728,21 @@ function listen(c, p) {
     if (p !== peer || !m) return;
     enroll();
     if (!links.includes(c)) return;
+    if (m.fastReady) {
+      c.fastReady = true;
+      return;
+    }
     if (game && m.round === round) {
+      if (loading && host && m.loaded && c.slot) {
+        loading.add(c.slot);
+        syncStart();
+        return;
+      }
+      if (loading && !host && Number.isFinite(m.startIn)) {
+        startAt = performance.now() + Math.max(0, Math.min(650, m.startIn));
+        loading = null;
+        return;
+      }
       if (host && typeof m.restart === "boolean")
         return resolveResult(c.slot, m.restart);
       if (!host && m.back) {
@@ -715,7 +756,8 @@ function listen(c, p) {
       return;
     }
     if (Number.isFinite(m.pong) && m.pong === c.sentAt) {
-      c.rtt = Math.round(performance.now() - m.pong);
+      const sample = Math.max(1, performance.now() - m.pong);
+      c.rtt = Math.round(c.rtt ? c.rtt * 0.72 + sample * 0.28 : sample);
       return;
     }
     if (
@@ -778,24 +820,31 @@ function listen(c, p) {
         players.map((_, i) => i),
         me,
       );
-    } else if (
-      game &&
-      !finished &&
-      m.round === round &&
-      Array.isArray(m.inputs) &&
-      m.inputs.length <= 16
-    ) {
-      const i = host ? c.slot : m.i;
-      if (i === me) return;
-      const accepted = m.inputs.filter(
-        (row) => Array.isArray(row) && game.enqueue(row[0], i, row[1]),
-      );
-      if (host && accepted.length) send({ round, i, inputs: accepted }, c);
-    }
+    } else receiveInputs(c, m);
   });
   c.on("close", () => removePlayer(c, p));
   c.on("error", () => removePlayer(c, p));
   enroll();
+}
+function receiveInputs(c, m) {
+  if (
+    !game ||
+    finished ||
+    m.round !== round ||
+    !Array.isArray(m.inputs) ||
+    m.inputs.length > 16
+  )
+    return;
+  const i = host ? c.slot : m.i;
+  if (i === me || !game.humans.includes(i)) return;
+  const accepted = m.inputs.filter(
+    (row) => Array.isArray(row) && game.enqueue(row[0], i, row[1]),
+  );
+  if (!accepted.length) return;
+  c.inputAt = performance.now();
+  if (host)
+    for (const other of links)
+      if (other !== c && other.open) deliver(other, round, i, accepted);
 }
 function connect(create) {
   if (peer) return;
@@ -814,7 +863,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v36-" + code,
+  let id = "magicats-sam-v39-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1152,7 +1201,9 @@ $("hud").onmousedown = (e) => {
 // Send all ticks produced by this frame together. No extra frame of delay.
 const outbound = [];
 function flushInputs() {
-  if (outbound.length) send({ round, i: me, inputs: outbound.splice(0) });
+  if (!outbound.length) return;
+  const rows = outbound.splice(0);
+  for (const link of links) if (link.open) deliver(link, round, me, rows);
 }
 function tick() {
   let { s } = game,
@@ -1247,8 +1298,9 @@ function tick() {
     }
     if (heldBasic && c.energy != null && !c.rolling && v[4] !== rollCode)
       v[5] = -1;
-    game.put(t, me, v);
-    if (peer) outbound.push([t, v]);
+    const input = peer ? facing(v) : v;
+    game.put(t, me, input);
+    if (peer) outbound.push([t, input]);
   }
   game.advance();
 }
@@ -1279,6 +1331,8 @@ function hud(s, now) {
       const ping = Math.max(...links.map((l) => l.rtt || 0));
       if (ping) $("clock").textContent += " · " + ping + " ms";
     }
+    if (peer && now < startAt)
+      $("clock").textContent = loading ? "Sincronizando arena…" : "Prepare-se!";
     if (s.end && !finished) $("clock").textContent = "Confirmando resultado…";
     const u = ultimates[c.skin];
     const index = seasonAt(s.t, s.opening),
@@ -1790,24 +1844,59 @@ function interpolate({ s, history }, alpha) {
     })),
   };
 }
-function loop(now) {
+// Wake between renders on slow displays so WebGL frame pacing doesn't
+// dictate packet cadence. Both paths share one monotonic accumulator.
+let wake,
+  renderedAt = performance.now();
+function pump(now) {
+  clearTimeout(wake);
   if (peer && game && !finished) {
-    game.flush();
+    smoothing.correct(game, me);
+    if (
+      (loading || game.waiting) &&
+      now - Math.min(...links.map((l) => Math.max(loadedAt, l.inputAt || 0))) >
+        15000
+    ) {
+      leave("A conexão com a partida foi interrompida.");
+      return;
+    }
     for (const link of links)
       if (link.open && (!link.sentAt || now - link.sentAt > 2000)) {
         link.sentAt = performance.now();
         link.send({ ping: link.sentAt });
       }
   }
-  acc += Math.max(0, Math.min(250, now - last));
+  const elapsed = Math.max(
+    0,
+    Math.min(250, now - (peer && game ? Math.max(startAt, last) : last)),
+  );
+  const rate =
+    peer && game && !host && !finished
+      ? clockRate(game.s.t, game.last[0], links[0]?.rtt)
+      : 1;
+  if (peer && game && now < startAt) acc = 0;
+  else acc += elapsed * rate;
   last = now;
   while (acc >= 1000 / 60) {
     if (running) tick();
     acc -= 1000 / 60;
   }
   flushInputs();
+  if (peer && game && running && !loading) {
+    wake = setTimeout(
+      () => pump(performance.now()),
+      Math.max(2, Math.ceil((1000 / 60 - acc) / rate)),
+    );
+  }
+}
+function loop() {
+  const now = performance.now(),
+    dt = Math.max(0, now - renderedAt);
+  renderedAt = now;
+  pump(now);
   const alpha = (acc * 60) / 1000;
   const view = game && interpolate(game, alpha);
+  if (peer && game && !finished && view !== game.s) smoothing.apply(view, dt);
   if (game && !finished) {
     track(view);
     hud(view, now);
@@ -1822,6 +1911,14 @@ function loop(now) {
     spell(skin, activeSkill().code),
     alpha,
   );
+  if (peer && game && !finished) {
+    if (loading && !loading.has(me)) {
+      // Acknowledge after the first render, including shader compilation.
+      loading.add(me);
+      if (host) syncStart();
+      else send({ round, loaded: true });
+    }
+  }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
