@@ -1533,7 +1533,7 @@ export const kits = [
     [
       1,
       "Garra",
-      0.25,
+      0.35,
       9,
       "Segure para garradas contínuas de 8 de dano base. Rouba 25% de vida.",
     ],
@@ -1549,7 +1549,7 @@ export const kits = [
       "Caçada",
       14,
       9,
-      "Por 6 s, +20% de movimento, +25% de velocidade de ataque e 45% de roubo de vida.",
+      "Por 6 s, +20% de movimento, +17% de velocidade de ataque e 35% de roubo de vida.",
     ],
   ],
   [
@@ -1565,7 +1565,7 @@ export const kits = [
       "Lanças de gelo",
       4.5,
       0,
-      "Canalize por 0,75 s para atingir um alvo com 5 lanças geladas. Dano direto ou rolagem interrompe.",
+      "Canalize por 0,75 s para atingir um alvo com 5 lanças geladas. Resiste a dano comum. Controle forte ou rolagem interrompe.",
     ],
     [
       -4,
@@ -2169,7 +2169,10 @@ function hit(c, t, p) {
   ) {
     c.linkUntil = c.tick + 48;
   }
-  if (dealt && t.fixed && !t.poise && !p.petals) {
+  // Ice resists ordinary hit reactions while channeling, but explicit CC
+  // still interrupts through the channel checks in step().
+  const iceChannel = t.skin === 8 && t.channelEnd;
+  if (dealt && t.fixed && !t.poise && !p.petals && !iceChannel) {
     t.stun = Math.max(
       t.stun || 0,
       p.line || p.guided ? 5 : p.finisher ? 12 : p.basic ? 8 : 9,
@@ -2177,7 +2180,7 @@ function hit(c, t, p) {
     t.poise = 43;
   }
   if (dealt && !superArmor(t)) {
-    if (t.channelEnd) interruptLances(t);
+    if (t.channelEnd && !iceChannel) interruptLances(t);
     if (t.windup) {
       t.windup = t.casting = 0;
       signal(t, "Interrompido");
@@ -2187,7 +2190,7 @@ function hit(c, t, p) {
     t.slow = Math.max(t.slow, t.skin === 8 ? 18 : 36);
 
   if (c.skin === 7)
-    restore(c, Math.round(dealt * (c.form ? 0.55 : c.fury ? 0.45 : 0.25)));
+    restore(c, Math.round(dealt * (c.form ? 0.55 : c.fury ? 0.35 : 0.25)));
   if ((c.form && c.skin === 2 && (!c.fixed || p.basic)) || p.beam)
     restore(c, Math.round(dealt * (p.beam ? 0.3 : c.fixed ? 0.2 : 0.35)), c);
   t.tint = p.color || colors[p.ids[0]];
@@ -2416,7 +2419,7 @@ export const mobilityE = (skin, code) =>
   ([4, 9].includes(skin) && code === kits[skin][2].code);
 
 // [ticks to next M1 (including recovery), base damage, stun, displacement, follow step]
-const claw = [15, 8, 0, 0, 1.1];
+const claw = [kits[7][0].ticks, 8, 0, 0, 1.1];
 const strings = {
   5: [
     [18, 7, 9, 0.23, 1.25],
@@ -4085,7 +4088,7 @@ export function step(s, inputs) {
         if (index === 0 && (c.skin === 7 || strings[c.skin])) {
           const move = c.skin === 7 ? claw : strings[c.skin][c.chain || 0];
           slot.lock = slot.total = c.fury
-            ? Math.round(move[0] / 1.25)
+            ? Math.round(move[0] / 1.17)
             : move[0];
           c.cd = c.recovery = Math.min(14, slot.lock - 3);
         }

@@ -1135,7 +1135,7 @@ test("arena skills use the native school and M1 is repeatable without spending a
       fireSlot(s, 0);
       const frame = [5, 7, 9].includes(id)
         ? 1 +
-          [0, interval, { 5: 39, 7: 30, 9: 41 }[id]]
+          [0, interval, { 5: 39, 7: 2 * interval, 9: 41 }[id]]
             .filter((frame) => frame <= i)
             .at(-1)
         : 1 +
@@ -1856,7 +1856,19 @@ test("Blood rush chains six contacts or misses entirely", () => {
     assert.ok(!c.form);
   }
 });
-test("Ice and Terra are interrupted by damage, Fire has armor, rolling cancels all", () => {
+test("Ice lances still break on hard control before release", () => {
+  for (const control of ["stun", "freeze", "lift", "push"]) {
+    const s = arenaDuel(8);
+    fireSlot(s, 1);
+    assert.ok(s.cats[0].channelEnd);
+    s.cats[0][control] = 8;
+    advanceDuel(s, 90);
+    assert.equal(s.cats[1].hits, 0, control);
+    assert.equal(s.cats[0].channelEnd, 0);
+  }
+});
+
+test("Fire and Ice resist direct hits, Terra breaks and rolling cancels all", () => {
   for (const id of [1, 8, 5])
     for (const roll of [true, false]) {
       const s = arenaDuel(id),
@@ -1869,7 +1881,7 @@ test("Ice and Terra are interrupted by damage, Fire has armor, rolling cancels a
       if (!roll) assert.ok(c.taken > 0);
       assert.equal(
         (t.numbers || []).filter((n) => n.amount > 1).length,
-        !roll && id === 1 ? 5 : 0,
+        !roll && id !== 5 ? 5 : 0,
       );
     }
 });
@@ -2402,8 +2414,8 @@ test("Blood can weave E during recovery without moving or cancelling the next cl
   advanceDuel(s, c.slots[0].lock - 1);
   const before = c.hp;
   fireSlot(s, 0);
-  assert.equal(c.slots[0].lock, 12);
-  assert.equal(c.hp - before, Math.round(0.45 * t.lastDamage));
+  assert.equal(c.slots[0].lock, 18);
+  assert.equal(c.hp - before, Math.round(0.35 * t.lastDamage));
   advanceDuel(s, 360);
   assert.equal(c.fury, 0);
 });
@@ -2521,11 +2533,11 @@ test("Late dodge through guardian thorn replays a single riposte window", () => 
 
 import { beamContact, chainSize, finishers } from "./sim.js";
 test("Blood maintains claw pressure without a finisher", () => {
-  for (const gap of [15, 12]) {
+  for (const gap of [21, 18]) {
     const s = equip(practice(7)),
       [c, t] = s.cats;
     t.x = -3;
-    if (gap === 12) c.fury = 300;
+    if (gap === 18) c.fury = 300;
     for (let i = 0; i < gap * 8; i++) {
       fireSlot(s, 0);
       assert.equal(t.hits, 1 + Math.floor(i / gap));

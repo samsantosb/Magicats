@@ -568,6 +568,7 @@ function leave(reason = "") {
   status(reason);
 }
 function launch(skins, humans, index, training = false) {
+  noteUntil = -1;
   resetSounds();
   round++;
   rematch.clear();
@@ -949,7 +950,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v47-" + code,
+  let id = "magicats-sam-v48-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1000,6 +1001,14 @@ const direction = () => [
   Number(directions.has("KeyS")) - Number(directions.has("KeyW")),
 ];
 const skyRepeatMs = 650;
+// 200 ms at 60 Hz. Holding a button must never reserve the next recovery.
+const tapBuffer = 12;
+let noteUntil = -1,
+  inputNote = "";
+function blocked(text) {
+  inputNote = text;
+  noteUntil = game.s.t + 36;
+}
 const skyAiming = () =>
   armed === skyCode || (eDown !== null && performance.now() - eDown >= 220);
 const activeSkill = () =>
@@ -1048,6 +1057,10 @@ onkeydown = (e) => {
     eDown = null;
     const c = game.s.cats[me];
     if (c.hp && rollWait(c) <= 9) {
+      // Cancel earlier attacks here, so a later click in this same frame survives.
+      cast = 0;
+      repeat = pendingAim = armed = null;
+      noteUntil = -1;
       rollUntil = game.s.t + 9;
       const [x, y] = direction(),
         point = world();
@@ -1069,7 +1082,8 @@ onkeydown = (e) => {
         const c = game.s.cats[me];
         eDown = null;
         armed = null;
-        if (!c.hp || c.slots[2].lock > 9 || (skin === 9 && c.form)) return;
+        if (!c.hp || c.slots[2].lock > tapBuffer || (skin === 9 && c.form))
+          return;
         armed = e.shiftKey && skin !== 9 ? skyCode : 2;
       } else {
         armed = null;
@@ -1108,7 +1122,29 @@ function castAbility(slot, source) {
   eDown = null;
   armed = null;
   cancelBasic();
-  if (cast) return;
+  if (cast) {
+    // A quick E/R → M2 can arrive between two simulation ticks.
+    // Attach a single follow-up to that aim so cancelling clears both.
+    if (
+      slot === 1 &&
+      (cast === 10 || cast === skyCode || cast === kits[skin][2].code)
+    ) {
+      const c = game.s.cats[me];
+      if (c.slots[1].lock > tapBuffer) return blocked("M2 · Em recarga");
+      const previous = selected;
+      selected = 1;
+      const point = spellTarget();
+      selected = previous;
+      if (
+        spell(skin, kits[skin][1].code).type === "mark" &&
+        point.id === undefined
+      )
+        return blocked("Sem alvo disponível");
+      pendingAim = { ...pendingAim, follow: point };
+      if (source) repeat = { slot, source };
+    }
+    return;
+  }
   selected = slot === 3 ? 0 : slot;
   repeat = source ? { slot, source } : null;
   requestSpell(slot);
@@ -1173,16 +1209,24 @@ function requestSpell(index, automatic = false) {
   const c = game.s.cats[me];
   if (c.captive != null || c.grabbing != null || cast || !c.hp || c.freeze > 13)
     return;
+  const remaining = index === 3 ? c.ultimate : c.slots[index].lock;
+  if (remaining > (automatic ? 1 : tapBuffer)) {
+    if (!automatic)
+      blocked(
+        (keyLabel[index] || "R") +
+          " · Recarga " +
+          (Math.ceil(remaining / 6) / 10).toFixed(1) +
+          "s",
+      );
+    return;
+  }
   if (index === 3) {
-    if (c.ultimate > (automatic ? 1 : 0) || c.armor || c.form) return;
+    if (c.armor || c.form) return;
     cast = 10;
     pendingAim = skin === 8 ? world() : spellTarget();
     return;
   }
   const cmd = kits[skin][index].code;
-  // Preserve a basic tap in the last 150ms of recovery.
-  const buffer = automatic ? 1 : index === 0 || mobilityE(skin, cmd) ? 9 : 6;
-  if (c.slots[index].lock > buffer) return;
   const magic = spell(skin, cmd);
   if (
     mobilityE(skin, cmd) &&
@@ -1200,8 +1244,10 @@ function requestSpell(index, automatic = false) {
   if (
     magic.type === "mark" &&
     !canMark(game.s, c, game.s.cats[point.id], magic.range)
-  )
+  ) {
+    if (!automatic) blocked("Sem alvo disponível");
     return;
+  }
   cast = index === 0 && c.armor ? meleeCode : cmd;
   pendingAim = point;
 }
@@ -1235,17 +1281,18 @@ onkeyup = (e) => {
     if (e.code === "KeyE") eDown = null;
     return;
   }
-  if (e.code === "KeyE" && eDown !== null) {
-    const sky = skyAiming();
-    eDown = null;
-    if (!running || finished || !game || rollAim || cast) return;
-    if (!sky) return castAbility(2, null);
-    const c = game.s.cats[me];
-    if (!c.hp || c.freeze > 13 || c.slots[2].lock) return;
-    cast = skyCode;
-    pendingAim = skin === 9 ? spellTarget() : world();
-  }
+  if (e.code === "KeyE" && eDown !== null) releaseE();
 };
+function releaseE() {
+  const sky = skyAiming();
+  eDown = null;
+  if (!running || finished || !game || cast) return;
+  if (!sky) return castAbility(2, null);
+  const c = game.s.cats[me];
+  if (!c.hp || c.freeze > 13 || c.slots[2].lock > tapBuffer) return;
+  cast = skyCode;
+  pendingAim = skin === 9 ? spellTarget() : world();
+}
 onblur = () => {
   showDetails(false);
   armed = null;
@@ -1273,10 +1320,7 @@ $("hud").oncontextmenu = (e) => e.preventDefault();
 $("hud").onmousedown = (e) => {
   if (!running || e.target.closest("button")) return;
   mouse = [e.clientX, e.clientY];
-  if (eDown !== null) {
-    eDown = null;
-    return;
-  }
+  if (eDown !== null && e.button === 0) return releaseE();
   const rune = e.target.closest(".rune");
   if (e.target.closest("footer")) {
     repeat = null;
@@ -1308,7 +1352,7 @@ $("hud").onmousedown = (e) => {
         cast ||
         !c.hp ||
         c.freeze > 13 ||
-        c.slots[2].lock > 9 ||
+        c.slots[2].lock > tapBuffer ||
         (i === 2 && (c.snare > 9 || c.push > 9 || (skin === 9 && c.form)))
       )
         return;
@@ -1323,11 +1367,16 @@ $("hud").onmousedown = (e) => {
     castAbility(i, "mouse");
     return;
   }
-  if (e.button === 2 && !e.target.closest("#radar"))
-    castAbility(1, "secondary");
-  if (e.button === 0 && !e.target.closest("#radar")) {
+  if (e.button === 2) castAbility(1, "secondary");
+  if (e.button === 0) {
     heldBasic = true;
     if (!repeat) castAbility(0, "mouse");
+    else if (!cast && repeat.slot > 0) {
+      const previous = selected;
+      selected = 0;
+      requestSpell(0);
+      selected = previous;
+    }
   }
 };
 // Send all ticks produced by this frame together. No extra frame of delay.
@@ -1359,16 +1408,8 @@ function tick() {
       repeat = { slot: 2, source: "KeyE" };
       eDown = null;
     }
-    // Buffer one aim through recovery, including R. A roll cancels queued
-    // attacks so a stale click cannot fire from the landing position.
     if (rollAim && t > rollUntil) rollAim = null;
-    if (rollAim) {
-      cast = 0;
-      repeat = null;
-      pendingAim = null;
-      armed = null;
-    }
-    repeatReady(c);
+    if (!rollAim) repeatReady(c);
     if (
       !cast &&
       heldBasic &&
@@ -1400,6 +1441,11 @@ function tick() {
       !rollAim &&
       !c.rolling &&
       !c.pouncing &&
+      !c.leap &&
+      !c.windup &&
+      c.captive == null &&
+      c.grabbing == null &&
+      (cast !== 10 || c.ultimate <= 1) &&
       (queuedSlot < 0 || c.slots[queuedSlot].lock <= 1) &&
       (cast !== skyCode || c.slots[2].lock <= 1) &&
       (!mobility ||
@@ -1410,12 +1456,12 @@ function tick() {
       !c.stun &&
       (c.cd <= 1 || (skin === 7 && cast === kits[7][2].code && !c.form)) &&
       (!basic || c.slots[0].lock <= 1);
+    // Preserve the click position through recovery. Each auto-repeat
+    // already samples the live cursor when it requests its next shot.
     const target = fire
-      ? repeat && cast !== 10 && !basic
-        ? spellTarget()
-        : basic && pendingAim?.id !== undefined
-          ? aimedAt(s, pendingAim, spell(skin, kits[skin][0].code))
-          : pendingAim
+      ? basic && pendingAim?.id !== undefined
+        ? aimedAt(s, pendingAim, spell(skin, kits[skin][0].code))
+        : pendingAim
       : heldBasic && c.energy != null && selected === 0
         ? spellTarget()
         : world();
@@ -1426,11 +1472,19 @@ function tick() {
       v[4] = rollCode;
       rollAim = null;
     } else if (c.rolling) v[4] = 0;
-    if (fire && target.id !== undefined && spell(skin, cast)?.type === "mark")
-      v.push(target.id);
     if (fire) {
-      cast = 0;
-      pendingAim = null;
+      noteUntil = -1;
+      const magic = queuedSlot >= 0 && spell(skin, cast);
+      if (magic?.type === "mark") {
+        if (canMark(s, c, s.cats[target.id], magic.range)) v.push(target.id);
+        else {
+          v[4] = 0;
+          blocked("Alvo fora de alcance ou protegido");
+        }
+      }
+      pendingAim = pendingAim?.follow ?? null;
+      cast = pendingAim ? kits[skin][1].code : 0;
+      if (cast) selected = 1;
     }
     if (heldBasic && c.energy != null && !c.rolling && v[4] !== rollCode)
       v[5] = -1;
@@ -1872,6 +1926,13 @@ function hud(s, now) {
   if (c.channelEnd)
     $("combo").textContent =
       castState(c) + " · " + ((c.channelEnd - s.t) / 60).toFixed(1) + "s";
+  const feedback =
+    c.hp &&
+    armed === null &&
+    !castState(c) &&
+    !skyAiming() &&
+    (cast || s.t < noteUntil);
+  if (feedback) $("combo").textContent = cast ? "Disparo na fila" : inputNote;
   const anchors = s.cats.map((b) => {
     if (!b.hp) return;
     const pos = screen(
@@ -1917,6 +1978,7 @@ function hud(s, now) {
   $("hud").classList.toggle(
     "cue",
     !!(
+      feedback ||
       armed !== null ||
       skyAiming() ||
       castState(c) ||
