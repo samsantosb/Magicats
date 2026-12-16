@@ -738,7 +738,7 @@ function connect(create) {
   $("catPicker").disabled = true;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v26-" + code,
+  let id = "magicats-sam-v27-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1430,6 +1430,7 @@ function hud(s, now) {
     if (b.echo) timers.push("☾ Eco " + (b.echo / 60).toFixed(1) + "s");
     if (b.instinct) timers.push("Instinto +" + b.instinct);
     if (b.eclipse) timers.push("☾ Marca " + (b.eclipse / 60).toFixed(1) + "s");
+    if (b.scent) timers.push("Presa " + (b.scent / 60).toFixed(1) + "s");
     if (b.rime) timers.push("❄ " + b.rimeCount + "/2");
     if (b.armor) timers.push("◆ " + b.armor);
     if (b.scorched) timers.push("Def −20%");

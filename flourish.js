@@ -21,7 +21,9 @@ import {
   canMark,
   waveWidth,
   bandMargin,
+  meleeCore,
   meleeReach,
+  pounceRange,
   meleeHalfAngle,
   seasonAt,
   safeRadius,
@@ -384,6 +386,21 @@ export function flourish(s, t, me, mouse, magic, sub = 0) {
         ctx.strokeStyle = magic.type === "claw" ? "#ff6485aa" : "#ffd268af";
         ctx.lineWidth = 3;
         ctx.stroke();
+        ctx.lineWidth = 1.2;
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath();
+        ctx.arc(0, 0, meleeCore * u, -meleeHalfAngle, meleeHalfAngle);
+        ctx.stroke();
+        if (!c.pounceCD && !c.snare && !c.dodge && !c.glide && !c.push) {
+          const reach = clearDistance(s, c, angle, pounceRange[c.skin]);
+          if (reach > meleeReach) {
+            const tone = magic.type === "claw" ? "#ff96ad" : "#ffda87";
+            for (let j = 0; j < 3; j++) {
+              const d = (meleeReach + ((reach - meleeReach) * (j + 1)) / 3) * u;
+              star(d, 0, j === 2 ? 6 : 2.5, tone);
+            }
+          }
+        }
         ctx.restore();
       } else if (magic.type === "mark") {
         const target = s.cats[mouse.id];

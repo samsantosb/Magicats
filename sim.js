@@ -76,7 +76,7 @@ export const builds = [
     hp: 233,
     def: 10,
     speed: 98,
-    power: 93,
+    power: 96,
     basic: 1,
     rite: 111,
   },
@@ -97,7 +97,7 @@ export const builds = [
     rite: 444,
   },
   {
-    hp: 239,
+    hp: 231,
     def: 12,
     speed: 93,
     power: 90,
@@ -105,7 +105,7 @@ export const builds = [
     rite: 444,
   },
   { hp: 209, def: 6, speed: 102, power: 100, basic: 1, rite: 111 },
-  { hp: 260, def: 9, speed: 118, power: 102, basic: 1, rite: 111 },
+  { hp: 251, def: 9, speed: 118, power: 102, basic: 1, rite: 111 },
   { hp: 208, def: 13, speed: 95, power: 96, basic: 1, rite: 111 },
 ];
 export const allowed = (skin, code) =>
@@ -518,7 +518,8 @@ export const rollCode = 30,
   rollTicks = 15,
   rollCooldown = 60;
 export const meleeCode = 20,
-  meleeReach = 3.8,
+  meleeCore = 3.8,
+  meleeReach = 4.7,
   meleeHalfAngle = 1.1;
 export const transformed = (c) => !!c.form && (c.skin === 2 || c.skin === 3);
 function special(s, c, i, ax, ay) {
@@ -611,8 +612,8 @@ function frostPulse(s, c, first) {
 }
 // FFA only. Protection against two nearby attackers persists for two seconds.
 const instinctDefense = {
-  1: { 0: 18, 1: 4, 2: 15, 3: 46, 5: 42, 7: 51 },
-  2: { 0: 23, 1: 3, 2: 10, 3: 49, 5: 23, 7: 26 },
+  1: { 0: 18, 1: 4, 2: 15, 3: 46, 5: 42, 7: 54, 8: 18 },
+  2: { 0: 23, 1: 3, 2: 10, 3: 49, 5: 23, 7: 31, 8: 19 },
 };
 // Snapshot global modifiers once per tick. Multiple copies do not stack.
 function climate(s) {
@@ -694,7 +695,7 @@ function natureBeam(s, c, ax, ay) {
 }
 // A committed approach. Aim is sampled once and the strike checks contact
 // only on landing, so a sidestep, roll or interruption can beat it.
-export const pounceRange = [0, 0, 0, 0, 0, 7, 0, 8, 0];
+export const pounceRange = [0, 0, 0, 0, 0, 8.5, 0, 9.5, 0];
 function pounce(s, c, i, ax, ay) {
   const reach = pounceRange[c.skin];
   if (
@@ -747,7 +748,31 @@ function pounce(s, c, i, ax, ay) {
   s.effects.at(-1).owner = i;
   return true;
 }
+function strikeWall(s, c) {
+  if (!c.fixed || c.skin !== 5) return;
+  const dx = Math.sin(c.angle),
+    dy = Math.cos(c.angle);
+  const reach = clearDistance(s, c, c.angle, meleeReach);
+  for (const w of s.effects) {
+    if (w.type !== "wall" || w.builder !== c.seat || w.resonated) continue;
+    const d = wallEntry(w, c, dx, dy);
+    if (d > reach) continue;
+    w.resonated = true;
+    effect(
+      s,
+      { x: c.x + dx * d, y: c.y + dy * d, angle: c.angle },
+      w,
+      "tremor",
+      3.2,
+      32,
+    );
+    s.effects.at(-1).owner = c.seat;
+    signal(c, "Ressonância");
+    break;
+  }
+}
 function crush(s, c) {
+  strikeWall(s, c);
   c.action = "crush";
   c.castTick = s.t;
   c.casting = 19;
@@ -765,7 +790,11 @@ function crush(s, c) {
       x * dx + y * dy >= Math.cos(meleeHalfAngle) * d &&
       clearDistance(s, c, Math.atan2(x, y), d) >= d
     )
-      hit(c, t, { ids: [6], basic: !!c.fixed, damage: c.fixed ? 30 : 50 });
+      hit(c, t, {
+        ids: [6],
+        basic: !!c.fixed,
+        damage: c.fixed ? (d > meleeCore ? 16 : 26) : 50,
+      });
   }
 }
 
@@ -952,7 +981,13 @@ export const primaryCode = (skin) =>
 // never a sequence of keys. The network only accepts the equipped moves.
 export const kits = [
   [
-    [3, "Maré", 0.7, 7, "Onda em cone que desacelera"],
+    [
+      3,
+      "Maré",
+      0.7,
+      7,
+      "Desacelera. Mire na crista para virar o Tsunami uma vez",
+    ],
     [23, "Tsunami", 5, 7, "Onda larga que empurra e molha cada rival uma vez"],
     [
       -3,
@@ -963,7 +998,7 @@ export const kits = [
     ],
   ],
   [
-    [1, "Chama", 0.65, 3, "Incendeia em cone"],
+    [1, "Chama", 0.65, 3, "Incendeia em cone. Empurra sua Cortina para frente"],
     [
       11,
       "Bólido",
@@ -974,7 +1009,13 @@ export const kits = [
     [111, "Cortina", 8, 3, "Parede de fogo que repele e queima quem encostar"],
   ],
   [
-    [1, "Luz", 0.7, 2, "Feixe de luz em linha"],
+    [
+      1,
+      "Luz",
+      0.7,
+      2,
+      "Mire na Lanterna parada. A luz desvia até outro rival ou dá escudo ao acertar",
+    ],
     [11, "Lanterna", 4.5, 2, "Para na mira, pulsa luz e retransmite a Cura"],
     [
       -1,
@@ -985,7 +1026,13 @@ export const kits = [
     ],
   ],
   [
-    [1, "Sombra", 0.8, 4, "Feixe que confunde"],
+    [
+      1,
+      "Sombra",
+      0.8,
+      4,
+      "Sua sombra repete o feixe na mira uma vez. Cada alvo só sofre um acerto",
+    ],
     [11, "Espectro", 3.8, 4, "Esfera de sombra em movimento"],
     [
       12,
@@ -996,17 +1043,35 @@ export const kits = [
     ],
   ],
   [
-    [4, "Rajada", 0.7, 8, "Empurra inimigos em cone"],
+    [
+      4,
+      "Rajada",
+      0.7,
+      8,
+      "Empurra. Rebata aves que voltam para lançá-las na direção da mira",
+    ],
     [14, "Revoada", 4.5, 8, "Aves que erram voltam para sua posição na virada"],
     [-4, "Salto", 5, 8, "Salta e recupera a rolagem. Vire no ar com WASD"],
   ],
   [
-    [40, "Malho", 0.85, 6, "Malho em arco. Bote automático até 7 m a cada 4 s"],
+    [
+      40,
+      "Malho",
+      0.85,
+      6,
+      "Arco de 4,7 m. Bote até 8,5 m a cada 4 s. Bata no Muro para causar um abalo",
+    ],
     [4, "Muro", 5.5, 6, "Repele e bloqueia inimigos e disparos"],
     [-4, "Égide", 7, 6, "Avança com armadura e empurra o primeiro rival"],
   ],
   [
-    [1, "Broto", 0.75, 5, "Semente que desacelera"],
+    [
+      1,
+      "Broto",
+      0.75,
+      5,
+      "Desacelera. Atravesse a Sarça para plantar espinhos do outro lado",
+    ],
     [24, "Laço", 5, 5, "Prende e recua. Segure a lateral para saltar de lado"],
     [
       13,
@@ -1017,8 +1082,14 @@ export const kits = [
     ],
   ],
   [
-    [1, "Garra", 0.65, 9, "Drena vida. Bote automático até 8 m a cada 3 s"],
-    [12, "Presa", 4.5, 9, "Drena um alvo automático"],
+    [1, "Garra", 0.65, 9, "Drena vida em 4,7 m. Bote até 9,5 m a cada 3 s"],
+    [
+      12,
+      "Presa",
+      4.5,
+      9,
+      "Drena e marca por 2 s. A próxima Garra puxa a presa",
+    ],
     [
       -4,
       "Caçada",
@@ -1035,7 +1106,7 @@ export const kits = [
       "Miragem",
       7,
       0,
-      "Deixa uma flor congelante e recua com escudo. Use a lateral para patinar",
+      "Recua e planta uma flor. Bloqueie nos primeiros 0,4 s para preparar Geada",
     ],
   ],
 ].map((row) =>
@@ -1091,7 +1162,7 @@ export function arenaSpell(id, code) {
     color: colors[element],
   };
   if (index === 0) {
-    const damage = [8, 8, 9, 8, 9, 18, 9, 11, 8][id];
+    const damage = [8, 8, 9, 8, 9, 16, 9, 10, 8][id];
     return {
       ...p,
       basic: true,
@@ -1304,6 +1375,14 @@ function hit(c, t, p) {
   if (t.guard) {
     const blocked = Math.min(t.guard, damage);
     t.guard -= blocked;
+    if (t.parry && blocked && c.hp) {
+      t.parry = 0;
+      c.rimeCount = 2;
+      c.rime = 120;
+      c.chilledBy = t.seat;
+      signal(c, "Geada pronta");
+      signal(t, "Espelho");
+    }
     c.absorbed += blocked;
     impact(t, "shield", blocked, c);
     damage -= blocked;
@@ -1378,6 +1457,22 @@ function hit(c, t, p) {
     if (c.skin === 5 && p.basic && c.guard) {
       c.guard = Math.min(20, c.guard + 4);
       signal(c, "Fortaleza");
+    }
+    if (c.skin === 7 && p.type === "mark") {
+      t.scent = 120;
+      t.huntedBy = c.seat;
+      signal(t, "Presa");
+    }
+    if (c.skin === 7 && p.basic && t.scent && t.huntedBy === c.seat) {
+      t.scent = 0;
+      const d = Math.hypot(c.x - t.x, c.y - t.y);
+      if (!t.dummy && d > 1.5) {
+        t.push = 7;
+        const speed = Math.min(2, d - 1.5) / (7 * d);
+        t.vx = (c.x - t.x) * speed;
+        t.vy = (c.y - t.y) * speed;
+        signal(t, "Arrasto");
+      }
     }
     if (c.skin === 7 && p.type === "mark" && t.hp < t.max / 2) {
       c.slots[2].lock = 0;
@@ -1526,6 +1621,7 @@ function reposition(s, c, i, index, range, x, y) {
   } else if (c.skin === 3) {
     distance = Math.min(4, Math.max(0, range - 2));
     if (distance) {
+      c.copied = false;
       c.shade = 120;
       c.shadeX = c.x;
       c.shadeY = c.y;
@@ -1557,6 +1653,67 @@ function reposition(s, c, i, index, range, x, y) {
 // The bright core persists briefly. One contact per seat (including a
 // successful dodge), with cover checked again if a wall rises mid-cast.
 export const beamTicks = 8;
+// A fork shares its parent's hit mask, including during rollback replay.
+function forkBeam(s, c, ray, ax, ay) {
+  let origin, angle, range;
+  if (c.skin === 3 && c.shade && !c.copied) {
+    origin = { x: c.shadeX, y: c.shadeY };
+    angle = Math.atan2(c.x + ax - origin.x, c.y + ay - origin.y);
+    range = radius * 2;
+    c.copied = true;
+    signal(c, "Duplo");
+  } else if (c.skin === 2) {
+    const dx = Math.sin(ray.angle),
+      dy = Math.cos(ray.angle);
+    origin = s.effects.find((e) => {
+      if (e.owner !== c.seat || !e.anchored || e.refracted) return false;
+      const x = e.x - c.x,
+        y = e.y - c.y;
+      return directedHit(
+        { ...ray, width: 1.35 },
+        x * dx + y * dy,
+        x * dy - y * dx,
+        ray.size,
+      );
+    });
+    if (!origin) return;
+    range = 8;
+    for (const t of s.cats) {
+      if (
+        ray.touched & (1 << t.seat) ||
+        !canMark(s, { ...origin, team: c.team }, t, range)
+      )
+        continue;
+      angle = Math.atan2(t.x - origin.x, t.y - origin.y);
+      range = Math.hypot(t.x - origin.x, t.y - origin.y);
+    }
+    if (angle == null) {
+      if (ray.touched && !c.guard) {
+        origin.refracted = true;
+        c.guard = 5;
+        c.ward = 90;
+        c.wardColor = colors[2];
+        c.resist = [];
+        signal(c, "Halo");
+      }
+      return;
+    }
+    origin.refracted = true;
+    signal(c, "Prisma");
+    range += 0.1;
+  } else return;
+  const fork = {
+    ...ray,
+    x: origin.x,
+    y: origin.y,
+    angle,
+    size: range,
+    damage: Math.ceil(ray.damage * 0.8),
+    fork: true,
+  };
+  s.effects.push(fork);
+  traceBeam(s, fork);
+}
 function traceBeam(s, e) {
   const caster = s.cats[e.owner],
     dx = Math.sin(e.angle),
@@ -1573,7 +1730,13 @@ function traceBeam(s, e) {
       intercept(s, caster.team, e, x, y)
     )
       continue;
-    e.touched |= bit;
+    for (const other of s.effects)
+      if (
+        other.type === "beam" &&
+        other.owner === e.owner &&
+        other.born === e.born
+      )
+        other.touched |= bit;
     hit(caster, t, e);
   }
 }
@@ -1599,6 +1762,55 @@ export function leadTarget(c, t, prev, p) {
   );
   return { x: t.x + dx * frames, y: t.y + dy * frames };
 }
+function redirect(s, c, shape, range, dx, dy) {
+  const inside = (e) => {
+    const x = e.x - c.x,
+      y = e.y - c.y,
+      d = Math.hypot(x, y);
+    return (
+      directedHit(shape, x * dx + y * dy, x * dy - y * dx, range) &&
+      clearDistance(s, c, Math.atan2(x, y), d) >= d
+    );
+  };
+  if (c.skin === 4) {
+    for (const p of s.shots) {
+      if (p.i !== c.seat || !p.returning || !inside(p)) continue;
+      const speed = Math.hypot(p.dx, p.dy);
+      p.returning = false;
+      p.dx = dx * speed;
+      p.dy = dy * speed;
+      p.life = 32;
+      p.remaining = 32 * speed;
+      p.damage = Math.ceil(p.damage * 0.65);
+      effect(s, p, p, "spark", 1, 12);
+      signal(c, "Rebote");
+    }
+    return;
+  }
+  if (c.skin !== 0 && c.skin !== 1) return;
+  for (const e of s.effects) {
+    if (
+      e.owner !== c.seat ||
+      e.redirected ||
+      e.type !== (c.skin ? "firewall" : "tsunami") ||
+      !inside(e)
+    )
+      continue;
+    e.redirected = true;
+    if (c.skin === 0) {
+      const speed = Math.hypot(e.dx, e.dy);
+      e.dx = dx * speed;
+      e.dy = dy * speed;
+      e.angle = c.angle;
+      signal(c, "Curva");
+    } else {
+      e.march = Math.min(24, e.life - 1);
+      signal(c, "Incêndio");
+    }
+    effect(s, e, e, "spark", 1.4, 16);
+    break;
+  }
+}
 function launch(s, c, i, p, ax, ay) {
   const dx = Math.sin(c.angle),
     dy = Math.cos(c.angle),
@@ -1610,6 +1822,7 @@ function launch(s, c, i, p, ax, ay) {
   if (c.skin === 4 && (!c.fixed || !p.basic)) c.proc = 60;
   const scale = c.buff === 2 ? 1.25 : 1;
   if (p.type === "crush" || p.type === "claw") {
+    strikeWall(s, c);
     effect(s, c, p, p.type, meleeReach, p.basic && c.skin === 7 ? 12 : 20);
     for (const t of s.cats) {
       const x = t.x - c.x,
@@ -1621,7 +1834,13 @@ function launch(s, c, i, p, ax, ay) {
         clearDistance(s, c, Math.atan2(x, y), d) >= d &&
         !intercept(s, c.team, c, x, y)
       )
-        hit(c, t, p);
+        hit(
+          c,
+          t,
+          c.fixed && d > meleeCore
+            ? { ...p, damage: Math.round(p.damage * 0.6) }
+            : p,
+        );
     }
     return;
   }
@@ -1718,6 +1937,7 @@ function launch(s, c, i, p, ax, ay) {
     c.guard = 8 + 6 * n + (c.skin === 5 ? 6 : 0);
     if (c.skin === 8) {
       if (c.fixed) {
+        c.parry = 24;
         effect(s, c, p, "icebud", 1.85 * scale, 136);
         s.effects.at(-1).owner = i;
       }
@@ -1834,10 +2054,12 @@ function launch(s, c, i, p, ax, ay) {
       ? clearDistance(s, c, c.angle, shape.range)
       : shape.range;
   effect(s, c, p, p.type, range, p.basic ? 14 : 27);
+  if (c.fixed && p.basic && shape.cone) redirect(s, c, shape, range, dx, dy);
   const beam = c.fixed && p.basic && p.type === "beam";
   if (beam) {
     const ray = s.effects.at(-1);
     Object.assign(ray, {
+      team: c.team,
       owner: i,
       touched: 0,
       line: true,
@@ -1847,6 +2069,7 @@ function launch(s, c, i, p, ax, ay) {
       born: s.t,
     });
     traceBeam(s, ray);
+    forkBeam(s, c, ray, ax, ay);
   }
   for (const t of s.cats) {
     const x = t.x - c.x,
@@ -1925,7 +2148,8 @@ function charge(c, cast, t) {
 function sweep(s, e) {
   const wave = e.type === "tsunami",
     owner = s.cats[e.owner];
-  if (wave) {
+  if (wave || e.march) {
+    if (e.march) e.march--;
     if (stopMissile(s, owner, { ...e, x: e.x + e.dx, y: e.y + e.dy })) {
       e.life = 1;
       return;
@@ -2142,6 +2366,8 @@ export function step(s, inputs) {
       "healTime",
       "eclipse",
       "rime",
+      "scent",
+      "parry",
       "ultimate",
       "rollCD",
       "pounceCD",
@@ -2450,6 +2676,7 @@ export function step(s, inputs) {
       p.remaining = d;
       p.life = Math.ceil(d / speed);
       p.turnAt = 0;
+      p.returning = true;
     }
     if (p.remaining < speed) {
       p.dx *= p.remaining / speed;
@@ -2462,6 +2689,31 @@ export function step(s, inputs) {
     if (stopMissile(s, c, p)) return false;
     if (c.fixed && !p.infused && (p.type === "fireball" || p.type === "root")) {
       for (const e of s.effects) {
+        if (
+          p.type === "root" &&
+          e.type === "wall" &&
+          e.builder === p.i &&
+          !e.seeded &&
+          wallOverlap(e, p)
+        ) {
+          e.seeded = true;
+          const angle = Math.atan2(p.dx, p.dy),
+            d = clearDistance(s, { ...p, team: c.team }, angle, 2.8);
+          effect(
+            s,
+            {
+              x: p.x + Math.sin(angle) * d,
+              y: p.y + Math.cos(angle) * d,
+              angle,
+            },
+            p,
+            "briar",
+            1.7,
+            96,
+          );
+          s.effects.at(-1).owner = p.i;
+          signal(c, "Enxerto");
+        }
         if (e.owner !== p.i) continue;
         if (
           p.type === "fireball" &&

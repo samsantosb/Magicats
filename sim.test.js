@@ -1700,3 +1700,119 @@ test("beams respect cover, evade frames and do not hit again after breaking a sh
       if (type === "shield") assert.equal(t.guard, 20 - c.absorbed);
     }
 });
+
+import { meleeReach, pounceRange } from "./sim.js";
+test("extended melee tips graze, pounces still need an in-range target", () => {
+  for (const id of [5, 7]) {
+    const swing = (d) => {
+      const s = arenaDuel(id),
+        [c, t] = s.cats;
+      t.x = c.x + d;
+      fireSlot(s, 0, d);
+      return [t.max - t.hp, c.pounceCD || 0];
+    };
+    assert.equal(meleeReach, 4.7);
+    const [tip] = swing(meleeReach);
+    assert.ok(tip > 0 && tip < swing(3)[0]);
+    assert.ok(swing(pounceRange[id])[1]);
+    assert.deepEqual(swing(pounceRange[id] + 0.01), [0, 0]);
+  }
+});
+test("Blue can turn one travelling crest and Red marches a curtain once", () => {
+  for (const id of [0, 1]) {
+    const s = arenaDuel(id);
+    fireSlot(s, id ? 2 : 1);
+    advanceDuel(s, 22);
+    const band = s.effects.find(
+      (e) => e.type === (id ? "firewall" : "tsunami"),
+    );
+    const x = band.x;
+    fireSlot(s, 0, 6, 2);
+    assert.ok(band.redirected);
+    advanceDuel(s, 25);
+    assert.ok(band.x > x + 4);
+    if (id) assert.equal(band.march, 0);
+    else assert.ok(band.dy > 0);
+  }
+});
+test("a parked lantern forks off-axis or shields on a direct hit", () => {
+  for (const y of [0, 4]) {
+    const s = arenaDuel(2),
+      [c, t] = s.cats;
+    t.y = y;
+    fireSlot(s, 1, 3);
+    advanceDuel(s, 22);
+    fireSlot(s, 0);
+    advanceDuel(s, 8);
+    assert.equal(t.hits, 1);
+    assert.equal(c.guard || 0, y ? 0 : 5);
+    assert.equal(s.effects.filter((e) => e.fork).length, y ? 1 : 0);
+  }
+});
+test("Dark double shares beam contacts, leaves the return and replays identically", () => {
+  const s = arenaDuel(3),
+    net = new Rollback(arenaDuel(3), [0, 1]);
+  for (let i = 0; i < 33; i++) {
+    const cmd =
+      i === 0 ? [0, 0, 6, 0, 12, 1] : i === 23 ? [0, 0, 2, 0, 1] : idle;
+    step(s, [cmd, idle]);
+    net.put(i, 1, idle);
+    if (i !== 23) net.put(i, 0, cmd);
+    net.advance();
+    if (i === 29) net.put(23, 0, [0, 0, 2, 0, 1]);
+  }
+  assert.deepEqual(net.s, s);
+  assert.equal(s.cats[1].hits, 2);
+  assert.ok(s.cats[0].shade && s.effects.some((e) => e.fork));
+});
+test("Wind can bat returning birds only once", () => {
+  const s = arenaDuel(4);
+  fireSlot(s, 1, 0, 6);
+  advanceDuel(s, 34);
+  assert.ok(s.shots.some((p) => p.returning));
+  fireSlot(s, 0, 2, 6);
+  assert.ok(s.shots.some((p) => !p.returning && p.dy > 0 && p.dx > 0));
+  advanceDuel(s, 34);
+  assert.equal(s.shots.length, 0);
+});
+test("Malho and Broto activate their own walls once", () => {
+  for (const id of [5, 6]) {
+    const s = arenaDuel(id);
+    s.cats[1].y = 6;
+    fireSlot(s, id === 5 ? 1 : 2);
+    advanceDuel(s, 22);
+    fireSlot(s, 0);
+    advanceDuel(s, 10);
+    const wall = s.effects.find((e) => e.type === "wall"),
+      trap = s.effects.find((e) => e.type === (id === 5 ? "tremor" : "briar"));
+    assert.ok(
+      trap && (id === 5 ? wall.resonated : wall.seeded && trap.x > wall.x),
+    );
+  }
+});
+test("Blood pulls a marked enemy on contact, never through a dodge", () => {
+  for (const evade of [false, true]) {
+    const s = arenaDuel(7),
+      t = s.cats[1];
+    t.x = 1;
+    fireSlot(s, 1);
+    advanceDuel(s, 22);
+    assert.ok(t.scent);
+    if (evade) t.dodge = 3;
+    fireSlot(s, 0);
+    assert.equal(!!t.scent, evade);
+    if (!evade) assert.ok(t.vx < 0 && t.push);
+  }
+});
+test("Ice turns only a timely shield block into two frost marks", () => {
+  for (const delay of [3, 26]) {
+    const s = arenaDuel(8),
+      [c, t] = s.cats;
+    t.x = 0;
+    fireSlot(s, 2);
+    advanceDuel(s, delay);
+    step(s, [idle, [0, 0, -6, 0, 1]]);
+    assert.ok(c.guard < 14);
+    assert.equal(t.rimeCount || 0, delay === 3 ? 2 : 0);
+  }
+});

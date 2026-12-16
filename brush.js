@@ -1238,6 +1238,17 @@ export function paintMagic(ctx, s, e, u, sub) {
   if (areas.includes(e.type) && !["sphere", "void"].includes(e.type))
     fieldArt(e, age, u);
   if (armingTicks[e.type]) spellGarden(e, age, x, y, r, u);
+  if (e.fork || (e.anchored && !e.refracted)) {
+    const phase = (s.t + sub) * 0.08;
+    for (let j = 0; j < 5; j++) {
+      const a = phase + (tau * j) / 5,
+        d = u * (e.fork ? 0.4 + f : 1.22);
+      const px = x + cos(a) * d,
+        py = y - u + sin(a) * d * 0.62;
+      petal(px, py, u * 0.38, a + pi / 2, e.color);
+      starBloom(px, py, u * 0.09);
+    }
+  }
   if (e.type === "flower") {
     const open = sin(pi * f);
     for (let j = 0; j < 5; j++) {
@@ -2131,6 +2142,22 @@ export function accents(ctx, s, u, sub) {
           -pi / 2,
           s.t * 0.3 + j,
         );
+    if (c.parry || c.scent) {
+      const mirror = !!c.parry,
+        time = (s.t + sub) * 0.105;
+      const count = mirror ? 6 : 3;
+      g.save();
+      g.globalAlpha = Math.min(1, (mirror ? c.parry : c.scent) / 7);
+      for (let j = 0; j < count; j++) {
+        const a = time + (tau * j) / count,
+          distance = u * (1.19 + 0.09 * sin(time * 2));
+        const px = x + cos(a) * distance,
+          py = y + sin(a) * distance * 0.59;
+        if (mirror) shard(px, py, u * 0.37, a, "#c9fcff");
+        else petal(px, py, u * 0.48, a + pi / 2, "#ec4564");
+      }
+      g.restore();
+    }
     if (c.eclipse) nightWings(x, y - u * 1.32, u * 0.36, s.t * 0.14);
     if (c.rime)
       for (let j = 0; j < c.rimeCount; j++)

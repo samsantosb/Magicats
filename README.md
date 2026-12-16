@@ -66,9 +66,25 @@ No 1v1, a primeira rolagem com até 35% de vida deixa uma lua por 4 s. Acertar u
 - **Blood · Faro** — A presa contra um rival abaixo de meia vida recupera a caçada.
 - **Ice · Geada** — Dois orbes em 2 s preparam o leque para congelar o rival.
 
-Terra e Blood dão um bote automático ao usar M1 mirando num inimigo fora do alcance corpo a corpo. O bote do Terra alcança 7 unidades e recarrega em 4 s. O do Blood alcança 8 e recarrega em 3 s. A direção fica fixa por 10 quadros de simulação. Esquivar para o lado, recuar ou interromper o avanço pode evitar o golpe.
+### Jogadas de posicionamento
 
-No FFA, dois rivais a menos de 12 unidades ativam Instinto em Blue, Red, White, Dark, Terra e Blood. A defesa extra e a resistência à lentidão duram até 2 s após sair do cerco. Terra e Blood recuperam E em dobro.
+| Gato | Como executar | Resultado |
+| --- | --- | --- |
+| Blue | M2 e depois M1 pegando o centro da onda | Vira o Tsunami uma vez na direção da mira. Quem já tomou o impacto fica a salvo dessa onda. |
+| Red | E curto e M1 no centro da Cortina | A parede avança por 0,4 s. Dá para fechar uma rota de fuga, mas você abre mão da proteção naquela posição. |
+| White | M2 e M1 atravessando a Lanterna parada | Um raio secundário busca um rival livre até 8 m da luz. Se o feixe direto acertou e não há outro alvo, ganha 5 de escudo se estiver sem proteção. Uma ativação por Lanterna. |
+| Dark | E, ande de lado e use M1 antes de voltar | A sombra repete o primeiro feixe mirando no mesmo ponto. Cada alvo só pode ser atingido uma vez, mesmo na interseção. |
+| Wind | M2 e M1 nas aves que estão voltando | Rebata as aves uma vez em outra direção. Elas causam 65% do dano normal. |
+| Terra | M2 e M1 mirando no próprio muro | O impacto gera um tremor após 0,35 s. Cada muro só ressoa uma vez, inclusive com Abalo. |
+| Forest | E curto e M1 atravessando a Sarça | O primeiro Broto planta uma segunda armadilha além do muro. Ela arma após 0,25 s. |
+| Blood | M2 e M1 em até 2 s | A primeira Garra que fere o alvo marcado puxa até 2 m. Uma esquiva preserva a marca. |
+| Ice | E curto pouco antes de receber um golpe, depois M2 | Bloquear nos primeiros 0,4 s deixa duas marcas de frio no agressor por 2 s. O Leque pode congelá-lo. |
+
+O arco interno de Terra e Blood chega a 3,8 m. A ponta alcança 4,7 m e causa cerca de 60% do dano. As estrelas indicam o alcance do bote.
+
+Terra e Blood dão um bote automático ao usar M1 mirando num inimigo fora do alcance corpo a corpo. O bote do Terra alcança 8,5 unidades e recarrega em 4 s. O do Blood alcança 9,5 e recarrega em 3 s. A direção fica fixa por 10 quadros de simulação. Esquivar para o lado, recuar ou interromper o avanço pode evitar o golpe.
+
+No FFA, dois rivais a menos de 12 unidades ativam Instinto em Blue, Red, White, Dark, Terra, Blood e Ice. A defesa extra e a resistência à lentidão duram até 2 s após sair do cerco. Terra e Blood recuperam E em dobro.
 
 Marca, Laço e Presa priorizam o oponente sob o cursor e procuram um rival alcançável perto da mira. Cura e os escudos partem do próprio gato. Terra e Blood precisam se aproximar para acertar com a básica. Blue e Ice são classes distintas de água e gelo. O bônus de afinidade é de 15%.
 
