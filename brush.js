@@ -14,7 +14,8 @@ import {
   affinity,
   ultimates,
   meleeHalfAngle,
-  mirrorTicks,
+  bladePose,
+  steelLevel,
   throwPhase,
   hookPull,
   charms,
@@ -1680,6 +1681,7 @@ export function paintMagic(ctx, s, e, u, sub) {
     t = age * 0.13,
     r = u * e.size;
   const [x, y] = screen(e.x, e.y);
+  if (e.type === "sword") return;
   if (e.type === "resonanceHit") {
     const k = e.school,
       ink = pigments[affinity[k]],
@@ -1882,25 +1884,15 @@ export function paintMagic(ctx, s, e, u, sub) {
     g.restore();
     return;
   }
-  if (
-    e.type === "sword" ||
-    e.type === "rake" ||
-    (e.type === "crush" && e.swing === 3)
-  ) {
-    const rake = e.type === "rake",
-      slam = e.type === "crush",
-      thrust = e.type === "sword" && e.swing === 3;
+  if (e.type === "rake" || (e.type === "crush" && e.swing === 3)) {
+    const slam = e.type === "crush";
     for (let j = 0; j < 3; j++) {
       const path = curve(34, (k) => {
         const z = Math.min(1, age / 7) * k;
         const a =
           e.angle +
-          (thrust
-            ? (j - 1) * 0.1 * (1 - z)
-            : slam
-              ? 0
-              : (e.swing % 2 ? 1 : -1) * (z * 2 - 1) * 1.1);
-        const d = r * (1 - j * 0.075) * (slam || thrust ? z : 1);
+          (slam ? 0 : (e.swing % 2 ? 1 : -1) * (z * 2 - 1) * 1.1);
+        const d = r * (1 - j * 0.075) * (slam ? z : 1);
         return [
           x + d * sin(a),
           y + d * 0.79 * cos(a) - u * (slam ? 2.2 * (1 - z) : 0.7 + j * 0.25),
@@ -1909,7 +1901,7 @@ export function paintMagic(ctx, s, e, u, sub) {
       stroke(
         path,
         u * 0.34 * (1 - f),
-        rake ? "#ff477d99" : slam ? "#ffbe6599" : "#7dd8ff99",
+        slam ? "#ffbe6599" : "#ff477d99",
       );
       stroke(path, u * 0.105 * (1 - f), paper);
     }
@@ -2881,6 +2873,61 @@ function moonPrint(c, u, t, echo) {
   }
   g.restore();
 }
+function swordLight(c, time, u) {
+  const edge = bladePose(c, time),
+    level = steelLevel(c),
+    shine = Math.max(0, 1 - (time - (c.parryAt ?? -99)) / 17);
+  const tint = shine ? "#fff9cb" : level ? "#ffcd61" : "#89e9ff";
+  g.save();
+  if (edge) {
+    const age = time - (edge.spin ? c.spinStart : c.cutAt);
+    const tail = Math.min(age, edge.spin ? 6.8 : 5);
+    const at = (pose, k) =>
+      screen(
+        c.x + sin(pose.angle) * pose.reach * k,
+        c.y + cos(pose.angle) * pose.reach * k,
+        1 + 0.56 * k * (edge.spin ? sin(pose.angle * 2) : cos(age * 0.42)),
+      );
+    const tip = at(edge, 1);
+    if (tail > 0 && !(c.cutIndex === 3 && !edge.spin)) {
+      const rim = curve(30, (k) =>
+        at(bladePose(c, time - tail * (1 - k)) ?? edge, k * 0.1 + 0.9),
+      );
+      const fold = curve(30, (k) =>
+        at(bladePose(c, time - tail * (1 - k)) ?? edge, 0.9 - 0.48 * k),
+      );
+      const wash = g.createLinearGradient(...rim[0], ...tip);
+      wash.addColorStop(0, tint + "00");
+      wash.addColorStop(0.6, tint + "5b");
+      wash.addColorStop(1, tint + "9f");
+      g.beginPath();
+      for (const [px, py] of [...rim, ...fold.reverse()]) g.lineTo(px, py);
+      g.closePath();
+      g.fillStyle = wash;
+      g.fill();
+      stroke(rim, 0.108 * u, tint);
+      stroke(rim, 0.04 * u, paper);
+      for (let i = 4; i < 29; i += 6)
+        starBloom(...rim[i], u * (0.06 + 0.09 * sin(i + time * 0.4) ** 2));
+    }
+    const blade = curve(12, (k) => at(edge, 0.19 + 0.81 * k));
+    stroke(blade, u * (0.12 + 0.04 * level + shine * 0.16), tint + "a2");
+    stroke(blade, u * 0.054, paper);
+    glow(...tip, u * (0.72 + shine), tint);
+    starBloom(...tip, u * (0.22 + 0.34 * shine));
+  }
+  if (level || shine) {
+    const [x, y] = screen(c.x, c.y, 1.3);
+    for (let j = 0; j < level; j++)
+      starBloom(x + (j - (level - 1) / 2) * u * 0.39, y + u * 0.94, 0.17 * u);
+    if (shine) {
+      g.globalAlpha = shine;
+      glow(x, y, 2 * u, "#b5ffff");
+      swirl(x, y, (2 - shine) * u, 0.58, time * 0.32, u * 0.08, paper);
+    }
+  }
+  g.restore();
+}
 export function accents(ctx, s, u, sub) {
   g = ctx;
   for (const e of s.effects) {
@@ -3034,34 +3081,7 @@ export function accents(ctx, s, u, sub) {
           );
       }
     }
-    if (c.skin === 9) {
-      if (c.form) {
-        for (let j = 0; j < 3; j++) {
-          const a = ((240 - c.form + sub) * tau) / 15 + (j * tau) / 3;
-          swirl(
-            x,
-            y,
-            u * (6 - j * 0.24),
-            0.79,
-            a,
-            u * (0.22 - 0.045 * j),
-            j === 0 ? "#acf3ff" : paper,
-            2.4,
-          );
-          starBloom(x + cos(a) * u * 5.8, y + sin(a) * u * 4.58, 0.32 * u);
-        }
-      }
-      if (c.mirror) {
-        const path = curve(34, (k) => {
-          const a =
-            c.mirrorAngle + k * 2 * pi + (mirrorTicks - c.mirror + sub) * 0.028;
-          return [x + sin(a) * 2 * u, y + cos(a) * 1.58 * u];
-        });
-        stroke(path, u * 0.44, "#95e4ff83");
-        stroke(path, u * 0.1, paper);
-        for (let j = 0; j < 4; j++) starBloom(...path[j * 8], u * 0.22);
-      }
-    }
+    if (c.skin === 9) swordLight(c, s.t + sub, u);
     const finishAge = s.t + sub - c.finishAt;
     if (finishAge >= 0 && finishAge < 16 && !c.windup) {
       g.save();
@@ -3113,7 +3133,7 @@ export function accents(ctx, s, u, sub) {
     }
     if (c.rolling && c.skin === 2)
       wings(x, y, u * 1.55, s.t * 0.32, false, u * 0.25);
-    castBloom(c, x, y, u, s.t + sub - c.castTick);
+    if (c.skin !== 9) castBloom(c, x, y, u, s.t + sub - c.castTick);
     incarnation(c, u, c.armor ? s.t + sub : sub);
     if (c.reactionTime > 20) {
       const f = 1 - c.reactionTime / 40;
@@ -3241,7 +3261,7 @@ export function accents(ctx, s, u, sub) {
       } else if (c.waterVeil) koi(x, y, 1.18 * u, t);
       swirl(x, y, u * 1.13, 0.64, t, u * 0.05, paper);
     }
-    if (c.casting) {
+    if (c.casting && c.skin !== 9) {
       const f = 1 - c.casting / 20;
       const path = curve(20, (k) => {
         const a = c.angle + (k - 0.5) * 2.45 + f * 2 - 1;

@@ -2070,22 +2070,55 @@ test("Matabi combo escalates hit stun, slam hits only the aimed opponent", () =>
   assert.equal(m.cats[3].hits, 0);
 });
 
-test("Metal parries shots and beams in all directions, including reflected ownership", () => {
-  for (const id of [1, 2])
-    for (const front of [true, false]) {
-      const s = arenaDuel(9),
+import { matchMvp, steelLevel } from "./sim.js";
+test("Metal's shield only absorbs, including beams, and charges the sword", () => {
+  for (const id of [1, 2]) {
+    const s = arenaDuel(9),
+      [c, t] = s.cats;
+    t.skin = id;
+    if (id === 2) t.energy = 180;
+    fireSlot(s, 1);
+    step(s, [idle, [0, 0, -6, 0, 1]]);
+    advanceDuel(s, 30);
+    assert.equal(c.taken, 0);
+    assert.ok(c.guard < 36 && steelLevel(c) > 0);
+    assert.equal(t.taken, 0);
+    assert.equal(c.slots[1].total, 600);
+  }
+});
+test("Sword returns a wave, orb or missile only in the swept direction", () => {
+  for (const id of [0, 1, 3, 11])
+    for (const facing of [1, -1]) {
+      const s = equip(start(0, [9, id])),
         [c, t] = s.cats;
-      t.skin = id;
-      if (id === 2) t.energy = 180;
-      fireSlot(s, 1, front ? 6 : -6);
-      step(s, [idle, [0, 0, -6, 0, 1]]);
-      advanceDuel(s, 30);
-      assert.equal(c.taken, 0);
-      assert.ok(t.taken > 0);
-      assert.equal(c.slots[1].total, 600);
-      assert.equal(c.mirror, 161);
-      if (front) assert.equal(c.dealt, t.taken);
+      c.x = -3;
+      t.x = 3;
+      c.y = t.y = 0;
+      step(s, [idle, [0, 0, -6, 0, kits[id][0].code, 0]]);
+      advanceDuel(s, 1);
+      fireSlot(s, 0, facing * 6);
+      advanceDuel(s, 40);
+      assert.equal(!!c.parryAt, facing === 1, id);
+      assert.equal(t.taken > 0, facing === 1);
+      assert.equal(c.taken > 0, facing === -1);
     }
+});
+test("Continuous light and falling lances cannot be returned during the spin", () => {
+  for (const id of [1, 2, 8, 11]) {
+    const s = equip(start(0, [9, id])),
+      [c, t] = s.cats;
+    c.x = -4;
+    t.x = 4;
+    c.y = t.y = 0;
+    step(s, [
+      [0, 0, 8, 0, 10],
+      [0, 0, -8, 0, kits[id][id === 2 ? 0 : 1].code, 0],
+    ]);
+    advanceDuel(s, 90);
+    assert.ok(c.taken > 0);
+    assert.equal(t.taken, 0);
+    assert.equal(c.parryAt, undefined);
+  }
 });
 test("Knight's fourth strike slows and spinning deals 16 pulses outside melee", () => {
   const s = arenaDuel(9),
@@ -2861,15 +2894,31 @@ test("Matabi checks rear contact throughout the swing without double hitting", (
     assert.equal(t.hits, frame === 16 ? 0 : 1);
   }
 });
-test("Parry blocks all M1 attacks until guard expires and leap reaches 15 m", () => {
-  const s = arenaDuel(9),
-    [c, t] = s.cats;
-  t.x = 0;
-  fireSlot(s, 1);
-  for (let i = 1; i < 192; i++) fireSlot(s, 0);
-  assert.equal(t.hits, 0);
-  fireSlot(s, 0);
-  assert.equal(t.hits, 1);
+test("Metal can swing under Aegis and spend a charged combo on stun", () => {
+  const run = (charge) => {
+    const s = arenaDuel(9),
+      [c, t] = s.cats;
+    t.x = 0;
+    fireSlot(s, 1);
+    advanceDuel(s, 11);
+    c.storedSteel = charge;
+    for (let k = 0; k < 4; k++) {
+      t.x = c.x + 2;
+      fireSlot(s, 0);
+      if (k < 3) advanceDuel(s, 38);
+    }
+    advanceDuel(s, 14);
+    assert.equal(t.hits, 4);
+    assert.equal(c.storedSteel, 0);
+    return t;
+  };
+  const plain = run(0),
+    charged = run(36);
+  assert.ok(
+    charged.taken > plain.taken &&
+      charged.stun >= 41 &&
+      plain.stun < charged.stun,
+  );
   assert.ok(Math.abs(leapPoint({ x: 0, y: 0 }, 22, 0).x - 15) < 1e-6);
 });
 test("Wind steers after a moving target and a roll breaks lock", () => {
@@ -3159,11 +3208,13 @@ test("Metal reflects the growing ball back to Ice without resetting growth", () 
   const s = arenaDuel(8),
     [c, t] = s.cats;
   t.skin = 9;
-  t.mirror = 192;
+
   fireSlot(s, 2);
   const ball = s.shots[0],
     initial = ball.size;
-  advanceDuel(s, 30);
+  advanceDuel(s, 10);
+  step(s, [idle, [0, 0, -6, 0, 1]]);
+  advanceDuel(s, 15);
   assert.equal(ball.i, 1);
   assert.equal(ball.target, 0);
   assert.ok(ball.size > initial);
@@ -3424,11 +3475,10 @@ for (const [id, name, run] of [
     9,
     "Revanche",
     (s, c) => {
-      step(s, [
-        [0, 0, 6, 0, 2],
-        [0, 0, -6, 0, 1],
-      ]);
-      advanceDuel(s, 14);
+      step(s, [idle, [0, 0, -6, 0, 1]]);
+      advanceDuel(s, 1);
+      fireSlot(s, 0);
+      advanceDuel(s, 18);
       fireSlot(s, 2);
       advanceDuel(s, 28);
       assert.equal(c.guard, 18);
@@ -3517,4 +3567,39 @@ test("Damage adjustments apply to the full volleys, including the charged missil
     advanceDuel(s, 220);
     assert.equal(t.taken, Math.round(before * scale), id + " slot " + slot);
   }
+});
+
+test("a finishing strike awards the killer once and MVP only to the winning side", () => {
+  const s = arenaDuel(9),
+    [c, t] = s.cats;
+  t.x = 0;
+  t.hp = 1;
+  t.dealt = 888;
+  fireSlot(s, 0);
+  assert.equal(t.fellAt, s.t);
+  assert.equal(t.killer, 0);
+  assert.equal(c.kills, 1);
+  assert.equal(matchMvp(s), c);
+  assert.equal(matchMvp({ ...s, end: -1 }), undefined);
+  const team = equip(start(4, [1, 2, 3, 4, 5, 6]));
+  team.end = 1;
+  team.cats[4].blocked = 31;
+  team.cats[2].allyHealing = 32;
+  team.cats[1].dealt = 77;
+  assert.equal(matchMvp(team).seat, 2);
+});
+
+test("Metal spin returns a fireball only once the rotating blade meets it", () => {
+  const s = equip(start(0, [9, 1])),
+    [c, t] = s.cats;
+  c.x = -4;
+  t.x = 4;
+  c.y = t.y = 0;
+  step(s, [[0, 0, 8, 0, 10], [0, 0, -8, 0, 1, 0]]);
+  advanceDuel(s, 2);
+  assert.equal(c.parryAt, undefined);
+  advanceDuel(s, 44);
+  assert.ok(c.parryAt > 3);
+  assert.equal(c.taken, 0);
+  assert.ok(t.taken > 0);
 });

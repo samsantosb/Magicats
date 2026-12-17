@@ -5,6 +5,8 @@ import { trunks, daylight } from "./geometry.js";
 import * as T from "three";
 import {
   affinity,
+  bladePose,
+  steelLevel,
   rollTicks,
   liftHeight,
   twisterTicks,
@@ -1115,20 +1117,74 @@ function cat(g, id, kind = 0) {
         0.57,
         0.018,
       ).rotation.z = side * 0.04;
-    g.userData.knight = (c) => {
-      const rebound = Math.max(0, 1 - (c.tick - (c.parryAt ?? -100)) / 13);
-      rod.position.set(
-        c.mirror ? 0.28 : -0.4,
-        c.mirror ? 0.84 : 0.69,
-        c.mirror ? 1.08 : 0.72,
-      );
-      rod.rotation.z = c.form
-        ? Math.PI / 2
-        : c.mirror
-          ? -0.93 + 1.86 * Math.sin(rebound * Math.PI)
-          : 0.48 + (c.casting ? Math.sin(c.casting * 0.17) * 1.05 : 0);
-      if (c.form || c.mirror) rod.rotation.x = c.mirror ? 0.4 * rebound : 0;
-      blade.scale.y = c.form ? 3.55 : 1.72;
+    const runes = Array.from({ length: 3 }, (_, i) =>
+      shape(
+        blade,
+        "!#fff6c7",
+        0,
+        0.34 + i * 0.29,
+        0.079,
+        0.055,
+        0.085,
+        0.035,
+        "rock",
+      ),
+    );
+    g.userData.runes = runes;
+    const shimmer = shape(
+      blade,
+      "!#fff7b2",
+      0,
+      0.64,
+      0.02,
+      0.182,
+      1.24,
+      0.088,
+      "cone",
+      0.8,
+      4,
+    );
+    shimmer.visible = false;
+    g.userData.shimmer = shimmer;
+    g.userData.knight = (c, time) => {
+      const edge = bladePose(c, time),
+        level = steelLevel(c),
+        flash = time - c.parryAt < 14;
+      shimmer.visible = flash;
+      runes.forEach((r, i) => (r.visible = flash || i < level));
+      rod.position.set(-0.4, 0.69, 0.72);
+      rod.rotation.z = 0.48;
+      blade.scale.set(1.65, 1.72, 1.5);
+      if (edge) {
+        const tilt = edge.spin
+          ? 0.11 * Math.sin(edge.angle * 2)
+          : 0.19 * Math.cos((time - c.cutAt) * 0.42);
+        g.rotation.y = edge.angle;
+        g.rotation.x = 0;
+        g.rotation.z = 0;
+        rod.position.set(0, 0.92, 0.55);
+        rod.rotation.set(Math.PI / 2 - tilt, 0, 0);
+        blade.scale.set(
+          edge.spin ? 2.6 : 2,
+          (edge.reach / g.scale.x - 0.86) / 1.51,
+          1.65,
+        );
+        g.position.y += edge.spin
+          ? 0.055 * Math.sin(edge.angle * 2)
+          : -0.13 * Math.sin((Math.PI * (time - c.cutAt)) / 9);
+      } else if (c.action === "sword" && time - c.cutAt < 19) {
+        const k = Math.max(0, (19 - time + c.cutAt) / 10);
+        const end =
+          c.cutAngle + (c.cutIndex === 3 ? 0 : (c.cutIndex % 2 ? 1 : -1) * 1.1);
+        g.rotation.y +=
+          Math.atan2(
+            Math.sin(end - g.rotation.y),
+            Math.cos(end - g.rotation.y),
+          ) * k;
+        rod.rotation.set(0.08 + k * 1.48, 0, 0.48 * (1 - k));
+        rod.position.x = -0.4 * (1 - k);
+        blade.scale.y += 1.25 * k;
+      }
     };
   }
   if (id === 5) g.userData.staff = rod;
@@ -1192,6 +1248,8 @@ function cat(g, id, kind = 0) {
     batchDetails(
       g,
       new Set([
+        ...(g.userData.runes || []),
+        g.userData.shimmer,
         ...eyes,
         ...feet,
         ...ears,
@@ -1611,9 +1669,12 @@ for (let j = 0; j < 100; j++)
   );
 let follow = 0;
 export function track(s) {
-  const c = s.cats[follow].hp
-    ? s.cats[follow]
-    : s.cats.find((t) => t.hp) || s.cats[follow];
+  const c =
+    s.mvp != null
+      ? s.cats[s.mvp]
+      : s.cats[follow].hp
+        ? s.cats[follow]
+        : s.cats.find((t) => t.hp) || s.cats[follow];
   const clamp = (x, k) => Math.max(-k, Math.min(x, k));
   camera.position.x = clamp(c.x * 0.94, Math.max(0, 43.95 - camera.right));
   camera.position.z =
@@ -1995,7 +2056,21 @@ export function draw(s, time, sub = 0) {
       );
       a.userData.run =
         (a.userData.run || 0) * (1 - blend) + Number(!!c.moving) * blend;
-      a.visible = !!c.hp;
+      const clock = s.showTick ?? s.t + sub;
+      const fell = (clock - c.fellAt) / 32;
+      const winHop = clock - c.killAt;
+      if (c.hp && winHop >= 0 && winHop < 22 && !c.rolling && !c.leap)
+        a.position.y += 0.38 * Math.sin((Math.PI * winHop) / 22);
+      a.visible = !!c.hp || fell < 1;
+      if (!c.hp && fell < 1) {
+        a.position.y += Math.sin(fell * Math.PI) * 0.75 + fell * 0.65;
+        a.scale.setScalar(Math.max(0.001, 1 - fell * fell));
+        a.rotation.z = -0.76 * fell;
+        a.rotation.y = 2.6 * fell;
+      } else {
+        a.scale.setScalar(1);
+        a.rotation.set(0, 0, 0);
+      }
       a.children[1].position.y = 0.022 - a.position.y;
       a.children[1].material.opacity =
         0.53 - 0.058 * Math.max(a.position.y, c.leap ? leapHeight(c.leap) : 0);
@@ -2083,25 +2158,69 @@ export function draw(s, time, sub = 0) {
           body.rotation.x += lean * weight * Math.cos(phase * 3.9);
           body.rotation.z += sway * weight * (c.chain === 2 ? -1 : 1);
         }
-        if (c.skin === 9) {
-          body.userData.knight(c);
-          if (c.leap) body.position.y += leapHeight(c.leap);
-          if (c.form) body.rotation.y = ((240 - c.form) * Math.PI * 2) / 15;
-          else if (c.mirror) body.rotation.y = c.mirrorAngle;
-          else if (c.action === "sword" && castPose) {
-            const f = 1 - castPose / 19,
-              arc = Math.sin(f * Math.PI);
-            if (c.chain === 3) {
-              body.rotation.x += arc * 0.48;
-              body.position.y -= arc * 0.13;
-            } else if (c.chain === 4) {
-              body.rotation.y += 0.88 - f * 0.88 - 1.52 * arc;
-              body.rotation.z -= arc * 0.26;
-            } else {
-              body.rotation.y +=
-                (c.chain === 1 ? 1 : -1) * Math.sin(f * 6.28) * 0.87;
-            }
+        // Small, distinct silhouettes on release, without changing the footprint.
+        if (
+          hitAge >= 0 &&
+          hitAge < 24 &&
+          !c.rolling &&
+          !c.leap &&
+          !c.lift &&
+          c.hp
+        ) {
+          const f = hitAge / 24,
+            z = Math.sin(Math.PI * f),
+            snap = Math.sin(2 * Math.PI * f) * z;
+          switch (c.skin) {
+            case 0:
+              body.rotation.z += snap * 0.21;
+              body.position.y += 0.13 * z;
+              break;
+            case 1:
+              body.rotation.x += 0.29 * snap;
+              body.position.y += 0.16 * z * z;
+              break;
+            case 2:
+              body.position.y += z * (c.skill === 0 ? 0.06 : 0.26);
+              body.rotation.x -= 0.11 * z;
+              break;
+            case 3:
+              body.rotation.y += 0.34 * snap;
+              body.rotation.z -= 0.11 * z;
+              break;
+            case 4:
+              body.rotation.z += 0.3 * snap;
+              body.position.y += 0.22 * z;
+              break;
+            case 5:
+              if (c.skill !== 0) {
+                body.position.y -= 0.19 * z;
+                body.rotation.x += 0.23 * snap;
+              }
+              break;
+            case 6:
+              body.rotation.y -= 0.34 * z;
+              body.position.y += 0.19 * z * z;
+              break;
+            case 7:
+              body.rotation.z += (c.paw === 1 ? 1 : -1) * 0.22 * z;
+              body.position.y -= 0.11 * z;
+              break;
+            case 8:
+              body.rotation.x -= 0.19 * z;
+              body.rotation.y += 0.16 * snap;
+              break;
+            case 10:
+              body.rotation.z += 0.15 * Math.sin(8 * Math.PI * f) * z;
+              break;
+            case 11:
+              body.rotation.x += 0.28 * snap;
+              body.position.y += 0.16 * z ** 4;
+              break;
           }
+        }
+        if (c.skin === 9) {
+          body.userData.knight(c, s.t + sub);
+          if (c.leap) body.position.y += leapHeight(c.leap);
         }
         if (c.windup) {
           const coil = Math.sin(((1 - c.windup / c.prepare) * Math.PI) / 2);

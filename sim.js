@@ -233,7 +233,10 @@ export const passives = [
     "Rouba 25% de vida. Garras ganham +3 de dano por 1,5 s após o básico de um aliado de outra classe.",
   ],
   ["Pelagem polar", "Frio e congelamento duram metade do tempo em você."],
-  ["Fio real", "O quarto corte bate mais forte e desacelera por 0,8 s."],
+  [
+    "Fio real",
+    "A espada rebate projéteis e tsunamis. Com carga, o quarto golpe atordoa por até 0,7 s.",
+  ],
   [
     "Ressonância",
     "Notas do básico reduzem a defesa em 20% por 3 s para todo o time. Novos acertos renovam o efeito.",
@@ -291,7 +294,7 @@ export const routes = [
   ],
   [
     "Revanche",
-    "M2 → E",
+    "M1 → E",
     "Após refletir, salte em até 2 s. Um único acerto no pouso já concede Bastião.",
   ],
 ];
@@ -422,6 +425,14 @@ function hurt(t, damage, source, spell) {
   if (t.buff === 5) damage = Math.max(1, Math.round(damage * 0.7));
   const dealt = t.dummy ? damage : Math.min(t.hp, damage);
   t.hp = Math.max(0, t.hp - dealt);
+  if (dealt && !t.hp && !t.dummy) {
+    t.fellAt = t.tick;
+    t.killer = source?.team !== t.team ? source?.seat : undefined;
+    if (t.killer != null) {
+      source.kills = (source.kills || 0) + 1;
+      source.killAt = t.tick;
+    }
+  }
   if (t.armor) {
     t.armor = Math.max(0, t.armor - dealt);
     if (!t.armor) {
@@ -798,7 +809,7 @@ export const ultimates = [
   [
     "Valsa das lâminas",
     32,
-    "Gire por 4 s em um raio de 6 m. Cada corte acumula sangramento até 8 vezes e renova a duração de 2 s.",
+    "Gire por 4 s em um raio de 6 m. A lâmina rebate projéteis e tsunamis. Cada corte acumula sangramento até 8 vezes e renova a duração de 2 s.",
     "#acdfff",
     240,
   ],
@@ -893,7 +904,7 @@ function startGrab(s, c, ax, ay, hook = false) {
   if (!target) return false;
   const t = target;
   if (t.channelEnd) interruptLances(t);
-  t.windup = t.casting = t.mirror = 0;
+  t.windup = t.casting = 0;
   if (t.skin === 7) t.hunt = t.form = t.frenzy = 0;
   c.angle = Math.atan2(t.x - c.x, t.y - c.y);
   c.grabbing = t.seat;
@@ -1047,7 +1058,7 @@ function special(s, c, i, ax, ay) {
         : undefined,
     });
   }
-  if (c.skin === 9) c.mirror = 0;
+  if (c.skin === 9) c.spinStart = s.t;
   c.castTick = s.t;
   c.casting = 19;
   c.glow = color;
@@ -1266,6 +1277,23 @@ export function canAutoClaw(s, c, ax, ay) {
   return !!findPounce(s, c, ax, ay);
 }
 function pounce(s, c, i, ax, ay) {
+  // Let a deliberate sword cut intercept incoming fire instead of lunging into it.
+  if (c.skin === 9) {
+    const incoming = (p) => {
+      const x = p.x - c.x,
+        y = p.y - c.y;
+      return (
+        x * ax + y * ay > 0 && x * p.dx + y * p.dy < 0 && Math.hypot(x, y) < 10
+      );
+    };
+    if (
+      s.shots.some((p) => s.cats[p.i].team !== c.team && incoming(p)) ||
+      s.effects.some(
+        (e) => e.type === "tsunami" && e.team !== c.team && incoming(e),
+      )
+    )
+      return false;
+  }
   const jump = findPounce(s, c, ax, ay);
   if (!jump) return false;
   const { angle, distance } = jump;
@@ -1802,14 +1830,14 @@ export const kits = [
       "Corte real",
       0.35,
       10,
-      "Dois cortes rápidos, estocada e varrida que empurra e desacelera.",
+      "Rebata projéteis e tsunamis com a lâmina. O 4º corte afasta e desacelera. Com carga, também atordoa.",
     ],
     [
       2,
-      "Guarda do Espadão",
+      "Égide Real",
       10,
       10,
-      "Por 3,2 s, rebate disparos e feixes em 360° com a espada. M1 fica bloqueado. Áreas e golpes físicos passam.",
+      "Escudo de 36 por 3,2 s. Absorver dano gera até 3 cargas. Cada carga soma 1 de dano por corte até o fim do combo.",
     ],
     [
       3,
@@ -1941,7 +1969,7 @@ export function arenaSpell(id, code) {
   if (id === 9)
     return {
       ...p,
-      type: ["sword", "mirror", "leap"][index],
+      type: ["sword", "aegis", "leap"][index],
       basic: index === 0,
       range: [reachFor(id), 2, leapRange][index],
       damage: 10,
@@ -2414,6 +2442,11 @@ function hit(c, t, p) {
   if (t.guard) {
     const blocked = Math.min(t.guard, damage);
     t.guard -= blocked;
+    if (t.skin === 9 && t.aegis > 0) {
+      t.storedSteel = Math.min(36, (t.storedSteel || 0) + blocked);
+      t.chargedAt = t.tick;
+      if (!t.guard) t.aegis = 0;
+    }
     c.absorbed += blocked;
     t.blocked += blocked;
     impact(t, "shield", blocked, c);
@@ -2738,31 +2771,111 @@ export function beamContact(s, ray, target) {
       Math.hypot(x, y)
   );
 }
-// A projectile can only be returned once, regardless of facing.
-function reflects(c, p) {
-  return c.mirror && !c.dodge && !p.reflected;
-}
-function parry(s, c) {
-  c.parryAt = s.t;
-  signal(c, "Refletido");
-  effect(s, c, { ids: [10], color: colors[10] }, "parry", 1.9, 15);
-}
-function returnMagic(s, c, t, p) {
-  if (!reflects(t, p)) return false;
-  parry(s, t);
-  hit(t, c, { ...p, basic: false, reflected: true });
-  effect(
-    s,
-    { x: t.x, y: t.y, angle: Math.atan2(c.x - t.x, c.y - t.y) },
-    p,
-    "bolt",
-    Math.hypot(c.x - t.x, c.y - t.y),
-    12,
+export function steelLevel(c) {
+  return Math.max(
+    Math.ceil((c.storedSteel || 0) / 12),
+    c.chain && (c.chain < 4 || c.windup || (c.cutIndex === 4 && c.tick - c.cutAt < 9))
+      ? c.comboSteel || 0
+      : 0,
   );
-  return true;
+}
+// Collision and art sample the same swept edge, including the forward thrust.
+export function bladePose(c, time) {
+  if (
+    c.skin !== 9 ||
+    !c.fixed ||
+    !c.hp ||
+    c.dodge ||
+    c.stun ||
+    c.freeze ||
+    c.lift ||
+    c.captive != null
+  )
+    return;
+  if (c.form)
+    return {
+      angle:
+        ((time - (c.spinStart ?? c.tick - 240 + c.form)) * Math.PI * 2) / 15,
+      reach: spinRadius,
+      spin: true,
+    };
+  const age = time - c.cutAt;
+  if (!(age >= 0 && age < 9) || c.action !== "sword") return;
+  const f = Math.min(1, age / 8),
+    thrust = c.cutIndex === 3;
+  return {
+    angle:
+      c.cutAngle +
+      (thrust ? 0 : (c.cutIndex % 2 ? 1 : -1) * (2 * f - 1) * meleeHalfAngle),
+    reach: reachFor(9) * (thrust ? 0.5 + 0.5 * Math.sin(Math.PI * f) : 1),
+  };
+}
+function deflect(s, p, wave = false) {
+  if (p.reflected) return false;
+  const owner = s.cats[wave ? p.owner : p.i];
+  for (const c of s.cats) {
+    if (c.skin !== 9 || c.team === owner.team) continue;
+    const pose = bladePose(c, s.t);
+    if (!pose) continue;
+    const { angle, reach } = pose,
+      dx = Math.sin(angle),
+      dy = Math.cos(angle);
+    const x = p.x - c.x,
+      y = p.y - c.y;
+    let point;
+    if (wave) {
+      for (let d = 0.5; d <= reach; d += 0.4) {
+        const pos = { x: c.x + d * dx, y: c.y + d * dy };
+        if (wallOverlap(p, pos, 0.55)) {
+          point = pos;
+          break;
+        }
+      }
+    } else {
+      const along = Math.min(reach, x * dx + y * dy);
+      if (
+        along < 0 ||
+        Math.hypot(x - along * dx, y - along * dy) >
+          (p.size || shotRadius(p.type) || 0.4) +
+            0.24 +
+            along * (pose.spin ? 0.21 : 0.14)
+      )
+        continue;
+      point = p;
+    }
+    if (!point) continue;
+    const ax = point.x - c.x,
+      ay = point.y - c.y,
+      d = Math.hypot(ax, ay);
+    if (clearDistance(s, c, Math.atan2(ax, ay), d) + 0.001 < d) continue;
+    if (wave) {
+      p.angle += Math.PI;
+      p.owner = c.seat;
+      p.team = c.team;
+      p.lastPulse = {};
+      p.dx *= -1;
+      p.dy *= -1;
+    } else {
+      const speed = Math.hypot(p.dx, p.dy) || 0.4;
+      const back = Math.atan2(owner.x - p.x, owner.y - p.y);
+      p.target = owner.seat;
+      p.i = c.seat;
+      p.dx = speed * Math.sin(back);
+      p.dy = speed * Math.cos(back);
+      p.turnAt = 0;
+      p.returning = false;
+      p.remaining = radius * 2;
+      p.life = Math.ceil(p.remaining / speed);
+    }
+    p.reflected = true;
+    c.parryAt = s.t;
+    signal(c, "Refletido");
+    effect(s, point, { ids: [10], color: "#97efff" }, "parry", 1.65, 15);
+    return true;
+  }
+  return false;
 }
 export const leapRange = 15,
-  mirrorTicks = 192,
   leapTicks = 23,
   spinRadius = 6;
 export const leapHeight = (ticks) =>
@@ -2966,11 +3079,6 @@ function traceBeam(s, e) {
     const bit = 1 << t.seat;
     if (e.touched & bit || !beamContact(s, e, t)) continue;
     e.touched |= bit;
-    if (t.team !== caster.team && returnMagic(s, caster, t, e)) {
-      e.blocked = true;
-      e.size = Math.hypot(t.x - e.x, t.y - e.y);
-      continue;
-    }
     if (t.team === caster.team)
       restore(t, (caster.form ? 4 : 2) + (e.finisher ? 2 : 0), caster);
     else {
@@ -3086,7 +3194,7 @@ function meleeContact(s, c, p, e) {
     )
       continue;
     const before = t.hits;
-    const damage = move ? move[1] : p.damage;
+    const damage = move ? move[1] + (p.steel || 0) : p.damage;
     hit(c, t, {
       ...p,
       swing,
@@ -3108,7 +3216,14 @@ function meleeContact(s, c, p, e) {
     // Rapid claws use ordinary hitstun and its immunity window. A tiny push
     // on every claw used to cancel enemy movement even during that window.
     if (!rapid) displace(c, t, move[2], move[3]);
-    if (c.skin === 9 && swing === 4) t.slow = Math.max(t.slow, 48);
+    if (c.skin === 9 && swing === 4) {
+      t.slow = Math.max(t.slow, 48);
+      if (p.steel && !superArmor(t)) {
+        t.stun = Math.max(t.stun || 0, 24 + 6 * p.steel);
+        effect(s, t, p, "parry", 2.4, 19);
+        signal(t, "Choque de aço");
+      }
+    }
     if (e.total === e.life && x * dx + y * dy > d * 0.75)
       nearest = Math.min(nearest, d);
     if (sequence && swing === sequence.length) {
@@ -3171,9 +3286,17 @@ function launch(s, c, i, p, ax, ay, release = false) {
     s.effects.at(-1).owner = i;
     return;
   }
-  if (p.type === "mirror") {
-    c.mirror = mirrorTicks;
-    c.mirrorAngle = c.angle;
+  if (p.type === "aegis") {
+    Object.assign(c, {
+      guard: 36,
+      guardCap: 36,
+      ward: 192,
+      aegis: 192,
+      wardColor: colors[10],
+      waterVeil: false,
+      resist: [],
+    });
+    signal(c, "Égide Real");
     return;
   }
   if (p.type === "leap") {
@@ -3187,7 +3310,6 @@ function launch(s, c, i, p, ax, ay, release = false) {
     c.landX = dest.x;
     c.landY = dest.y;
     c.leap = c.dodge = leapTicks;
-    c.mirror = 0;
     effect(s, dest, p, "leap", 3.6, leapTicks + 1);
     s.effects.at(-1).sky = p.code === skyCode;
     return;
@@ -3209,6 +3331,17 @@ function launch(s, c, i, p, ax, ay, release = false) {
       return;
     }
 
+    if (c.fixed && c.skin === 9) {
+      c.cutIndex = swing;
+      c.cutAt = s.t;
+      c.cutAngle = c.angle;
+      c.comboSteel = Math.max(
+        swing === 1 ? 0 : c.comboSteel || 0,
+        Math.ceil((c.storedSteel || 0) / 12),
+      );
+      c.storedSteel = 0;
+      p = { ...p, steel: c.comboSteel };
+    }
     const spin = c.fixed && c.skin === 5;
     const duration = spin ? [16, 18, 20][swing - 1] : rapid ? 12 : 20;
     effect(s, c, p, p.type, reachFor(c.skin), duration);
@@ -3521,8 +3654,6 @@ export const heatLimit = 6,
 export const capacity = (c, index) =>
   c.skin === 3 && c.form && index === 0 ? 12 : heatLimit;
 export function locked(c, code) {
-  if (c.fixed && c.skin === 9 && c.mirror && code === kits[9][0].code)
-    return true;
   if (c.fixed) return c.slots[skillIndex(c, code)]?.lock !== 0;
   if (c.skin === 5 && Math.abs(code) === stoneCode) code = 4;
   return [...String(Math.abs(code))].some((k) => c.slots[k - 1]?.lock > 0);
@@ -3586,6 +3717,7 @@ function sweep(s, e) {
     }
     e.x += e.dx;
     e.y += e.dy;
+    if (deflect(s, e, true)) return;
   }
   for (const [i, t] of s.cats.entries()) {
     if (
@@ -3612,17 +3744,6 @@ function sweep(s, e) {
     if (t.team === e.team) {
       restore(t, e.finisher ? 8 : 4, owner);
       continue;
-    }
-    if (wave && reflects(t, e)) {
-      parry(s, t);
-      e.reflected = true;
-      e.dx *= -1;
-      e.dy *= -1;
-      e.angle += Math.PI;
-      e.owner = i;
-      e.team = t.team;
-      e.lastPulse = {};
-      return;
     }
     const burst =
       wave &&
@@ -3912,7 +4033,6 @@ function elementalTick(s, e) {
       absorb(s, cover, e.damage);
       return;
     }
-    if (returnMagic(s, c, t, e)) return;
     const before = t.hits;
     const ignite =
       e.primed &&
@@ -4066,8 +4186,17 @@ const recoveryFrames = {
   windride: 8,
   copse: 17,
   snowball: 24,
-  mirror: 10,
+  aegis: 10,
 };
+export function matchMvp(s) {
+  if (!(s.end > 0)) return;
+  const winners = s.cats.filter((c) => c.team === s.end - 1);
+  const score = (c) => c.dealt + c.allyHealing + c.blocked;
+  return winners.sort(
+    (a, b) =>
+      score(b) - score(a) || (b.kills || 0) - (a.kills || 0) || a.seat - b.seat,
+  )[0];
+}
 export function step(s, inputs) {
   if (s.end) return;
   s.t++;
@@ -4170,7 +4299,7 @@ export function step(s, inputs) {
           wallOverlap(e, t, bodyRadius + 0.21)
         )
           t.slow = Math.max(t.slow, t.skin === 8 ? 55 : 109);
-    if (e.type === "tsunami" || (e.type === "firewall" && e.hp)) sweep(s, e);
+    if (e.type === "firewall" && e.hp) sweep(s, e);
     if (armingTicks[e.type]) trigger(s, e);
     if (areas.includes(e.type)) pulse(s, e);
     if (e.type === "mark" && e.life === 12) {
@@ -4188,7 +4317,6 @@ export function step(s, inputs) {
         absorb(s, cover, e.damage);
         continue;
       }
-      if (returnMagic(s, owner, t, e)) continue;
       const before = t.hits;
       hit(owner, t, e);
       if (e.root && t.hits !== before && !t.snareResist) {
@@ -4209,7 +4337,7 @@ export function step(s, inputs) {
       "wind",
       "recoil",
       "fury",
-      "mirror",
+      "aegis",
       "brittle",
       "lift",
       "scent",
@@ -4253,6 +4381,7 @@ export function step(s, inputs) {
     if (c.aurora && c.aurora % 60 === 1)
       restore(c, c.auroraHeal, s.cats[c.auroraOwner]);
     if (!c.ward) c.guard = 0;
+    if (!c.guard) c.aegis = 0;
     if (c.burn && c.burn % 22 === 0) hurt(c, 1, s.cats[c.burnOwner]);
     c.casting = Math.max(0, (c.casting || 0) - 1);
     c.moving = false;
@@ -4369,7 +4498,6 @@ export function step(s, inputs) {
       !c.dodge
     ) {
       if (c.channelEnd) interruptLances(c);
-      if (c.mirror) c.mirror = 0;
       startRoll(s, c, x, y, aimX, aimY);
       c.rollCD = rollCooldown;
       c.rolling = rollTicks;
@@ -4497,12 +4625,7 @@ export function step(s, inputs) {
         if (command === 1) return;
       }
     }
-    if (
-      c.skin === 9 &&
-      c.fixed &&
-      (c.form || (c.mirror && command === kits[9][0].code))
-    )
-      return;
+    if (c.skin === 9 && c.fixed && c.form) return;
     if (c.pouncing) {
       if (c.glide) return;
       c.pouncing = false;
@@ -4821,6 +4944,8 @@ export function step(s, inputs) {
       );
     }
   });
+  for (const e of s.effects)
+    if (e.type === "tsunami" && e.born < s.t) sweep(s, e);
   // Living bodies separate; dashes pass through, dummies stay anchored.
   for (let i = 0; i < s.cats.length; i++) {
     const a = s.cats[i];
@@ -4848,6 +4973,7 @@ export function step(s, inputs) {
   }
   for (const c of s.cats) if (!c.leap) resolveWalls(s, c);
   s.shots = s.shots.filter((p) => {
+    deflect(s, p);
     if (p.type === "jigNote") return flyNote(s, p);
     if (p.type === "snowball") {
       rollSnowball(s, p);
@@ -5104,20 +5230,6 @@ export function step(s, inputs) {
     const { target } = contact;
     p.x = contact.x;
     p.y = contact.y;
-    if (reflects(target, p)) {
-      parry(s, target);
-      if (p.type === "missile" || p.homingWind || p.type === "snowball")
-        p.target = p.i;
-      p.i = target.seat;
-      p.dx *= -1;
-      p.dy *= -1;
-      p.reflected = true;
-      p.turnAt = 0;
-      p.returning = false;
-      p.remaining = radius * 2;
-      p.life = Math.ceil(p.remaining / Math.hypot(p.dx, p.dy));
-      return true;
-    }
     if (p.type === "root" && p.basic && c.skin === 6) {
       c.budMark = target.seat;
       c.markUntil = s.t + 150;
@@ -5564,9 +5676,9 @@ export function bot(s, i) {
         s.shots.some((p) => s.cats[p.i].team !== c.team && dist(p) < 6))
     )
       return command(2);
-    if (c.mirror && s.t - c.parryAt < 90 && !c.slots[2].lock && d < leapRange)
+    if (s.t - c.parryAt < 90 && !c.slots[2].lock && d < leapRange)
       return command(3);
-    if (c.mirror) return command();
+
     if (!retreat && !c.slots[2].lock && d > 4 && d <= leapRange)
       return command(3);
     return command(d < (retreat ? 4 : 8) && !blockedLane ? 1 : 0);

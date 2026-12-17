@@ -30,6 +30,8 @@ import {
   airDistance,
   canMark,
   beamContact,
+  affinity,
+  colors,
   waveWidth,
   bandMargin,
   coreFor,
@@ -283,15 +285,49 @@ function contactArt(cat, x, y, u, t, me) {
       ctx.strokeStyle = ink;
       ctx.lineWidth = 1;
       ctx.beginPath();
+      // Reuse the impact burst so a full team fight keeps the same particle budget.
+      ctx.scale(r, r);
+      ctx.lineWidth = 1 / r;
       if (stone || cat.impactSkin === 8) {
-        ctx.moveTo(-r * 0.38, 0);
-        ctx.lineTo(-r * 0.12, -r * 0.14);
-        ctx.lineTo(r * 0.08, 0);
-        ctx.lineTo(-r * 0.09, r * 0.07);
+        ctx.moveTo(-0.38, 0);
+        ctx.lineTo(-0.12, -0.14);
+        ctx.lineTo(0.08, 0);
+        ctx.lineTo(-0.09, 0.07);
+      } else if (cat.impactSkin === 11) {
+        ctx.moveTo(-0.55, 0.05);
+        ctx.lineTo(-0.2, -0.16);
+        ctx.lineTo(-0.21, -0.04);
+        ctx.lineTo(0.1, -0.12);
+        ctx.lineTo(-0.31, 0.13);
+        ctx.lineTo(-0.29, 0);
+      } else if (cat.impactSkin === 10 && j % 2 === 0) {
+        ctx.rotate(-angle - j * 2.4 - 0.24 * f + 0.3);
+        ctx.ellipse(0, 0, 0.13, 0.09, -0.4, 0, tau);
+        ctx.moveTo(0.07, 0);
+        ctx.lineTo(0.07, -0.38);
+        ctx.quadraticCurveTo(0.32, -0.32, 0.24, -0.16);
+        ctx.lineTo(0.13, -0.25);
+        ctx.lineTo(0.13, 0);
+      } else if (cat.impactSkin === 2 || cat.impactSkin === 9) {
+        for (let k = 0; k < 8; k++) {
+          const d = k % 2 ? 0.055 : k % 4 ? 0.14 : 0.31;
+          ctx.lineTo(d * Math.cos(k * tau / 8), d * Math.sin(k * tau / 8));
+        }
+      } else if (cat.impactSkin === 3 || cat.impactSkin === 4) {
+        ctx.moveTo(-0.48, -0.22);
+        ctx.quadraticCurveTo(0.2, 0, -0.45, 0.22);
+        ctx.quadraticCurveTo(-0.1, 0, -0.48, -0.22);
+      } else if (cat.impactSkin === 6) {
+        ctx.moveTo(-0.4, 0);
+        ctx.bezierCurveTo(-0.18, -0.22, 0.16, -0.14, -0.03, 0);
+        ctx.bezierCurveTo(0.16, 0.12, -0.18, 0.21, -0.4, 0);
+      } else if (cat.impactSkin === 0 || cat.impactSkin === 7) {
+        ctx.moveTo(-0.43, 0);
+        ctx.bezierCurveTo(0.2, -0.43, 0.2, 0.43, -0.43, 0);
       } else {
-        ctx.moveTo(-r * 0.51, 0);
-        ctx.quadraticCurveTo(-r * 0.24, -r * 0.21, 0, 0);
-        ctx.quadraticCurveTo(-r * 0.22, r * 0.05, -r * 0.51, 0);
+        ctx.moveTo(-0.51, 0);
+        ctx.quadraticCurveTo(-0.24, -0.21, 0, 0);
+        ctx.quadraticCurveTo(-0.22, 0.05, -0.51, 0);
       }
       ctx.closePath();
       ctx.stroke();
@@ -621,6 +657,103 @@ function edgeWarnings(s, me) {
       );
     }
 }
+function tribute(s, me, u, sub) {
+  const clock = s.showTick ?? s.t + sub;
+  for (const c of s.cats) {
+    const age = clock - c.fellAt;
+    if (!(age >= 0 && age < 69)) continue;
+    const f = age / 69,
+      [x, y] = screen(c.x, c.y, 1);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (1 - f) * 3);
+    halo(x, y - u * f * 2, u * (1.6 + f), colors[affinity[c.skin]]);
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.4 + f * 2,
+        r = u * (0.35 + f * 2.15);
+      const px = x + r * Math.cos(a),
+        py = y + 0.53 * r * Math.sin(a) - f * u * (2 + (i % 4));
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(a + f * 4);
+      if (i % 3) {
+        ctx.fillStyle = i % 2 ? "#ffd4da" : "#fff4cc";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, u * 0.08, u * 0.19, 0, 0, tau);
+        ctx.fill();
+      } else star(0, 0, u * 0.18, "#fff9d2");
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  for (const c of s.cats) {
+    const age = clock - c.killAt;
+    if (!(age >= 0 && age < 55) || !c.hp) continue;
+    const [x, y] = screen(c.x, c.y, 1),
+      f = age / 55;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, 4 * (1 - f));
+    for (let j = 0; j < 7; j++) {
+      const a = (tau * j) / 7 + f * 1.4,
+        r = u * (1 + 1.5 * f);
+      star(
+        x + r * Math.cos(a),
+        y + 0.65 * r * Math.sin(a) - 1.6 * f * u,
+        u * (0.09 + 0.12 * (1 - f)),
+        "#ffe287",
+      );
+    }
+    if (c.seat === me) {
+      ctx.font = "bold 16px Georgia";
+      ctx.textAlign = "center";
+      ctx.strokeStyle = "#472438";
+      ctx.lineWidth = 4;
+      ctx.fillStyle = "#ffec98";
+      const msg =
+        "✦ " + (c.kills === 1 ? "Eliminação" : c.kills + " eliminações") + " ✦";
+      const py = Math.max(26, y - u * 3.7 - 19 * f);
+      ctx.strokeText(msg, x, py);
+      ctx.fillText(msg, x, py);
+    }
+    ctx.restore();
+  }
+  if (s.mvp == null) return;
+  const age = clock - s.t;
+  if (age < 9 || age > 103) return;
+  const c = s.cats[s.mvp],
+    [x, y] = screen(c.x, c.y, 3.9),
+    f = Math.min(1, (age - 9) / 18);
+  const scale = 1 - (1 - f) ** 3 + Math.sin(f * Math.PI) * 0.28;
+  ctx.save();
+  ctx.translate(x, Math.max(67, y - 18 + 3 * Math.sin(age * 0.12)));
+  ctx.scale(scale, scale);
+  ctx.beginPath();
+  ctx.moveTo(-12, 20);
+  ctx.lineTo(0, 35);
+  ctx.lineTo(13, 20);
+  ctx.bezierCurveTo(95, 18, 73, -30, 33, -26);
+  ctx.bezierCurveTo(15, -42, -15, -42, -31, -26);
+  ctx.bezierCurveTo(-77, -30, -91, 21, -12, 20);
+  ctx.closePath();
+  ctx.fillStyle = "#fff5cf";
+  ctx.strokeStyle = "#512f38";
+  ctx.lineWidth = 7;
+  ctx.stroke();
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#f6b944";
+  ctx.stroke();
+  ctx.textAlign = "center";
+  ctx.font = "bold italic 33px Georgia";
+  ctx.fillStyle = "#b74b27";
+  ctx.fillText("MVP", 0, 7);
+  for (const side of [-1, 1]) star(side * 51, -5, 7, "#e69823");
+  for (let j = 0; j < 12; j++) {
+    const a = (j * tau) / 12 + 0.07 * age,
+      r = 72 + 13 * Math.sin(age * 0.18 + j);
+    star(r * Math.cos(a), r * 0.64 * Math.sin(a) - 6, 3 + (j % 4), "#ffe07a");
+  }
+  ctx.restore();
+}
 export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
   const density = Math.min(
     1.65,
@@ -749,7 +882,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
           leapHeight(cat.leap) +
           (cat.lift ? liftHeight(cat.lift, cat.twister) : 0),
       );
-      contactArt(cat, x, y, u, s.t + sub, me);
+      contactArt(cat, x, y, u, s.showTick ?? s.t + sub, me);
       if (!cat.hp) continue;
       if (cat.reactionTime || cat.healTime) {
         ctx.save();
@@ -843,7 +976,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         ctx.lineTo(length - 0.56, 0.36);
         ctx.stroke();
         ctx.restore();
-      } else if (["leap", "mirror", "windride"].includes(magic.type)) {
+      } else if (["leap", "aegis", "windride"].includes(magic.type)) {
         const dest = magic.type === "leap" ? leapPoint(c, ax, ay, s) : c;
         const [px, py] = screen(dest.x, dest.y);
         ctx.save();
@@ -853,7 +986,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         ctx.beginPath();
         if (magic.type === "leap") ctx.arc(0, 0, 4.1 * u, 0, tau);
         else if (magic.type === "windride") ctx.arc(0, 0, 2.3 * u, 0, tau);
-        else ctx.arc(0, 0, 2 * u, -Math.PI / 3, Math.PI / 3);
+        else ctx.arc(0, 0, 1.25 * u, 0, tau);
         if (magic.type === "leap") {
           ctx.fillStyle = "#94dbff31";
           ctx.fill();
@@ -871,7 +1004,10 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         ctx.lineWidth = 2;
         ctx.stroke();
         ctx.restore();
-      } else if (["crush", "claw", "sword"].includes(magic.type)) {
+      } else if (
+        ["crush", "claw", "sword"].includes(magic.type) &&
+        !(c.skin === 9 && c.form)
+      ) {
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(1, ratio);
@@ -1202,4 +1338,5 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
     ctx.fillRect(0, 0, innerWidth, innerHeight);
     ctx.restore();
   }
+  if (s) tribute(s, me, u, sub);
 }

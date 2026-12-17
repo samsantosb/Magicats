@@ -38,7 +38,8 @@ import {
   reachFor,
   leapHeight,
   grabHeight,
-  mirrorTicks,
+  steelLevel,
+  matchMvp,
   castState,
   liftHeight,
   mobilityE,
@@ -235,7 +236,10 @@ $("again").onclick = () => {
   if (peer) chooseResult(false);
   else $("play").click();
 };
+let endAt, mvp;
 function results(s) {
+  endAt = performance.now();
+  mvp = matchMvp(s);
   heldBasic = false;
   repeat = null;
   eDown = null;
@@ -249,43 +253,65 @@ function results(s) {
   $("outcome").textContent =
     s.end < 0 ? "Empate" : win ? "Vitória!" : "Derrota";
   $("crest").textContent = s.end < 0 ? "◇" : win ? "♛" : "☾";
+  if (mvp) $("crest").textContent = "✦ MVP · " + identities[mvp.skin][0] + " ✦";
   $("summary").textContent =
     modes[mode] +
     "　✦　" +
     Math.ceil(s.t / 60) +
     " s　✦　" +
     (peer ? "Sala " + code : "Contra bots");
-  $("scores").replaceChildren();
-  s.cats
-    .map((c, i) => ({ ...c, i }))
-    .sort((a, b) => (teamMode(mode) ? a.team - b.team : 0) || b.hp - a.hp)
-    .forEach((c) => {
-      const row = document.createElement("div"),
-        hp = document.createElement("b");
-      row.textContent =
-        (c.team + 1 === s.end ? "★ " : "") +
-        (teamMode(mode) ? (c.team ? "B · " : "A · ") : "") +
-        classes[c.skin][0] +
-        " Mage" +
-        (c.i === me ? " (você)" : "");
-      hp.textContent = c.hp + " HP · " + c.dealt + " dano";
-      if (teamMode(mode)) {
-        const label = document.createElement("span");
-        label.textContent = row.textContent;
-        row.replaceChildren(label);
-        row.className = "teamScore";
-        const extra = document.createElement("small");
-        extra.textContent =
-          builds[c.skin].role +
-          " · " +
-          c.allyHealing +
-          " de cura em aliados · " +
-          c.blocked +
-          " absorvido";
-        row.append(hp, extra);
-      } else row.append(hp);
-      $("scores").append(row);
-    });
+  const table = document.createElement("table");
+  const header = table.createTHead().insertRow();
+  for (const title of [
+    "Gato",
+    "Abates",
+    "Dano causado",
+    "Dano recebido",
+    "Cura aliada",
+    "Absorvido",
+    "HP final",
+  ]) {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    cell.textContent = title;
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  const teams = teamMode(mode) && !s.practice;
+  for (const c of [...s.cats].sort(
+    (a, b) =>
+      (teams ? a.team - b.team : 0) ||
+      Number(b.hp > 0) - Number(a.hp > 0) ||
+      (b.kills || 0) - (a.kills || 0) ||
+      b.dealt - a.dealt,
+  )) {
+    const row = body.insertRow();
+    row.classList.toggle("self", c.seat === me);
+    if (teams) row.dataset.team = c.team;
+    const label = document.createElement("th");
+    label.scope = "row";
+    label.textContent =
+      (teams ? (c.team ? "B · " : "A · ") : "") +
+      (c.dummy ? "Espantalho" : identities[c.skin][0]) +
+      (c.seat === me ? " · Você" : "");
+    if (c.seat === mvp?.seat) label.textContent += " ★";
+    const detail = document.createElement("small");
+    detail.textContent = classes[c.skin][0] + " · " + builds[c.skin].role;
+    label.append(detail);
+    row.append(label);
+    for (const value of [
+      c.kills || 0,
+      c.dealt,
+      c.taken,
+      c.allyHealing,
+      c.blocked,
+      c.hp,
+    ])
+      row.insertCell().textContent = value;
+  }
+  $("scores").replaceChildren(table);
+  $("crest").title =
+    "MVP do time vencedor por dano causado, cura aliada e dano absorvido.";
   $("again").textContent = peer ? "Voltar à sala" : "Jogar de novo";
   $("again").disabled = false;
   $("restart").hidden = !peer;
@@ -296,7 +322,14 @@ function results(s) {
     publishRoom();
   }
   offerReturn();
-  $("again").focus();
+  const curtain = $("result");
+  curtain.inert = matchMedia("(prefers-reduced-motion: no-preference)").matches;
+  const stamp = endAt;
+  setTimeout(() => {
+    if (stamp !== endAt || curtain.hidden) return;
+    curtain.inert = false;
+    $("again").focus();
+  }, curtain.inert ? 1500 : 0);
 }
 
 function buttons(id, data, select) {
@@ -429,14 +462,19 @@ const signsByMage = [
   "mark tree",
   "fang frenzy",
   "lances snowball",
-  "sword leap",
+  "shield leap",
   "tempo song",
   "strikes volts",
 ].map((row) => row.split(" "));
 function skillIcon(id, i) {
-  const first = { 3: "comet", 0: "tidal", 1: "comet", 5: "whirl", 8: "snow" }[
-    id
-  ];
+  const first = {
+    3: "comet",
+    0: "tidal",
+    1: "comet",
+    5: "whirl",
+    8: "snow",
+    9: "sword",
+  }[id];
   if (!i && !first) return emblem(affinity[id]);
   const path = signs[i ? signsByMage[id][i - 1] : first];
   return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${path}" stroke="#ffefc8" fill="var(--ink)" fill-opacity=".56" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.4"/></svg>`;
@@ -1104,7 +1142,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v59-" + code,
+  let id = "magicats-sam-v60-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1387,7 +1425,6 @@ function requestSpell(index, automatic = false) {
   const c = game.s.cats[me];
   if (c.captive != null || c.grabbing != null || cast || !c.hp || c.freeze > 13)
     return;
-  if (index === 0 && c.mirror > 1) return;
   const remaining = index === 3 ? c.ultimate : c.slots[index].lock;
   if (remaining > (automatic ? 1 : tapBuffer)) {
     if (!automatic)
@@ -1633,7 +1670,7 @@ function tick() {
       !c.lift &&
       !c.stun &&
       (c.cd <= 1 || (skin === 7 && cast === kits[7][2].code && !c.form)) &&
-      (!basic || ((!c.mirror || c.mirror <= 1) && c.slots[0].lock <= 1));
+      (!basic || c.slots[0].lock <= 1);
     // Homing casts sample the displayed bodies at release, including queued
     // clicks and held M1 while another skill is selected.
     const magic = fire && queuedSlot >= 0 ? spell(skin, cast) : null;
@@ -1951,10 +1988,6 @@ function hud(s, now, aimPoint) {
     c.slots.forEach(({ lock, total }, i) => {
       const node = $("keys").children[i];
       if (i === 0 && c.energy != null) lock = 0;
-      if (i === 0 && c.mirror > lock) {
-        lock = c.mirror;
-        total = mirrorTicks;
-      }
       node.classList.toggle("locked", !!lock);
       node.style.setProperty("--fill", (lock ? (100 * lock) / total : 0) + "%");
       node.classList.toggle("selected", selected === i);
@@ -2113,7 +2146,8 @@ function hud(s, now, aimPoint) {
       " · " +
       tag;
   }
-  if (c.mirror) $("combo").textContent = "Rebatendo · M1 bloqueado";
+  if (c.skin === 9 && steelLevel(c) && !cast && armed === null && !c.form)
+    $("combo").textContent = "Espada carregada · " + steelLevel(c) + "/3";
   if (castState(c)) $("combo").textContent = castState(c);
   if (armed === skyCode || (armed === 2 && aimedE(skin))) {
     $("combo").textContent = "M1 confirma · M2 ou C cancela";
@@ -2197,7 +2231,7 @@ function hud(s, now, aimPoint) {
   $("hud").classList.toggle(
     "cue",
     !!(
-      c.mirror ||
+      (c.skin === 9 && steelLevel(c)) ||
       feedback ||
       comboCue ||
       armed !== null ||
@@ -2282,7 +2316,8 @@ function hud(s, now, aimPoint) {
     if (b.blind) timers.unshift("Cegueira");
     if (b.resonance && !b.brittle) timers.push("DEF −20%");
     if (b.brittle) timers.push("DEF −30%");
-    if (b.mirror) timers.push("Reflexão " + (b.mirror / 60).toFixed(1) + "s");
+    if (b.aegis && b.guard)
+      timers.push("Égide " + (b.aegis / 60).toFixed(1) + "s");
     if (b.fury) timers.push("Caçada " + (b.fury / 60).toFixed(1) + "s");
     if (b.echo) timers.push("☾ Eco " + (b.echo / 60).toFixed(1) + "s");
     if (b.instinct) timers.push("Instinto +" + b.instinct);
@@ -2467,7 +2502,13 @@ function loop() {
     : peer && game
       ? renderClock.sample(game.s.t, fraction, game.waiting)
       : fraction;
-  const view = labPaused && game ? game.s : game && interpolate(game, alpha);
+  const view =
+    finished && game
+      ? { ...game.s, showTick: game.s.t + Math.max(0, now - endAt) * 0.06, mvp: mvp?.seat }
+      : labPaused && game
+        ? game.s
+        : game && interpolate(game, alpha);
+  if (finished && view) track(view);
   if (peer && game && !finished && view !== game.s) {
     smoothing.apply(view, dt);
     smoothing.face(view, me, dt);

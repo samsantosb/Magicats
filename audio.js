@@ -237,7 +237,7 @@ function play({ kind, pan, level, rank, c, enemy }) {
       break;
     case "skill":
       if (c.action === "bloodstep") fire(17, 0.28, 1.33, 0.24);
-      if (c.action === "mirror") fire(16, 0.31, 0.86, 0.49);
+      if (c.action === "aegis") fire(16, 0.31, 0.86, 0.49);
       else fire(c.skin, 0.31, c.skill === 2 ? 0.87 : 1, 0.52);
       break;
   }
@@ -364,6 +364,7 @@ export function sounds(s, me, finished) {
           );
       } else cue("skill", c, self ? 6 : 4, 9, near);
     }
+    if (c.parryAt > lastTick) cue("perfect", c, 8, 12, near, "parry");
     if (c.slamAt > lastTick) cue("slam", c, 9, 18, near);
     // Replayed contacts can predate the previous presentation frame. Keep
     // per-seat high water marks so an old contact never plays twice.
