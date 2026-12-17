@@ -8,6 +8,7 @@ import {
   armingTicks,
   budPosition,
   liftHeight,
+  beamContact,
   beamTicks,
   lanceWindup,
   lanceGap,
@@ -505,6 +506,151 @@ function flameCrest(x, y, r, a, t) {
     );
     wash("M-44 -25C18 10 30 -44 46 0Q45 47 -44 -25", paper);
   });
+}
+// A cut-paper feather. The vane folds while the quill stays on the path.
+function plume(x, y, size, a, fold, ink) {
+  cel(x, y, size, a, () => {
+    g.scale(1, fold);
+    wash(
+      "M-102 4 Q-36 -62 42 -34 L25 -22 Q65 -33 92 -4 Q38 39 -10 26 L3 15 Q-36 32 -102 4Z",
+      "#fff5d8",
+      ink,
+      5,
+    );
+    wash("M-91 3 Q15 -14 84 -4 Q38 18 -5 18 L11 9 Q-34 20 -91 3Z", ink);
+    wash("M-114 8 Q-13 -12 71 -5", null, "#fffef1", 6);
+  });
+}
+function gleam(x, y, size, angle, ink) {
+  cel(x, y, size, angle, () => {
+    wash(
+      "M0 -108 Q8 -12 73 0 Q8 10 0 108 Q-9 11 -73 0 Q-9 -12 0 -108Z",
+      "#fffef3",
+      ink,
+      7,
+    );
+  });
+}
+// Use the simulation's clipped endpoints. Keep the animation clock continuous
+// across damage pulses, including when a held beam sweeps over a wall.
+function dawn(s, e, u, sub) {
+  const xdir = sin(e.angle),
+    ydir = cos(e.angle);
+  const [x, y] = screen(e.x, e.y, 1.04);
+  const [ex, ey] = screen(e.x + xdir * e.size, e.y + ydir * e.size, 1.04);
+  const L = Math.hypot(ex - x, ey - y);
+  if (L < 1) return;
+  const a = Math.atan2(ey - y, ex - x),
+    clock = s.t + sub,
+    t = clock * 0.095;
+  const age = clock - e.born;
+  const angel = s.cats[e.owner]?.form;
+  const pulse = Math.max(0, 1 - age / beamTicks);
+  const w =
+    ((u * 0.79) / Math.hypot(xdir, ydir * 0.79)) *
+    (1 + 0.15 * pulse + (angel ? 0.13 : 0));
+  const start = Math.min(L * 0.48, u * 1.22),
+    len = L - start;
+  const hue = angel ? "#ee97a7" : "#e88945";
+  if (!e.held)
+    g.globalAlpha *= Math.min(1, Math.max(0, (beamTicks - age + 2) / 4));
+  local(x, y, a, () => {
+    const haze = g.createLinearGradient(0, -w * 1.8, 0, w * 1.8);
+    ["#ffd87200", "#ffab495e", "#fff49399", "#ffb67152", "#fff1ac00"].forEach(
+      (c, i) => haze.addColorStop(i / 4, c),
+    );
+    g.fillStyle = haze;
+    g.fillRect(start, -w * 1.8, len, 3.6 * w);
+    const n = Math.min(156, Math.ceil((len / u) * 2) + 9);
+    // Long translucent washes with a thin, unbroken line of white light.
+    for (const side of [-1, 1]) {
+      const path = curve(n, (k) => {
+        const d = (len * k) / u;
+        return [
+          start + k * len,
+          side *
+            w *
+            (0.37 + 0.23 * sin(0.9 * d - t + side) + 0.12 * cos(1.35 * d - t)),
+        ];
+      });
+      stroke(path, w * 0.32, side < 0 ? "#ffe489a8" : "#ffad8b88", 0.32);
+      stroke(path, w * 0.056, side < 0 ? "#ffffda" : "#ffdda4", 0.3);
+    }
+    const spine = curve(n, (k) => [
+      start + k * len,
+      w * 0.06 * sin(((k * len) / u) * 1.72 - t * 1.5),
+    ]);
+    stroke(spine, w * 0.24, "#ffc454db", 0.2);
+    stroke(spine, w * 0.123, "#ffffee", 0.12);
+    for (let j = 0; j < 2; j++) {
+      const path = curve(n, (k) => {
+        const d = (k * len) / u;
+        return [
+          start + k * len,
+          w * (0.92 + 0.24 * sin(0.54 * d - t)) * sin(d * 0.67 - t + j * pi),
+        ];
+      });
+      stroke(path, w * 0.075, j ? "#ffbf64" : "#fffbde", 0.62);
+    }
+    // A fixed spacing keeps each feather in flight when cover changes the range.
+    const travel = clock * 0.151;
+    for (let j = -Math.floor(travel / 2.2); travel + j * 2.2 < len / u; j++) {
+      const d = travel + j * 2.2,
+        side = j % 2 ? 1 : -1;
+      const px = start + d * u,
+        py = side * w * (1 + 0.43 * cos(d * 0.81 - t + j));
+      const size = u * Math.min(1, d, (L - px) / u) * (0.44 + 0.1 * cos(t + j));
+      if (j % 3 === 0)
+        plume(
+          px,
+          py,
+          size * 1.42,
+          0.36 * sin(t + j),
+          side * (0.74 + 0.22 * cos(t + j)),
+          hue,
+        );
+      else gleam(px, py, size, -a + 0.12 * sin(t + j), hue);
+    }
+    const r = Math.min(start * 0.68, u * (0.58 + 0.11 * pulse));
+    glow(start, 0, r * 2.2, "#ffbc54");
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 3; j++)
+        plume(
+          start - r * 0.15,
+          side * r * (0.72 + j * 0.26),
+          r * (0.91 - 0.17 * j),
+          side * (2.36 - 0.51 * j + 0.16 * sin(t - j * 0.45)),
+          side,
+          hue,
+        );
+    }
+    gleam(start, 0, r * 1.28, 0, hue);
+    gleam(L, 0, 0.49 * u, -a, hue);
+  });
+  for (const cat of s.cats) {
+    if (!(e.touched & (1 << cat.seat)) || !beamContact(s, e, cat) || cat.dodge)
+      continue;
+    const ally = cat.team === e.team,
+      heal = ally && cat.healTime && 24 - cat.healTime <= age;
+    const [px, py] = screen(cat.x, cat.y, 0.28);
+    const tone = heal ? "#5ef7bb" : ally ? "#ffefb5" : "#ffa34c";
+    const radius = u * (1.04 + 0.28 * (1 - pulse));
+    for (const side of [-1, 1]) {
+      swirl(px, py, radius, 0.54, t + side * pi * 0.5, u * 0.104, tone, 2.64);
+      const h = py - u * (0.7 + (1 - pulse) * 0.85);
+      const bx = px + side * radius * 0.92;
+      if (heal) {
+        cel(bx, h, 0.31 * u, 0, () =>
+          wash(
+            "M-25 -80H25V-25H80V25H25V80H-25V25H-80V-25H-25Z",
+            "#afffd8",
+            "#258970",
+            10,
+          ),
+        );
+      } else gleam(bx, h, 0.36 * u, 0.16 * side, tone);
+    }
+  }
 }
 function torrent(e, u, age) {
   const [x, y] = screen(e.x, e.y, 0.94),
@@ -1266,6 +1412,21 @@ export function projectile(ctx, p, u, time) {
           r * 0.38,
           side > 0 ? "#7127a8" : "#e486fc",
         );
+      // Little dusk bats fold their scalloped wings on the downstroke.
+      for (const side of [-1, 1])
+        cel(0, 0, r, 0.13 * sin(t), () => {
+          g.scale(1, side * (0.86 + 0.4 * sin(t * 1.44)));
+          wash(
+            "M18 28Q-1 154 -147 164Q-101 111 -142 79Q-81 111 -78 54Q-31 78 -36 23Z",
+            "#764290",
+            "#422251",
+            8,
+          );
+          wash(
+            "M6 36Q-25 133 -126 153Q-65 104 -68 83Q-32 91 -32 47Z",
+            "#d494ee",
+          );
+        });
       oval(0, 0, r * 1.3, r, "#391952");
       oval(0, 0, r, r * 0.74, "#eeb2ff");
       oval(-r * 0.32, -r * 0.12, r * 0.92, r * 0.64, "#552883");
@@ -1273,21 +1434,41 @@ export function projectile(ctx, p, u, time) {
       return;
     }
     if (p.type === "gustshot") {
-      for (let k = 0; k < 3; k++)
-        stroke(
-          curve(18, (f) => [
-            (0.6 - k * 0.4 - 1.45 * (2 * f - 1) ** 2) * u,
-            (f - 0.5) * u * 1.55,
-          ]),
-          u * (0.22 - k * 0.05),
-          k === 1 ? paper : "#9fffe1",
-        );
+      for (const side of [-1, 1]) {
+        const wake = curve(17, (k) => [
+          -u * k * 3,
+          side * u * (0.35 + 0.34 * sin(5 * k - t) * k),
+        ]);
+        stroke(wake, 0.105 * u, "#5ebebc");
+        stroke(wake, 0.046 * u, paper);
+      }
+      swift(0, 0, u * 0.85, 0, t * 1.42);
       return;
     }
     if (p.type === "tornado") {
       local(0, 0, -angle, () => {
-        for (let k = 0; k < 9; k++) {
-          const f = k / 8,
+        const lean = sin(t * 0.46) * 0.55;
+        cel(u * lean * 0.28, -u * 0.68, u, 0, () => {
+          g.transform(1, 0, -lean * 0.25, 1 + 0.08 * cos(t), 0, 0);
+          wash(
+            "M-107 -112 C-77 -8 -17 -47 0 121 Q53 76 32 20 Q25 -14 110 -110 Q20 -65 -107 -112Z",
+            "#80dbc398",
+            "#519da495",
+            4,
+          );
+          wash(
+            "M-91 -99Q-21 -54 81 -88Q52 -41 -71 -63M-41 -28 Q38 -22 61 -50Q16 4 -19 -4M-11 23Q14 30 30 18L12 44Z",
+            "#fffbc2c9",
+          );
+        });
+        for (let k = 0; k < 4; k++) {
+          const a = t * 0.85 + (k * pi) / 2;
+          const px = u * (lean * 0.54 + cos(a) * 0.83),
+            py = u * (-1.92 + 0.22 * sin(a));
+          puff(px, py, u * 0.41, "#d6fff0af", a);
+        }
+        for (let k = 0; k < 5; k++) {
+          const f = k / 4,
             a = t + k * 0.6,
             w = u * (0.32 + f * 0.91);
           swirl(
@@ -1296,9 +1477,9 @@ export function projectile(ctx, p, u, time) {
             w,
             0.33,
             a,
-            u * 0.14,
-            k % 3 ? "#adffe6" : "#fffedc",
-            5.2,
+            u * 0.092,
+            k % 3 ? "#adffe6cc" : "#fffedc",
+            4.2,
           );
           petal(cos(a) * w, -u * f * 2, u * 0.27, a, "#80c686");
         }
@@ -1344,7 +1525,19 @@ export function projectile(ctx, p, u, time) {
       }
     }
     if (p.type === "orb" && p.blast) {
+      const scale = 1 + 0.11 * sin(t);
+      g.scale(scale, 1 / scale);
       glow(0, 0, u, "#66dafa");
+      for (let j = 0; j < 3; j++) {
+        const f = (time * 2.5 + j / 3) % 1;
+        gleam(
+          -u * (0.64 + 2.16 * f),
+          u * 0.62 * f * sin(t * 0.3 + j * 4),
+          u * 0.35 * (1 - f),
+          -angle,
+          "#67c6f3",
+        );
+      }
       oval(0, 0, u * 0.53, u * 0.53, "#4e9fdc");
       for (let j = 0; j < 6; j++) {
         const a = (j * pi) / 3 + t * 0.16;
@@ -1363,8 +1556,34 @@ export function projectile(ctx, p, u, time) {
           );
         starBloom(0, 0, u * 0.92);
       }
+      for (let j = 0; j < 4; j++) {
+        const f = (time * 2.7 + j * 0.25) % 1;
+        oval(
+          -u * (1 + f * 2.2),
+          u * f * 0.64 * sin(t * 0.4 + j * 4),
+          u * (1 - f) * 0.37,
+          u * (1 - f) * 0.16,
+          j % 2 ? "#ff9254" : "#ffec91",
+          0.28 * sin(t + j),
+        );
+      }
+      const stretch = 1.13 + 0.14 * sin(t * 0.73);
+      g.scale(stretch, 1 / stretch);
       fire(0, 0, u * 0.52, 0, t);
-      flameCrest(0, 0, u * 0.69, 0, t * 0.52);
+      flameCrest(0, 0, u * 0.82, 0, t * 0.52);
+      cel(0, 0, u * 0.65, 0, () => {
+        wash(
+          "M-51 -21L-45 -80L-8 -52L34 -51L72 -76L60 -6Q58 40 6 40Q-60 30 -51 -21Z",
+          "#ffe883",
+          "#e16d32",
+          4,
+        );
+        wash(
+          "M-31 -21L-5 -13Q-16 16 -31 -21M52 -23L31 -12Q46 13 52 -23Z",
+          "#7d3741",
+        );
+        oval(13, 5, 6, 4, "#c75439");
+      });
     } else if (p.type === "orb" && p.ids[0] === 6) {
       local(0, 0, t * 0.54, () => basalt(0, u * 0.31, u * 0.44, 0, "#ffce66"));
       for (let j = 0; j < 3; j++)
@@ -1385,6 +1604,16 @@ export function projectile(ctx, p, u, time) {
       shard(-u * 0.21, u * 0.08, u * 0.36, pi + 0.45, "#80ffff");
       starBloom(u * 0.15, 0, u * 0.17);
     } else if (p.type === "thorn") {
+      for (let k = 0; k < 3; k++) {
+        const f = (time * 2.3 + k / 3) % 1;
+        cherryPetal(
+          -u * (0.5 + f * 2.1),
+          u * 0.45 * sin(t * 0.38 + k * 3) * f,
+          u * (1 - f) * 0.35,
+          t * 0.4 + k,
+          cos(t + k),
+        );
+      }
       glow(0, 0, u * 0.54, "#ceff79");
       for (const side of [-1, 1])
         petal(-0.21 * u, side * 0.09 * u, 0.37 * u, pi + side * 0.5, "#f99aad");
@@ -1398,7 +1627,15 @@ export function projectile(ctx, p, u, time) {
           pi + 0.6 * sin(t + i),
           i % 2 ? "#b3eb54" : "#538548",
         );
-      flower(0, u * 0.32, u * 0.55, t, "garden");
+      for (const side of [-1, 1]) {
+        const a = side * (0.51 + 0.34 * sin(t));
+        cel(-0.12 * u, 0, u * 0.62, a, () => {
+          g.scale(1, side);
+          wash("M15 0Q-45 -65 -119 -10Q-60 40 15 0Z", "#93cf6a", "#35785c", 5);
+          wash("M0 0Q-41 -14 -108 -9", null, "#fff1ad", 5);
+        });
+      }
+      sakura(0, 0, u * 0.59, t * 0.23, 0.92);
     } else {
       glow(0, 0, u * 0.76, p.color);
       shard(0, 0, u * 0.53, pi, p.color);
@@ -1650,7 +1887,68 @@ function weatherArt(e, age, x, y, u, r) {
       }
       flower(x, y, u * 0.92, t, "lotus");
       koi(x + r * 0.72 * cos(t), y + r * 0.57 * sin(t), u, t);
-    } else
+    } else {
+      const burst = Math.max(0, (age - bubbleWarning) / 17);
+      if (!burst) {
+        for (const side of [-1, 1]) {
+          const b = a * 4.4 + (side < 0 ? pi : 0),
+            d = r * (0.82 - 0.54 * a * a);
+          const px = x + cos(b) * d,
+            py = y + sin(b) * d * 0.79;
+          cel(
+            px,
+            py,
+            u * (0.88 + 0.18 * a),
+            Math.atan2(0.79 * cos(b), -sin(b)),
+            () => {
+              const ink = side > 0 ? "#ef8356" : "#408fbb";
+              local(-36, 0, sin(t * 2) * 0.48, () => {
+                wash(
+                  "M5 0Q-26 -24 -74 -37Q-63 -9 -42 0Q-66 13 -74 39Q-39 29 5 0Z",
+                  "#fff9de",
+                  "#497e99",
+                  4,
+                );
+                wash("M-6 0L-60 -23L-33 -2L-64 25Z", ink);
+              });
+              wash(
+                "M-49 0 C-12 -30 52 -52 80 -7 Q89 17 61 24 Q17 44 -49 0Z",
+                "#fffaeb",
+                "#46778a",
+                5,
+              );
+              wash(
+                "M-41 0Q-2 -25 16 -20Q37 0 7 19Q-14 19 -41 0M37 -27Q50 -34 69 -16Q52 7 37 -27",
+                ink,
+              );
+              for (const side of [-1, 1]) oval(57, 14 * side, 5, 5, "#243354");
+            },
+          );
+        }
+      } else {
+        for (let j = 0; j < 10; j++) {
+          const b = (j * tau) / 10,
+            d = r * (0.32 + 0.65 * burst);
+          const px = x + d * cos(b),
+            py = y + d * 0.79 * sin(b) - u * 1.8 * sin(pi * burst);
+          oval(
+            px,
+            py,
+            u * 0.17 * (1 - burst),
+            u * 0.42 * (1 - burst),
+            "#88e6f9",
+            b + pi * 0.5,
+          );
+          oval(
+            px,
+            py,
+            u * 0.07 * (1 - burst),
+            u * 0.29 * (1 - burst),
+            paper,
+            b + pi * 0.5,
+          );
+        }
+      }
       for (let j = 0; j < 8; j++) {
         const b = t + (j * pi) / 4;
         soap(
@@ -1660,6 +1958,7 @@ function weatherArt(e, age, x, y, u, r) {
           t,
         );
       }
+    }
   }
   if (e.type === "iceburst" || e.type === "tremorArt") {
     const ice = e.type === "iceburst";
@@ -1841,6 +2140,16 @@ export function paintMagic(ctx, s, e, u, sub) {
     for (let j = 0; j < 9; j++) {
       const b = (j * tau) / 9,
         d = r * (0.76 + 0.24 * f);
+      if (j % 3 === 0) {
+        const fume = sin(pi * f);
+        puff(
+          cx + sin(b) * d,
+          cy + cos(b) * d * 0.79 - u * f * 0.66,
+          u * 0.53 * fume,
+          "#f6cf998c",
+          t + j,
+        );
+      }
       basalt(
         cx + sin(b) * d,
         cy + cos(b) * 0.79 * d - u * sin(pi * f) * 0.6,
@@ -1942,7 +2251,10 @@ export function paintMagic(ctx, s, e, u, sub) {
   g.save();
   g.globalAlpha =
     (0.96 - 0.1 * Number(areas.includes(e.type))) * Math.min(1, (1 - f) * 5);
-  if (["bolt", "beam", "cone", "steam", "gust"].includes(e.type))
+  if (e.type === "beam" && e.line && e.heals) {
+    if (e.held) g.globalAlpha = e.life === 1 ? 0.35 : 0.96;
+    dawn(s, e, u, sub);
+  } else if (["bolt", "beam", "cone", "steam", "gust"].includes(e.type))
     torrent(e, u, age);
   if (areas.includes(e.type) && !["sphere", "void"].includes(e.type))
     fieldArt(e, age, u);
@@ -2063,6 +2375,7 @@ export function paintMagic(ctx, s, e, u, sub) {
   if (e.type === "claw") {
     for (let j = -1; j <= 1; j++) {
       const path = curve(22, (k) => {
+        k *= 1 - (1 - Math.min(1, (f + 0.1) * 2.1)) ** 3;
         const a =
           e.angle + (e.swing === 2 ? -1 : 1) * meleeHalfAngle * (2 * k - 1);
         const d = r * (0.78 + j * 0.1 + 0.09 * sin(f * pi));
@@ -2076,6 +2389,8 @@ export function paintMagic(ctx, s, e, u, sub) {
                 (e.swing === 3 ? j * (2 * k - 1) * 0.8 : (k - 0.5) * 0.5)),
         ];
       });
+      const [tipX, tipY] = path[22];
+      gleam(tipX, tipY, u * 0.38 * (1 - f), e.angle, "#fe7187");
       stroke(path, u * 0.16 * (1 - f), "#893451");
       stroke(path, u * 0.105 * (1 - f), "#eb7390");
       stroke(path, u * 0.034 * (1 - f), paper);
@@ -2146,7 +2461,28 @@ export function paintMagic(ctx, s, e, u, sub) {
     }
   }
   if (e.type === "void") {
-    vortex(x, y, r * 0.72, t * 0.58, c, true);
+    const field = g.createRadialGradient(x, y, 0, x, y, r);
+    field.addColorStop(0, "#2c1347b8");
+    field.addColorStop(0.64, "#6b39947c");
+    field.addColorStop(1, "#a461d200");
+    oval(x, y, r, r * 0.79, field);
+    for (let j = 0; j < 3; j++) {
+      const trail = curve(32, (k) => {
+        const b = t * 0.46 + (j * tau) / 3 + k * 3.7,
+          d = r * (0.98 - 0.76 * k);
+        return [x + d * cos(b), y + d * sin(b) * 0.79];
+      });
+      stroke(trail, u * 0.25, "#543476af");
+      stroke(trail, u * 0.095, j === 1 ? "#ffd6c6" : "#d7a1ff");
+      const b = t * 0.46 + (j * tau) / 3;
+      gleam(
+        x + r * 0.93 * cos(b),
+        y + r * 0.73 * sin(b),
+        0.42 * u,
+        b,
+        "#b86ae0",
+      );
+    }
     for (let j = 0; j < 11; j++) {
       const k = 1 - ((age / 42 + j / 11) % 1),
         a = t + j * 2.4;
@@ -2978,8 +3314,15 @@ export function accents(ctx, s, u, sub) {
           j % 2 ? "#422562" : "#f5a3ff",
         );
       }
-      oval(x, h, iris * 0.65, iris * 0.32, "#ffc1ef");
-      oval(x, h, iris * 0.16, iris * 0.31, "#2c1543");
+      const blink = 1 - 0.96 * Math.pow(Math.max(0, cos(age * 0.11 - 3)), 36);
+      cel(x, h, iris * 0.86, 0, () => {
+        g.scale(1, blink);
+        wash("M-102 0Q-4 -93 102 0Q0 93 -102 0Z", "#452056", "#c891f2", 5);
+        wash("M-83 0Q0 -60 83 0Q0 59 -83 0Z", "#ffccdc");
+        oval(0, 0, 29, 29, "#e483ae");
+        oval(0, 0, 11, 29, "#2c1543");
+        oval(-9, -12, 6, 6, paper);
+      });
     }
     g.restore();
   }
@@ -3188,8 +3531,21 @@ export function accents(ctx, s, u, sub) {
           "#c5ee99",
         );
       }
-    } else if (c.lift)
-      soap(x, y - u * liftHeight(c.lift, c.twister), u * 1.43, s.t * 0.1);
+    } else if (c.lift) {
+      const a = s.t + sub,
+        h = y - u * liftHeight(c.lift, c.twister);
+      const squash =
+        1 +
+        0.16 *
+          Math.exp(-Math.max(0, 91 - c.lift) / 18) *
+          cos((91 - c.lift) * 0.48) +
+        0.036 * sin(a * 0.21);
+      local(x, h, 0, () => {
+        g.scale(squash, 1 / squash);
+        soap(0, 0, u * 1.43, a * 0.1);
+        swirl(0, 0, u * 1.32, 1, 0.56, u * 0.099, "#7be7e693", 1.84);
+      });
+    }
     if (c.stun)
       for (let j = 0; j < 3; j++) {
         const a = s.t * 0.19 + (tau * j) / 3;

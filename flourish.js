@@ -415,8 +415,12 @@ function contactArt(cat, x, y, u, t, me) {
         : (mine ? 31 : 28) + (n.heavy ? 7 : 0);
     const pop = 1 + 0.33 * Math.sin(Math.PI * Math.min(1, dt / 12));
     const xx =
-      x + side * (Math.max(40, 1.3 * u) + Math.min(1, p * 4) * 42 + lane * 39);
-    const yy = Math.max(28, y + 10 - 65 * Math.sqrt(p) - lane * 6);
+      x +
+      side *
+        (Math.max(40, 1.3 * u) +
+          Math.min(1, p * 4) * 12 +
+          lane * (n.micro ? 32 : 51));
+    const yy = Math.max(28, y + 10 - 84 * Math.sqrt(p) - lane * 8);
 
     ctx.save();
     ctx.translate(xx, yy);
