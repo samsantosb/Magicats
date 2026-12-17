@@ -1715,7 +1715,7 @@ export const kits = [
     [
       4,
       "Tombo de Granito",
-      8,
+      9,
       6,
       "Puxa o inimigo mais próximo do cursor em até 7 m e o joga por cima do ombro. Superarmadura durante o golpe.",
     ],
@@ -1724,7 +1724,7 @@ export const kits = [
       "Couraça",
       8,
       6,
-      "Ganha 48 de escudo e +30% de velocidade por 3 s. Aliados em até 16 m recebem 18 de escudo por 2,5 s.",
+      "Ganha 44 de escudo e +30% de velocidade por 3 s. Aliados em até 16 m recebem 18 de escudo por 2,5 s.",
     ],
   ],
   [
@@ -3334,7 +3334,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
   c.cd = 9 + 3 * n;
   if (p.type === "ward") {
     c.resist = p.ids.filter((n) => n !== 6);
-    c.guard = c.fixed && c.skin === 5 ? 48 : 8 + 6 * n + (c.skin === 5 ? 6 : 0);
+    c.guard = c.fixed && c.skin === 5 ? 44 : 8 + 6 * n + (c.skin === 5 ? 6 : 0);
     c.guardCap = c.guard;
     if (c.skin === 8) {
       if (!c.fixed) c.guard += 6;

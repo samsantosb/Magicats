@@ -1609,7 +1609,7 @@ test("Blood and Terra buff in place and Terra runs faster even after losing guar
   advanceDuel(t, 10);
   const hero = t.cats[0];
   assert.equal(hero.x, -3);
-  assert.equal(hero.guard, 48);
+  assert.equal(hero.guard, 44);
   hero.guard = 0;
   step(t, [[1, 0, 6, 0, 0], idle]);
   assert.ok(Math.abs(hero.x + 3 - 0.9 * 0.17 * 0.96 * 1.3) < 1e-6);
@@ -2662,7 +2662,7 @@ test("earth armor shields nearby allies and leaves distant allies untouched", ()
     a.y = d;
     a.x = c.x;
     playTeam(s, kits[5][2].code);
-    assert.equal(c.guard, 48);
+    assert.equal(c.guard, 44);
     assert.equal(a.guard, d === 16 ? 18 : 0);
     assert.equal(t.guard, 0);
   }
@@ -3483,9 +3483,10 @@ test("Bento M2 locks a chosen seat through the crowd, E remains armor", () => {
       ...Array(5).fill(idle),
     ]);
   go(2);
-  assert.equal(c.guard, 48);
+  assert.equal(c.guard, 44);
   for (let i = 0; i < 14; i++) go();
   go(1);
+  assert.equal(c.slots[1].lock, 9 * 60);
   assert.equal(c.hookTarget, 3);
   for (let i = 0; i < 48; i++) go();
   assert.equal(near.hits, 0);
