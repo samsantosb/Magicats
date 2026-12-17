@@ -1167,7 +1167,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v65-" + code,
+  let id = "magicats-sam-v66-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   // Signalling is needed for new seats only. Keep established P2P matches
   // alive and never re-initialize the roster on a second server "open".
@@ -2212,7 +2212,7 @@ function hud(s, now, aimPoint) {
       (c.hidden
         ? "Invisível"
         : c.cage
-          ? "Prisão · Defesa −50%"
+          ? "Prisão do Tempo"
           : c.delay
             ? "Recarga +25%"
             : c.exposed

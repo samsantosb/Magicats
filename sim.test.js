@@ -1417,16 +1417,16 @@ test("removed abilities cannot be cast by stale clients", () => {
     assert.equal(arenaSpell(id, code), null);
   }
 });
-test("third fire M1 costs 51 extra ticks, recovery still allows a different spell", () => {
+test("third fire M1 costs 72 extra ticks, recovery still allows a different spell", () => {
   for (const repeat of [false, true]) {
     const s = arenaDuel(1),
       c = s.cats[0];
     for (let t = 0; t <= 78; t++) fireSlot(s, 0, -6);
     assert.equal(c.chain, 3);
     assert.equal(c.cd, 27);
-    assert.equal(c.slots[0].lock, 93);
+    assert.equal(c.slots[0].lock, 114);
     if (repeat) {
-      for (let i = 0; i < 92; i++) fireSlot(s, 0, -6);
+      for (let i = 0; i < 113; i++) fireSlot(s, 0, -6);
       assert.equal(c.chain, 3);
       fireSlot(s, 0, -6);
       assert.equal(c.chain, 1);
@@ -1565,7 +1565,10 @@ test("all field edges match the first pulse within .01 units", () => {
         t.x = field.x + field.size + 0.5 + (inside ? -0.01 : 0.01);
         t.y = field.y;
         advanceDuel(s, id === 13 ? 24 : 6);
-        assert.equal(t.hits, Number(inside), sky.name);
+        if (id === 13) {
+          assert.equal(Boolean(t.cage), inside);
+          assert.equal(t.hits, 0);
+        } else assert.equal(t.hits, Number(inside), sky.name);
         continue;
       }
       if (sky.type === "chargeUp") {
@@ -1631,11 +1634,11 @@ test("Blood and Terra buff in place and Terra runs faster even after losing guar
   assert.equal(hero.guard, 44);
   hero.guard = 0;
   step(t, [[1, 0, 6, 0, 0], idle]);
-  assert.ok(Math.abs(hero.x + 3 - 0.9 * 0.17 * 0.96 * 1.3) < 1e-6);
+  assert.ok(Math.abs(hero.x + 3 - 0.85 * 0.17 * 0.96 * 1.3) < 1e-6);
   advanceDuel(t, 170);
   const startX = hero.x;
   step(t, [[1, 0, 6, 0, 0], idle]);
-  assert.ok(Math.abs(hero.x - startX - 0.9 * 0.17 * 0.96) < 1e-6);
+  assert.ok(Math.abs(hero.x - startX - 0.85 * 0.17 * 0.96) < 1e-6);
 });
 test("Ninth Life consumes exactly one choice and only in duels", () => {
   for (const attack of [true, false]) {
@@ -1854,7 +1857,7 @@ test("Light beam and water wave cross an ally and an enemy exactly once", () => 
 test("Dark vortex and late guided missile replay identically", () => {
   const s = arenaDuel(3),
     net = new Rollback(arenaDuel(3), [0, 1]);
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < 48; i++) {
     const cmd =
       i === 0 ? [0, 0, 6, 0, 12, 1] : i === 34 ? [0, 0, 2, 0, 1, 1] : idle;
     step(s, [cmd, idle]);
@@ -2119,7 +2122,7 @@ test("Knight lifts on the third strike with hitstun and no horizontal push or sl
   assert.equal(t.x, x);
   assert.ok(!t.uppercut && !t.lift);
 });
-test("Whirlwind deals 75% including bleed, only staggers on entry, drains in three seconds and recharges", () => {
+test("Whirlwind stacks both reductions with the class multiplier including bleed, only staggers on entry, drains in three seconds and recharges", () => {
   const s = arenaDuel(9),
     [c, t] = s.cats;
   for (let n = 0; n < 180; n++) {
@@ -2133,7 +2136,7 @@ test("Whirlwind deals 75% including bleed, only staggers on entry, drains in thr
   assert.equal(t.bleed, 4);
   assert.ok(t.hits <= h + 1);
   advanceDuel(s, 300);
-  assert.equal(t.taken, 48);
+  assert.equal(t.taken, Math.round(64 * 0.75 * 0.8 * 0.6));
   assert.equal(t.bleed, 0);
   assert.equal(c.energy, 180);
   assert.ok(!c.exhausted);
@@ -2381,8 +2384,8 @@ test("bleed ramps on contact, ticks while escaping, then expires", () => {
     score = c.dealt;
   t.x = 13;
   advanceDuel(s, 120);
-  assert.equal(t.hp, hp - 3);
-  assert.equal(c.dealt, score + 3);
+  assert.equal(t.hp, hp - 1);
+  assert.equal(c.dealt, score + 1);
   assert.equal(t.bleed, 0);
   assert.ok(!t.stun);
 });
@@ -2655,7 +2658,7 @@ test("confirmed second fireball links into wall and back into ignition, miss pay
     advanceDuel(s, 19);
     assert.equal(!!c.linkUntil, confirmed);
     fireSlot(s, 2);
-    assert.equal(c.cd, confirmed ? 19 : 27);
+    assert.equal(c.cd, confirmed ? 22 : 30);
     assert.equal(c.linkUntil, 0);
     advanceDuel(s, 33);
     fireSlot(s, 0);
@@ -3233,7 +3236,7 @@ test("Bard plays five notes and marks defense, then heals and accelerates", () =
   assert.equal(c.tempo, 180);
   const x = c.x;
   step(s, [[1, 0, 0, 1, 0], idle]);
-  assert.ok(Math.abs(c.x - x - 0.17 * 0.9 * 1.05 * 1.3) < 1e-6);
+  assert.ok(Math.abs(c.x - x - 0.17 * 0.85 * 1.05 * 1.3) < 1e-6);
   advanceDuel(s, 181);
   assert.ok(!t.resonance && !c.tempo);
 });
@@ -3391,7 +3394,7 @@ for (const [id, name, run] of [
     "Eclipse",
     (s) => {
       fireSlot(s, 2);
-      advanceDuel(s, 18);
+      advanceDuel(s, 21);
       fireSlot(s, 1);
       advanceDuel(s, 12);
     },
@@ -3402,7 +3405,7 @@ for (const [id, name, run] of [
     (s, c, t) => {
       t.x = 25;
       fireSlot(s, 1, 28);
-      advanceDuel(s, 20);
+      advanceDuel(s, 23);
       c.rollCD = 160;
       fireSlot(s, 2, 28);
       for (let i = 0; i < 40; i++) step(s, [[1, 0, 20, 0, 0], idle]);
@@ -3530,10 +3533,10 @@ test("Damage adjustments apply to the full volleys, including the charged missil
     [10, 0, 20, 0.95],
     [10, 2, 35, 0.95],
     [10, 3, 62, 0.95],
-    [11, 0, 6, 0.85],
-    [11, 1, 30, 0.85],
-    [11, 3, 48, 0.85],
-    [11, 2, 5, 0.85],
+    [11, 0, 6, 0.85 * 1.05],
+    [11, 1, 30, 0.85 * 1.05],
+    [11, 3, 48, 0.85 * 1.05],
+    [11, 2, 5, 0.85 * 1.05],
   ]) {
     const s = arenaDuel(id),
       [c, t] = s.cats;
@@ -3867,13 +3870,95 @@ test("Rebite's finisher in 3v3 launches all three opponents and heals exactly 93
     assert.equal(!!c.lift, !!(c.seat % 2));
   }
 });
-test("Tique keeps his normal beam and adds one damage per echo per pulse", () => {
+test("Tique hits at 60% and the pair of echoes doubles the new output", () => {
   for (const ult of [false, true]) {
     const s = arenaDuel(13);
     const target = s.cats[1];
     if (ult) step(s, [[0, 0, 6, 0, 10], idle]);
     for (let n = 0; n < 60; n++) step(s, [[0, 0, 6, 0, 0, -1], idle]);
     assert.equal(target.hits, ult ? 15 : 5);
-    assert.equal(target.taken, ult ? 30 : 20);
+    assert.equal(target.taken, ult ? 24 : 12);
+  }
+});
+test("Duna repeats three complete wave strings without a nonfinite cooldown", () => {
+  const s = arenaDuel(14),
+    c = s.cats[0],
+    stages = [];
+  for (let i = 0; i < 556; i++) {
+    fireSlot(s, 0);
+    if (c.castTick === s.t) stages.push(c.chain);
+    assert.ok(
+      Number.isFinite(c.slots[0].lock) && Number.isFinite(c.resetChain),
+    );
+  }
+  assert.deepEqual(stages, [1, 2, 3, 1, 2, 3, 1, 2, 3]);
+});
+test("A wave through Duna's own storm widens and refunds the coffin only once", () => {
+  const s = teamFight(14),
+    [c, t, ally, other] = s.cats;
+  ally.y = 10;
+  other.x = 4;
+  other.y = 1;
+  c.slots[1].lock = 300;
+  playTeam(s, 3);
+  playTeam(s, 0, 24);
+  playTeam(s, 1);
+  const wave = s.effects.find((e) => e.type === "tsunami"),
+    width = wave.size;
+  playTeam(s, 0, 18);
+  assert.equal(wave.size, width * 1.35);
+  assert.equal(c.slots[1].lock, 300 - s.t - 60);
+  assert.ok(t.hits && other.hits);
+});
+test("Piche can link a red flask to a bomb for a single elixir refund", () => {
+  const s = arenaDuel(12),
+    [a, t] = s.cats;
+  a.slots[2].lock = 420;
+  a.potion = 1;
+  fireSlot(s, 0);
+  advanceDuel(s, 25);
+  assert.ok(t.exposed);
+  fireSlot(s, 1);
+  advanceDuel(s, 32);
+  assert.equal(a.slots[2].lock, 420 - s.t - 120);
+});
+test("Ordinary fireball hitstun does not extinguish Piche, yellow potion does", () => {
+  for (const enemy of [1, 12]) {
+    const s = equip(start(0, [12, enemy])),
+      [a, b] = s.cats;
+    a.x = -3;
+    b.x = 3;
+    a.y = b.y = 0;
+    b.potion = 2;
+    step(s, [
+      [0, 0, 6, 0, 10],
+      [0, 0, -6, 0, 1],
+    ]);
+    for (let i = 0; i < 20 && !a.hits; i++) step(s, [idle, idle]);
+    assert.ok(a.hits && a.stun);
+    assert.equal(Boolean(a.form), enemy === 1);
+    const hits = b.hits;
+    advanceDuel(s, 26);
+    if (enemy === 1) assert.ok(b.hits >= hits + 2);
+  }
+});
+test("Temporal prison roots without damaging the target or changing laser damage", () => {
+  for (const trap of [true, false]) {
+    const s = arenaDuel(13),
+      [a, b] = s.cats;
+    b.def = 35;
+    if (trap) fireSlot(s, 2);
+    advanceDuel(s, 30);
+    assert.equal(b.taken, 0);
+    if (trap) {
+      const x = b.x;
+      step(s, [idle, [1, 0, 6, 0, 0]]);
+      assert.equal(b.x, x);
+      assert.ok(b.cage && b.snare);
+    }
+    for (let j = 0; j < 60; j++) step(s, [[0, 0, 6, 0, 0, -1], idle]);
+    assert.equal(b.taken, 9);
+    advanceDuel(s, 70);
+    assert.ok(!b.cage && !b.snare);
   }
 });

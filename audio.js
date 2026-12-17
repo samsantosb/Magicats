@@ -1,5 +1,13 @@
 import { synthesize, soundRate } from "./timbres.js";
-import { thorStart, thorGap, jigBeat, lanceGap, lanceWindup } from "./sim.js";
+import {
+  spraying,
+  affinity,
+  thorStart,
+  thorGap,
+  jigBeat,
+  lanceGap,
+  lanceWindup,
+} from "./sim.js";
 import { imminent } from "./awareness.js";
 let pending = [],
   volume = 0.64;
@@ -124,6 +132,7 @@ export function setupAudio(button) {
   return () => ac;
 }
 export function resetSounds() {
+  generation++;
   seen = [];
   lastTick = -1;
   ended = false;
@@ -162,27 +171,36 @@ function sample(slot, gain, rate, pan, length = 0.775, delay = 0) {
   source.stop(end);
   pending.push(end);
 }
-// Elemental resonances sit under the recorded attack. A rising E reads
-// differently from the short M2 answer and the low opening of an ultimate.
-const resonance = [
-  [494, "sine"],
-  [175, "triangle"],
-  [784, "sine"],
-  [147, "triangle"],
-  [988, "sine"],
-  [98, "sine"],
-  [587, "triangle"],
-  [196, "triangle"],
-  [1175, "sine"],
-  [740, "sine"],
-  [659, "sine"],
-  [932, "triangle"],
-  [622, "sine"],
-  [1047, "sine"],
-  [123, "triangle"],
-];
+// Render each performance once. Prepare the selected roster between frames.
 const bank = new Map();
-function gesture(id, contact, level, pan, rate = 1) {
+function instrument(id, contact, slot) {
+  const key = id * 10 + (contact ? 9 : slot);
+  if (!bank.has(key)) {
+    const data = synthesize(id, contact, slot);
+    const buffer = ac.createBuffer(1, data.length, soundRate);
+    buffer.getChannelData(0).set(data);
+    bank.set(key, buffer);
+  }
+  return bank.get(key);
+}
+let generation = 0;
+function prepareRoster(s) {
+  if (!ac?.sampleRate || !enabled) return;
+  const version = generation;
+  const jobs = [];
+  for (const id of new Set(s.cats.map((c) => c.skin)))
+    for (const slot of [0, -1, 1, 2, 4]) jobs.push([id, slot]);
+  const next = () => {
+    if (version !== generation || !jobs.length) return;
+    const [id, slot] = jobs.shift();
+    instrument(id, slot === -1, Math.max(0, slot));
+    if (jobs.length) schedule(next);
+  };
+  const schedule =
+    globalThis.requestIdleCallback || ((fn) => setTimeout(fn, 22));
+  schedule(next);
+}
+function gesture(id, contact, level, pan, rate = 1, slot = 0) {
   if (
     !enabled ||
     ac?.state !== "running" ||
@@ -195,17 +213,10 @@ function gesture(id, contact, level, pan, rate = 1) {
   pending = pending.filter((t) => t > ac.currentTime);
   if (pending.length >= (priority >= 8 ? 11 : priority >= 5 ? 9 : 6))
     return true;
-  const key = id * 2 + Number(contact);
-  if (!bank.has(key)) {
-    const data = synthesize(id, contact);
-    const buffer = ac.createBuffer(1, data.length, soundRate);
-    buffer.getChannelData(0).set(data);
-    bank.set(key, buffer);
-  }
   const source = ac.createBufferSource(),
     gain = ac.createGain(),
     panner = ac.createStereoPanner();
-  source.buffer = bank.get(key);
+  source.buffer = instrument(id, contact, slot);
   source.playbackRate.value = rate;
   gain.gain.value = level * scale;
   panner.pan.value = pan;
@@ -213,13 +224,6 @@ function gesture(id, contact, level, pan, rate = 1) {
   source.start();
   pending.push(ac.currentTime + source.buffer.duration / rate);
   return true;
-}
-function spellTone(c, pan) {
-  const [hz, wave] = resonance[c.skin];
-  if (c.skill === 4) voice(hz / 2, hz, 0.42, 0.058, wave, 0.09, pan);
-  else if (c.skill === 2)
-    voice(hz * 0.75, hz * 1.5, 0.23, 0.057, wave, 0.025, pan);
-  else voice(hz * 1.25, hz * 0.75, 0.14, 0.052, wave, 0, pan);
 }
 function play({ kind, pan, level, rank, c, enemy }) {
   scale = level;
@@ -230,22 +234,6 @@ function play({ kind, pan, level, rank, c, enemy }) {
   ];
   const fire = (slot, gain, rate = 1, length, delay) =>
     sample(slot, gain, rate, pan, length, delay);
-  if (c.skin === 10 && ["basic", "spell", "skill", "ultimate"].includes(kind)) {
-    if (c.skill === 1) notes([523, 659, 784], 0.08);
-    if (c.skill === 2) notes([587, 740, 880, 1175], 0.065, 0.1);
-    scale = 1;
-    priority = 0;
-    return;
-  }
-  if (c.skin === 11 && ["basic", "spell", "skill", "ultimate"].includes(kind)) {
-    voice(2200, 390, 0.12, 0.099, "noise", 0, pan);
-    voice(880, 196, 0.134, 0.085, "triangle", 0, pan);
-    if (c.skill === 4) voice(112, 42, 0.84, 0.22, "sine", 0, pan);
-    else if (c.skill) spellTone(c, pan);
-    scale = 1;
-    priority = 0;
-    return;
-  }
   switch (kind) {
     case "route": {
       const root = [
@@ -260,9 +248,19 @@ function play({ kind, pan, level, rank, c, enemy }) {
       fire(19, 0.41, 1, 0.37);
       break;
     case "ultimate":
-      fire(22, 0.47, enemy ? 0.94 : 1, 0.7);
-      gesture(c.skin, true, 0.48, pan, 0.77);
-      spellTone(c, pan);
+      gesture(c.skin, false, 0.49, pan, enemy ? 0.96 : 1, 4);
+      break;
+    case "field":
+      gesture(c.skin, false, 0.22, pan, pitch * 0.84, 2);
+      break;
+    case "channel":
+      gesture(c.skin, false, 0.16, pan, 0.84, c.skin === 12 ? 4 : 0);
+      break;
+    case "capture":
+      gesture(c.skin, true, 0.43, pan, 1.14);
+      break;
+    case "throw":
+      gesture(14, false, 0.41, pan, 1.35, 1);
       break;
     case "perfect":
     case "pickup":
@@ -288,28 +286,16 @@ function play({ kind, pan, level, rank, c, enemy }) {
       break;
     }
     case "whirl":
-      gesture(9, false, 0.41, pan, 0.76);
+      gesture(9, false, 0.29, pan, pitch, 1);
       break;
     case "slam":
-      gesture(c.skin, true, 0.68, pan, 0.76);
-      fire(18, 0.38, 0.91);
+      gesture(c.skin, true, 0.51, pan, 0.76);
+      fire(18, 0.2, 0.91);
       break;
     case "hurt":
     case "landed": {
       const hurt = kind === "hurt",
         heavy = c.impactHeavy;
-      if (c.impactKind === "shock") {
-        voice(
-          hurt ? 190 : 1175,
-          hurt ? 74 : 784,
-          0.09,
-          0.091,
-          "triangle",
-          0,
-          pan,
-        );
-        break;
-      }
       const steel = c.impactKind === "slash",
         claw = c.impactKind === "claw";
       const rate =
@@ -324,7 +310,11 @@ function play({ kind, pan, level, rank, c, enemy }) {
         !gesture(
           c.impactSkin,
           true,
-          heavy ? 0.74 : c.impactKind === "beam" ? 0.25 : 0.54,
+          heavy
+            ? 0.55
+            : c.impactKind === "beam" || c.impactKind === "shock"
+              ? 0.22
+              : 0.39,
           pan,
           rate,
         )
@@ -345,24 +335,20 @@ function play({ kind, pan, level, rank, c, enemy }) {
       fire(17, 0.28, pitch, 0.32);
       break;
     case "clash":
-      fire(8, 0.24, 0.8, 0.29);
+      for (const element of new Set(c.elements || [])) {
+        const school = affinity.indexOf(element);
+        if (school >= 0) gesture(school, true, 0.19, pan, 1.18);
+      }
       break;
     case "beam":
-      if (c.skin === 13) gesture(13, false, 0.31, pan);
-      else fire(2, 0.2, 1, 0.54);
+      if (!gesture(c.skin, false, 0.31, pan)) fire(2, 0.2, 1, 0.54);
       break;
     case "basic":
-      if (!gesture(c.skin, false, enemy ? 0.27 : 0.39, pan, pitch))
+      if (!gesture(c.skin, false, enemy ? 0.22 : 0.34, pan, pitch))
         fire(c.skin, 0.2, pitch, 0.29);
       break;
     case "skill":
-      if (c.action === "bloodstep") fire(17, 0.28, 1.33, 0.24);
-      else if (c.action === "leap") fire(17, 0.3, 1.21, 0.36);
-      else if (
-        !gesture(c.skin, c.skill === 2, 0.44, pan, c.skill === 2 ? 0.83 : 1.14)
-      )
-        fire(c.skin, 0.27, 1, 0.52);
-      spellTone(c, pan);
+      gesture(c.skin, false, 0.39, pan, pitch, c.skill === 2 ? 2 : 1);
       break;
   }
   priority = 0;
@@ -396,6 +382,7 @@ export function sounds(s, me, finished) {
     priority = 0;
   }
   if ((ended && !finalFrame) || s.t <= lastTick) return;
+  if (lastTick < 0) prepareRoster(s);
   const player = s.cats[me],
     queue = [];
   function cue(kind, c, rank, gap, level, key = kind, x = c.x) {
@@ -412,6 +399,39 @@ export function sounds(s, me, finished) {
     });
   }
   for (const e of s.effects) {
+    if (e.lockAt && (e.type === "coffin" || e.type === "sandMeteor")) {
+      const from = s.cats[e.owner],
+        elapsed = s.t - e.lockAt;
+      const level =
+        from === player
+          ? 1
+          : Math.max(0, 1 - Math.hypot(player.x - e.x, player.y - e.y) / 21);
+      if (e.lockAt > lastTick)
+        cue("capture", from, 7, 14, level, "lift" + e.owner, e.x);
+      if (e.type === "sandMeteor" && elapsed >= 76 && lastTick < e.lockAt + 76)
+        cue("throw", from, 7, 16, level, "throw" + e.owner, e.x);
+    }
+    if (
+      [
+        "sandstorm",
+        "whiteout",
+        "firewall",
+        "fountain",
+        "copse",
+        "cyclone",
+      ].includes(e.type) &&
+      e.owner != null
+    ) {
+      const age = e.total - e.life;
+      const gap = 42;
+      if (age >= gap && s.t - (age % gap) > lastTick) {
+        const level = Math.max(
+          0,
+          1 - Math.hypot(player.x - e.x, player.y - e.y) / 16,
+        );
+        cue("field", s.cats[e.owner], 2, 37, level, "field", e.x);
+      }
+    }
     if (!["jig", "trill", "thor", "lances"].includes(e.type)) continue;
     const origin = s.cats[e.owner],
       age = e.total - e.life;
@@ -445,17 +465,12 @@ export function sounds(s, me, finished) {
         if (!(beat % 2))
           voice(145 - beat * 5, 43, 0.29, 0.18 * level, "triangle", 0.01, pan);
       } else if (beat < 5) {
-        const ice = origin.skin === 8,
-          fire = origin.skin === 1;
-        const hz = (ice ? 1568 : fire ? 415 : 2400) * (1 + beat * 0.07);
-        voice(
-          hz,
-          ice ? hz * 1.5 : fire ? 90 : 260,
-          ice ? 0.18 : 0.1,
-          (beat === 4 ? 0.11 : 0.069) * level,
-          ice ? "sine" : "noise",
-          0,
+        gesture(
+          origin.skin,
+          true,
+          (beat === 4 ? 0.29 : 0.18) * level,
           pan,
+          1.02 + beat * 0.064,
         );
       }
     }
@@ -469,7 +484,7 @@ export function sounds(s, me, finished) {
       e.born > lastTick &&
       Math.hypot(e.x - player.x, e.y - player.y) < 10,
   );
-  if (clash) cue("clash", player, 3, 30, 0.5, "clash", clash.x);
+  if (clash) cue("clash", clash, 3, 30, 0.5, "clash", clash.x);
   s.cats.forEach((c, i) => {
     const old = seen[i] ?? { cast: -1, pickups: 0 };
     const self = i === me,
@@ -483,8 +498,7 @@ export function sounds(s, me, finished) {
     old.fell = Math.max(old.fell ?? -1, c.fellAt ?? -1);
     if (c.castTick > old.cast && c.action && c.action !== "prepare") {
       const ray = c.skill === 0 && c.action === "beam";
-      if (c.action === "dash" || c.action === "windride")
-        cue("roll", c, self ? 6 : 4, 12, near);
+      if (c.action === "dash") cue("roll", c, self ? 6 : 4, 12, near);
       else if (c.skill === 4)
         cue(
           "ultimate",
@@ -510,6 +524,18 @@ export function sounds(s, me, finished) {
         cue("whirl", c, 3, 26, near, "whirl" + c.seat);
       else cue("skill", c, self ? 6 : 4, 9, near);
     }
+    if (c.cageAt > lastTick) cue("capture", c, 6, 16, near);
+    if (
+      c.hp &&
+      ((c.rayHeld && c.action === "beam" && s.t - c.castTick < 13) ||
+        spraying(c))
+    ) {
+      if (!old.sustain) old.sustain = s.t;
+      if (s.t - old.sustain >= (c.skin === 12 ? 51 : 25)) {
+        cue("channel", c, 3, 20, near, "sustain" + i);
+        old.sustain = s.t;
+      }
+    } else old.sustain = 0;
     if (c.bombAt > lastTick && s.t - c.bombAt < 9) cue("slam", c, 7, 12, near);
     if (c.airCutAt > (old.cut ?? -1) && s.t - c.airCutAt < 9)
       cue("airCut", c, 8, 6, near, "airCut" + c.seat);

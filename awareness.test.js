@@ -221,12 +221,12 @@ import { synthesize } from "./timbres.js";
 test("every class has distinct normalized cast and contact audio with silent tails", () => {
   const sounds = new Set();
   for (let id = 0; id < 15; id++)
-    for (const contact of [false, true]) {
-      const samples = synthesize(id, contact);
+    for (const slot of [-1, 0, 1, 2, 4]) {
+      const samples = synthesize(id, slot < 0, Math.max(0, slot));
       assert.ok(samples.every((n) => Number.isFinite(n) && Math.abs(n) <= 1));
       assert.ok(samples.some((n) => Math.abs(n) > 0.8));
       assert.equal(samples.at(-1), 0);
       sounds.add(Buffer.from(samples.buffer).toString("base64"));
     }
-  assert.equal(sounds.size, 30);
+  assert.equal(sounds.size, 75);
 });

@@ -1,5 +1,6 @@
 import {
   potionColors,
+  spraying,
   echoPoint,
   sandHeight,
   spinFinishRadius,
@@ -252,6 +253,20 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
       local(...at, () => {
         g.scale(1, sy);
         g.rotate(-e.angle);
+        if (e.gathered) {
+          for (let j = 0; j < 36; j++) {
+            const a = t * 6 + j * 2.4;
+            oval(
+              r * cos(a),
+              sin(a) * 0.76,
+              0.16,
+              0.06,
+              j % 3 ? milk : honey,
+              0,
+              a,
+            );
+          }
+        }
         for (let j = -9; j <= 9; j++) {
           const v = j / 9;
           const z = sin(t * 10 + j * 0.76);
@@ -438,7 +453,7 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
         });
       if (c.hidden)
         local(...screen(c.x, c.y, 0), () => stream(1.1, t * 4, "#66ffbb", 1));
-      if (c.form)
+      if (spraying(c))
         local(...screen(c.x, c.y, 1), () => {
           g.scale(1, sy);
           g.rotate(-c.angle);

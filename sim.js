@@ -355,11 +355,7 @@ export const routes = [
     "M1 amarelo → M2",
     "Atordoe antes de arremessar a bomba.",
   ],
-  [
-    "Horizonte",
-    "R → E → M1",
-    "Concentre três lasers no alvo com defesa reduzida.",
-  ],
+  ["Horizonte", "R → E → M1", "Concentre os três lasers no alvo preso."],
   ["Miragem", "E → R", "A tempestade dificulta a saída da área do meteoro."],
 ];
 export const techniques = [
@@ -407,7 +403,10 @@ export const techniques = [
   ["Trovoada", "Cegue com R e pressione com E e M1."],
   ["Pavio curto", "Use a poção amarela para garantir a bomba."],
   ["Ponteiros", "Use M2 para mudar o ângulo dos lasers."],
-  ["Oásis", "Use a tempestade para preparar o meteoro."],
+  [
+    "Oásis",
+    "M2 → E → M1. Cruze a tempestade com a onda para acelerar o próximo Caixão.",
+  ],
 ];
 export const charms = [
   ["Rubi", "Dano direto +30%", "#ff6959"],
@@ -811,7 +810,15 @@ export function aim(x, y, ax, ay, scale = 1) {
   return { x: x / k, y: y / k };
 }
 export const damagePercent = (skin) =>
-  skin === 10 ? 95 : skin === 11 ? 85 : 100;
+  skin === 9
+    ? 80
+    : skin === 10
+      ? 95
+      : skin === 11
+        ? 85 * 1.05
+        : skin === 13
+          ? 60
+          : 100;
 const slamDamage = 82 * 1.1,
   jigDamage = 82 * 0.8,
   jigNotes = 18;
@@ -907,14 +914,14 @@ export const ultimates = [
   [
     "Fogo alquímico",
     32,
-    "Por 3 s, mire um cone de chamas químicas. Queima e envenena. Role para cancelar.",
+    "Por 3 s, mire um cone de chamas químicas. Queima e envenena. Atordoamento interrompe o jato. Role para cancelar.",
     "#bbff69",
     180,
   ],
   [
     "Três futuros",
     33,
-    "Por 8 s, dois ecos disparam com você. Cada eco causa 1 de dano base por pulso. Só o original de auréola dourada recebe dano. Reabastece e dobra a reserva.",
+    "Por 8 s, dois ecos disparam com você. Cada eco causa metade do dano do laser original. Só o original de auréola dourada recebe dano. Reabastece e dobra a reserva.",
     "#86ecff",
     480,
   ],
@@ -949,7 +956,7 @@ export const rollCode = 30,
   rollDistance = 10.5,
   airDistance = 7.5,
   rollTicks = 15,
-  rollCooldown = 114;
+  rollCooldown = 126;
 export const meleeCode = 20,
   meleeReach = 4.7,
   meleeHalfAngle = 1.1;
@@ -1099,7 +1106,7 @@ function grips(s) {
           color: "#ffce79",
         };
         hit(c, t, impact);
-        t.stun = Math.max(t.stun || 0, 21);
+        stunTarget(t, 21);
         effect(s, t, impact, "tremorArt", 3.1, 22);
         c.slamAt = s.t;
         signal(t, "Tombo de Granito");
@@ -1138,7 +1145,7 @@ function grips(s) {
             color: "#ffc461",
           };
           hit(c, t, slam);
-          t.stun = Math.max(36, t.stun || 0);
+          stunTarget(t, 36);
           effect(s, t, slam, "tremorArt", 5, 31);
           c.slamAt = s.t;
           signal(t, "Queda da Montanha");
@@ -1212,7 +1219,7 @@ function flask(s, c, e) {
     dx: speed * Math.sin(e.angle),
     dy: speed * Math.cos(e.angle),
     remaining: 72,
-    life: 119,
+    life: Math.ceil(72 / speed),
     ids: [12],
     damage: 5,
     type: "flask",
@@ -1234,9 +1241,10 @@ function mixHit(s, c, t, p) {
     signal(t, "Recarga +25%");
   } else if (p.brew === 1) {
     t.exposed = 180;
+    t.exposedBy = c.seat;
     signal(t, "Dano +20%");
   } else if (!superArmor(t)) {
-    t.stun = Math.max(36, t.stun || 0);
+    stunTarget(t, 36);
     signal(t, "Atordoado");
   }
 }
@@ -1347,18 +1355,30 @@ function extraTick(s, e) {
     for (const t of zoneTargets(s, e)) {
       const n = t.hits;
       hit(c, t, e);
-      if (t.hits > n) displace(e, t, 12, 3.65);
+      if (t.hits > n) {
+        displace(e, t, 12, 3.65);
+        if (
+          !e.rebate &&
+          t.exposed &&
+          t.exposedBy === c.seat &&
+          c.slots[2].lock
+        ) {
+          e.rebate = true;
+          c.slots[2].lock = Math.max(0, c.slots[2].lock - 120);
+          signal(c, "Elixir −2 s");
+        }
+      }
     }
     c.bombAt = s.t;
   }
   if (e.type === "cage" && age === 24) {
     const t = zoneTargets(s, e).find((t) => grabbable(t) && !t.sandHold);
     if (t) {
-      hit(c, t, e);
       t.cage = 132;
-      t.snare = Math.max(132, t.snare || 0);
+      c.cageAt = s.t;
+      t.snare = Math.max(133, t.snare || 0);
       t.glide = 0;
-      signal(t, "Defesa −50%");
+      signal(t, "Prisão do Tempo");
     }
   }
   if (e.type === "sandstorm" && age % 6 === 0)
@@ -1415,20 +1435,28 @@ function extraTick(s, e) {
     return releaseSand(s, c, e, false);
   if (s.t - e.lockAt >= (big ? 98 : 40)) releaseSand(s, c, e, true);
 }
+// Only explicit stuns break the chemical channel. Ordinary impact frames
+// still limit movement and aiming, and forced holds temporarily stop output.
+function stunTarget(t, frames) {
+  t.stun = Math.max(frames, t.stun || 0);
+  if (t.skin === 12 && t.form) {
+    t.form = 0;
+    signal(t, "Interrompido");
+  }
+}
+export const spraying = (c) =>
+  c.skin === 12 &&
+  c.hp &&
+  c.form &&
+  !c.freeze &&
+  !c.lift &&
+  !c.sandHold &&
+  c.captive == null &&
+  !c.rolling;
 function spray(s, c) {
   if (!c.form || c.skin !== 12) return;
-  if (
-    c.stun ||
-    c.freeze ||
-    c.lift ||
-    c.sandHold ||
-    c.captive != null ||
-    c.rolling
-  ) {
-    c.form = 0;
-    return;
-  }
-  if (c.form % 12) return;
+  if (c.rolling) c.form = 0;
+  if (!spraying(c) || c.form % 12) return;
   for (const t of s.cats) {
     const dx = t.x - c.x,
       dy = t.y - c.y,
@@ -2351,7 +2379,7 @@ export const kits = [
       "Bomba de pavio",
       7,
       12,
-      "Arremesse uma bomba a até 17,5 m. Após 0,5 s explode num raio de 4 m e empurra os rivais.",
+      "Arremesse uma bomba a até 17,5 m. Após 0,5 s explode num raio de 4 m e empurra os rivais. Acertar um alvo da sua poção vermelha reduz a recarga do Elixir em 2 s.",
     ],
     [
       3,
@@ -2369,7 +2397,7 @@ export const kits = [
       "Prisão do tempo",
       10,
       13,
-      "A gaiola surge em 0,4 s, enraíza um rival por 2,2 s e reduz a defesa dele pela metade.",
+      "A gaiola surge em 0,4 s e imobiliza um rival por 2,2 s. Ele ainda pode atacar.",
     ],
   ],
   [
@@ -2378,7 +2406,7 @@ export const kits = [
       "Maré de areia",
       0.8,
       14,
-      "Onda larga de areia que empurra rivais e atravessa a arena.",
+      "Empurra rivais. Atravessar sua tempestade alarga a onda em 35%. Acertar com a onda ampliada reduz a recarga do Caixão em 1 s.",
     ],
     [
       2,
@@ -2408,8 +2436,9 @@ export const kits = [
 
 // Held E uses the same resource and recovery as a tap. One wire command
 // carries the release; aiming is local and never predicts another cast.
-const waveSpeed = 0.5,
-  waveLife = 145;
+const projectilePace = 0.94;
+const waveLife = 154,
+  waveSpeed = 72 / (waveLife - 1);
 export const waveReach = (waveLife - 1) * waveSpeed;
 export const waveWidth = 2.2;
 export const bandMargin = bodyRadius + 0.16;
@@ -2428,7 +2457,7 @@ export const skies = [
   ["reel", "Roda encantada", "Dano contínuo e desorientação", 8],
   ["chargeUp", "Sobrecarga", "Acelera Faísca por 3,5 s", 10],
   ["elixir", "Elixir verde", "Invisibilidade e velocidade", 13],
-  ["cage", "Prisão do tempo", "Prende um alvo e reduz a defesa", 10],
+  ["cage", "Prisão do tempo", "Imobiliza um alvo por 2,2 s", 10],
   ["sandstorm", "Tempestade de areia", "Cega e desacelera", 11],
 ].map(([type, name, description, seconds], i) => ({
   type,
@@ -2467,7 +2496,7 @@ export function arenaSpell(id, code) {
       range: index === 0 ? 72 : id === 13 && index === 1 ? 14 : 17.5,
       damage: [
         [5, 29, 0],
-        [4, 0, 6],
+        [4, 0, 0],
         [12, 23, 4],
       ][id - 12][index],
     };
@@ -2959,7 +2988,7 @@ function percentDamage(c, t, damage, percent) {
   carry[t.seat] = total - result * 100;
   return result;
 }
-const whirlPercent = 75;
+const whirlPercent = damagePercent(9) * 0.75 * 0.6;
 function hit(c, t, p) {
   if (!t.hp || c.team === t.team) return;
   if (t.dodge && p.type !== "jigNote") {
@@ -2987,7 +3016,6 @@ function hit(c, t, p) {
       100) *
       (100 -
         t.def *
-          (t.cage ? 0.5 : 1) *
           (t.scorched ? 0.8 : 1) *
           (t.brittle ? 0.7 : t.resonance ? 0.8 : 1) -
         (t.boons & bastion ? 8 : 0) -
@@ -3020,12 +3048,16 @@ function hit(c, t, p) {
                 ? "Vapor"
                 : null;
   damage += { Estilhaço: 14, Condução: 10, Labareda: 8 }[reaction] || 0;
-  if (c.fixed && (p.type === "whirlwind" || c.skin === 10 || c.skin === 11)) {
+  if (c.fixed && damagePercent(c.skin) !== 100) {
     damage = percentDamage(
       c,
       t,
       damage,
-      p.type === "whirlwind" ? whirlPercent : damagePercent(c.skin),
+      p.type === "whirlwind"
+        ? whirlPercent
+        : p.type === "echoRay"
+          ? damagePercent(c.skin) / 2
+          : damagePercent(c.skin),
     );
     if (!damage) return;
   }
@@ -3335,7 +3367,7 @@ function beamInput(s, c, i, ax, ay) {
   }
 }
 function launchMoon(s, c, p, angle) {
-  const speed = 0.51;
+  const speed = 0.51 * projectilePace;
   s.shots.push({
     ...p,
     i: c.seat,
@@ -3543,7 +3575,7 @@ function bloodRush(s, c) {
       c.hunt = 0;
       c.prey = t.seat;
       c.frenzy = 61;
-      if (!superArmor(t)) t.stun = Math.max(3, t.stun || 0);
+      if (!superArmor(t)) stunTarget(t, 3);
       signal(c, "Frenesi");
     } else if (!c.hunt || travel < d - 0.001) {
       c.form = c.hunt = 0;
@@ -3568,7 +3600,7 @@ function bloodRush(s, c) {
     const last = !c.frenzy;
     hit(c, t, { damage: last ? 15 : 7, ids: [9] });
     if (last) displace(c, t, 12, 2.2);
-    else t.stun = Math.max(t.stun || 0, 13);
+    else stunTarget(t, 13);
     effect(s, t, { ids: [9], color: colors[9] }, "rake", last ? 2.8 : 1.8, 14);
     s.effects.at(-1).angle = c.angle + (c.frenzy % 24 ? 1 : -1) * 0.75;
     if (last) {
@@ -3612,11 +3644,11 @@ function traceBeam(s, e) {
   }
 }
 function missileSpeed(c, p) {
-  if (p.type === "flask") return 0.61;
+  if (p.type === "flask") return 0.61 * projectilePace;
   // Stay just ahead of the Ice mage walking straight at base speed.
-  if (p.type === "snowball") return 0.15;
+  if (p.type === "snowball") return 0.15 * projectilePace;
   return (
-    (c.fixed ? 0.87 : 1) *
+    (c.fixed ? 0.87 * projectilePace : 1) *
     (p.type === "tornado"
       ? 0.26
       : p.type === "gustshot"
@@ -4159,7 +4191,6 @@ function launch(s, c, i, p, ax, ay, release = false) {
           held: false,
           line: true,
           touched: 0,
-          damage: 1,
           size: 72,
           life: 12,
           total: 12,
@@ -4214,6 +4245,17 @@ export function locked(c, code) {
 }
 // A short break after the basic becomes ready preserves the next burst.
 // Physical button releases do not reset the count. Rollback snapshots include it.
+// Additional recovery on a completed ranged string. Other weapons use their own cadence.
+const finisherDelay = {
+  0: 61,
+  1: 72,
+  4: 48,
+  5: 12,
+  6: 62,
+  8: 47,
+  9: 12,
+  14: 50,
+};
 function basicRhythm(c, t) {
   const primary = c.slots[0];
   const finish = advanceChain(c, t);
@@ -4221,8 +4263,7 @@ function basicRhythm(c, t) {
   if (!strings[c.skin] && c.chain === 2)
     primary.total = primary.lock = Math.max(30, primary.lock - 6);
   if (finish) {
-    if (!strings[c.skin])
-      primary.lock += [40, 51, 0, 0, 27, 0, 41, 0, 26, 0, 0, 0, 0, 29][c.skin];
+    primary.lock += finisherDelay[c.skin] ?? 0;
     primary.total = primary.lock;
     c.cd = c.recovery = strings[c.skin] ? 38 : 27;
     c.recoil = strings[c.skin] ? 26 : 15;
@@ -4271,6 +4312,19 @@ function sweep(s, e) {
     }
     e.x += e.dx;
     e.y += e.dy;
+    if (
+      owner.skin === 14 &&
+      !e.gathered &&
+      s.effects.some(
+        (zone) =>
+          zone.type === "sandstorm" &&
+          zone.owner === e.owner &&
+          Math.hypot(zone.x - e.x, zone.y - e.y) <= zone.size,
+      )
+    ) {
+      e.gathered = true;
+      e.size *= 1.35;
+    }
   }
   for (const [i, t] of s.cats.entries()) {
     if (
@@ -4308,6 +4362,17 @@ function sweep(s, e) {
       t.bubbleUntil >= s.t;
     const before = t.hits;
     hit(owner, t, e);
+    if (
+      e.gathered &&
+      !e.rebate &&
+      t.hits > before &&
+      owner.hp &&
+      owner.slots[1].lock
+    ) {
+      e.rebate = true;
+      owner.slots[1].lock = Math.max(0, owner.slots[1].lock - 60);
+      signal(owner, "Caixão −1 s");
+    }
     if (burst && !e.rescued && t.hits > before) {
       e.rescued = true;
       t.bubbleUntil = 0;
@@ -4640,7 +4705,7 @@ function elementalTick(s, e) {
     if (t.hits === before) continue;
     if (!ice) {
       t["meteor" + e.owner] = s.t;
-      t.stun = Math.max(t.stun || 0, e.electric ? 15 : 21);
+      stunTarget(t, e.electric ? 15 : 21);
       signal(t, "Atordoado");
     } else {
       e[key] = ((e[key] || 0) + 1) % 3;
@@ -4657,7 +4722,7 @@ function playNote(s, c, e, beat) {
     t = s.cats[e.target];
   if (!c.hp || (solo && (!t?.hp || beat >= jigNotes))) return;
   const angle = solo ? Math.atan2(t.x - c.x, t.y - c.y) : e.angle;
-  const speed = solo ? 0.72 : 0.51;
+  const speed = (solo ? 0.72 : 0.51) * projectilePace;
   const note = {
     type: solo ? "jigNote" : "note",
     i: c.seat,
@@ -4727,7 +4792,7 @@ function flyNote(s, p) {
   const dx = t.x - p.x,
     dy = t.y - p.y,
     d = Math.hypot(dx, dy),
-    k = Math.min(1, 0.72 / (d || 1));
+    k = Math.min(1, (0.72 * projectilePace) / (d || 1));
   p.dx = dx * k;
   p.dy = dy * k;
   p.x += p.dx;
@@ -4743,23 +4808,23 @@ function flyNote(s, p) {
 // Recovery gates the next action, independent of the spell cooldown.
 // Aimed commitments (lances, hook and leap) keep their own active frames.
 const recoveryFrames = {
-  bomb: 22,
+  bomb: 25,
   warp: 10,
   elixir: 7,
-  cage: 18,
+  cage: 21,
   coffin: 24,
-  sandstorm: 19,
-  bubble: 21,
-  firewall: 27,
+  sandstorm: 22,
+  bubble: 24,
+  firewall: 30,
   fountain: 14,
   aurora: 9,
-  sun: 22,
-  moon: 18,
-  void: 17,
-  tornado: 20,
+  sun: 25,
+  moon: 21,
+  void: 20,
+  tornado: 23,
   windride: 8,
-  copse: 17,
-  snowball: 21,
+  copse: 20,
+  snowball: 24,
   leap: leapTicks + 1,
 };
 export function matchMvp(s) {
@@ -5117,7 +5182,7 @@ export function step(s, inputs) {
       s.effects.at(-1).owner = i;
     }
     const v =
-      ((c.fixed ? 0.9 : 1) *
+      ((c.fixed ? 0.85 : 1) *
         (builds[c.skin].speed / 100) *
         (c.channelEnd
           ? 0.25
@@ -5334,8 +5399,12 @@ export function step(s, inputs) {
         c.recoil = c.form ? 3 : 6;
         const finisher = advanceChain(c, s.t);
         if (c.chain === 2) c.linkCast = s.t;
-        c.resetChain = s.t + ticks + (finisher ? 0 : 36);
-        const speed = c.electric || (c.skin === 3 && c.form) ? 0.6 : 0.45;
+        if (finisher && !c.form && !c.electric)
+          slot.total = slot.lock = ticks + 18;
+        c.resetChain = s.t + slot.lock + (finisher ? 0 : 36);
+        const speed =
+          (c.electric || (c.skin === 3 && c.form) ? 0.6 : 0.45) *
+          projectilePace;
         s.shots.push({
           ...magic,
           type: "missile",
