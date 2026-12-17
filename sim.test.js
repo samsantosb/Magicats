@@ -1305,7 +1305,7 @@ test("haste and transformed passives cannot bypass the M1 floor", () => {
     step(s, [[0, 0, 6, 0, 10], idle]);
     advanceDuel(s, 22);
     fireSlot(s, 0);
-    assert.equal(c.slots[0].lock, id === 3 ? 10 : beamTicks);
+    assert.equal(c.slots[0].lock, id === 3 ? 9 : beamTicks);
     assert.equal(c.cd, id === 3 ? 4 : 0);
   }
 });
@@ -2126,7 +2126,7 @@ test("Dark follows lateral movement and rolls break homing", () => {
     const s = arenaDuel(3),
       [c, t] = s.cats;
     fireSlot(s, 0);
-    assert.equal(c.slots[0].lock, 24);
+    assert.equal(c.slots[0].lock, 21);
     assert.equal(s.shots[0].target, 1);
     for (let i = 0; i < 22; i++)
       step(s, [idle, [0, 1, 0, 1, dodge && i === 3 ? rollCode : 0]]);
@@ -2134,7 +2134,7 @@ test("Dark follows lateral movement and rolls break homing", () => {
     assert.equal(s.shots.length, 0);
   }
 });
-test("Demon fires every ten ticks and recasts lunar volleys", () => {
+test("Demon fires every nine ticks and recasts lunar volleys", () => {
   const s = arenaDuel(3),
     c = s.cats[0];
   step(s, [[0, 0, 6, 0, 10], idle]);
@@ -2144,14 +2144,15 @@ test("Demon fires every ten ticks and recasts lunar volleys", () => {
     fireSlot(s, 0);
     if (c.castTick === s.t) frames.push(i);
   }
-  assert.deepEqual(frames, [0, 10, 20]);
+  assert.deepEqual(frames, [0, 9, 18, 27]);
   assert.equal(c.energy, undefined);
   assert.ok(s.cats[1].hits >= 2);
+  advanceDuel(s, 1);
   fireSlot(s, 1);
-  assert.equal(c.slots[1].lock, 60);
-  advanceDuel(s, 59);
+  assert.equal(c.slots[1].lock, 54);
+  advanceDuel(s, 53);
   fireSlot(s, 1);
-  assert.equal(c.slots[1].lock, 60);
+  assert.equal(c.slots[1].lock, 54);
 });
 for (const [id, times, delay, knock] of [
   [5, [0, 18, 39], 12, 3.6],
@@ -2312,8 +2313,9 @@ test("Tornado suspends and spins on contact", () => {
     t = s.cats[1];
   fireSlot(s, 1);
   for (let i = 0; i < 28 && !t.lift; i++) advanceDuel(s, 1);
-  assert.ok(t.twister && t.lift >= 71);
-  advanceDuel(s, 90);
+  assert.ok(t.twister);
+  assert.equal(t.lift, 60);
+  advanceDuel(s, 60);
   assert.ok(!t.lift);
 });
 test("Aurora accelerates allied secondary spells only while active", () => {
@@ -3041,4 +3043,20 @@ test("A late sidestep cancels the predicted hook and restores both seats", () =>
   step(s, [idle, idle]);
   assert.ok(s.cats[1].captive == null);
   assert.deepEqual(net.s, s);
+});
+
+test("Wind lightning leaves a longer escape window than Fire meteors", () => {
+  for (const [id, damage, stun] of [
+    [4, 11, 15],
+    [1, 13, 21],
+  ]) {
+    const s = arenaDuel(id);
+    step(s, [[0, 0, 6, 0, 10], idle]);
+    const drop = s.effects.find((e) => e.type === "comet");
+    assert.equal(drop.damage, damage);
+    advanceDuel(s, 42);
+    assert.equal(s.cats[1].stun, stun);
+    advanceDuel(s, stun);
+    assert.equal(s.cats[1].stun, 0);
+  }
 });

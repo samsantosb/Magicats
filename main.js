@@ -959,7 +959,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v50-" + code,
+  let id = "magicats-sam-v51-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1609,7 +1609,7 @@ function hud(s, now) {
         "Time +4 HP/s · Água, raio e gelo +25%",
         "Seis ondas · Saia dos círculos",
         "Cura ampliada · Recarga aliada +50%",
-        "Luas 1 s · Mísseis rápidos · Dano +10%",
+        "Luas 0,9 s · Mísseis rápidos · Dano +10%",
         "Seis ondas · Desvie dos raios",
         "Queda da Montanha",
         "Cerejeiras · Recarga +33% · Plantas 13 m",
@@ -1891,7 +1891,7 @@ function hud(s, now) {
       (c.exhausted ? "Recarregando · " : "Energia · ") +
       Math.round(c.energy / 1.8) +
       "%";
-  if (c.skin === 3 && c.form) $("combo").textContent = "Mísseis · 6/s";
+  if (c.skin === 3 && c.form) $("combo").textContent = "Mísseis · 0,15 s";
   if (c.cuirassUntil > s.t)
     $("combo").textContent =
       "Couraça · +30% · " + ((c.cuirassUntil - s.t) / 60).toFixed(1) + "s";

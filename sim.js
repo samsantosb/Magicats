@@ -657,14 +657,14 @@ export const ultimates = [
   [
     "Asas do abismo",
     29,
-    "Por 4 s, mísseis a cada 0,17 s, luas a cada 1 s, +10% de dano e recargas aceleradas.",
+    "Por 4 s, mísseis a cada 0,15 s, luas a cada 0,9 s, +10% de dano e recargas aceleradas.",
     "#eb83ff",
     240,
   ],
   [
     "Tempestade de raios",
     30,
-    "Seis ondas de raios miram os rivais por 4 s. Cada impacto atordoa.",
+    "Seis ondas de raios miram os rivais por 4 s. Cada impacto atordoa por 0,25 s.",
     "#aaffce",
     240,
   ],
@@ -1507,7 +1507,7 @@ export const kits = [
     [
       1,
       "Míssil sombrio",
-      0.4,
+      0.35,
       4,
       "Dispara no rival visível mais próximo da mira. Segure para repetir. Esquivas quebram a perseguição.",
     ],
@@ -1533,7 +1533,7 @@ export const kits = [
       "Tornados",
       5,
       8,
-      "Três tornados avançam em leque. Ao causar dano, levantam o alvo girando por 1,2 s.",
+      "Três tornados avançam em leque. Ao causar dano, levantam o alvo girando por 1 s.",
     ],
     [
       -4,
@@ -1776,7 +1776,7 @@ export function arenaSpell(id, code) {
       homingWind: index === 0,
       range: 72,
       basic: index === 0,
-      damage: [13, 10, 12][index],
+      damage: [12, 9, 12][index],
     };
   if (id === 5 && index === 1)
     return { ...p, type: "hook", range: hookReach, damage: 16 };
@@ -3447,9 +3447,10 @@ function contactMove(s, c) {
     }
   }
 }
+export const twisterTicks = 60;
 export const liftHeight = (t, twister = false) =>
   (twister ? 2.45 : 1.7) *
-  Math.max(0, Math.min(1, t / 10, ((twister ? 72 : 91) - t) / 10));
+  Math.max(0, Math.min(1, t / 10, ((twister ? twisterTicks : 91) - t) / 10));
 export const lanceWindup = 45,
   lanceGap = 7,
   bubbleWarning = 36,
@@ -3463,7 +3464,8 @@ function interruptLances(c) {
 function meteorWave(s, field, wave) {
   const caster = s.cats[field.owner];
   const enemies = s.cats.filter((t) => t.hp && t.team !== caster.team).length;
-  const damage = Math.round(13 / Math.max(1, enemies ** 0.8));
+  const electric = caster.skin === 4;
+  const damage = Math.round((electric ? 11 : 13) / Math.max(1, enemies ** 0.8));
   for (const t of s.cats) {
     if (!t.hp || t.team === caster.team) continue;
     // Snapshot a landing point and a second, offset one. Neither follows the dodge.
@@ -3479,7 +3481,6 @@ function meteorWave(s, field, wave) {
         angle: a,
       };
       if (Math.hypot(pos.x, pos.y) > radius) continue;
-      const electric = caster.skin === 4;
       effect(
         s,
         pos,
@@ -3573,7 +3574,7 @@ function elementalTick(s, e) {
     if (t.hits === before) continue;
     if (!ice) {
       t["meteor" + e.owner] = s.t;
-      t.stun = Math.max(t.stun || 0, 21);
+      t.stun = Math.max(t.stun || 0, e.electric ? 15 : 21);
       signal(t, "Atordoado");
     } else {
       e[key] = ((e[key] || 0) + 1) % 3;
@@ -4098,7 +4099,7 @@ export function step(s, inputs) {
         c.glow = magic.color;
         c.casting = 19;
         const slot = c.slots[0],
-          ticks = c.form ? 10 : c.buff === 1 ? 19 : kits[3][0].ticks;
+          ticks = c.form ? 9 : c.buff === 1 ? 17 : kits[3][0].ticks;
         slot.total = slot.lock = ticks;
         c.cd = c.recovery = c.form ? 4 : 8;
         c.recoil = c.form ? 3 : 6;
@@ -4213,7 +4214,7 @@ export function step(s, inputs) {
         );
         c.cd = c.recovery =
           index === 0 ? (c.skin === 5 ? 24 : 20) : transformed(c) ? 20 : 23;
-        if (c.skin === 3 && index === 1 && c.form) slot.lock = slot.total = 60;
+        if (c.skin === 3 && index === 1 && c.form) slot.lock = slot.total = 54;
         if (magic.type === "leap") c.cd = c.recovery = leapTicks + 1;
         if (index === 0 && (c.skin === 7 || strings[c.skin])) {
           const move = c.skin === 7 ? claw : strings[c.skin][c.chain || 0];
@@ -4537,7 +4538,7 @@ export function step(s, inputs) {
         effect(s, p, p, "iceburst", 2.7, 23);
       }
       if (p.type === "tornado" && target.hits > before && !target.lift) {
-        target.lift = 72;
+        target.lift = twisterTicks;
         target.twister = true;
         target.push = target.glide = 0;
         signal(target, "Redemoinho");

@@ -7,6 +7,7 @@ import {
   affinity,
   rollTicks,
   liftHeight,
+  twisterTicks,
   grabHeight,
   grabFrames,
   hookPull,
@@ -2040,8 +2041,9 @@ export function draw(s, time, sub = 0) {
         } else body.position.x = body.position.z = 0;
       }
       if (c.twister && c.lift) {
-        body.rotation.y += ((72 - c.lift) * Math.PI * 4) / 72;
-        body.rotation.z += 0.45 * Math.sin((Math.PI * c.lift) / 72);
+        body.rotation.y +=
+          ((twisterTicks - c.lift) * Math.PI * 4) / twisterTicks;
+        body.rotation.z += 0.45 * Math.sin((Math.PI * c.lift) / twisterTicks);
       }
       if (c.tethered) {
         const f = Math.min(1, (s.t + sub - c.grabStart) / hookPull);
