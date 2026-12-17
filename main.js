@@ -76,6 +76,7 @@ import {
   playable,
   isPlayable,
   validRoster,
+  woundThreshold,
   teamRoles,
   count,
   start,
@@ -1171,7 +1172,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v67-" + code,
+  let id = "magicats-sam-v68-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   // Signalling is needed for new seats only. Keep established P2P matches
   // alive and never re-initialize the roster on a second server "open".
@@ -1923,7 +1924,7 @@ function hud(s, now, aimPoint) {
         "Cerejeiras · Recarga +33% · Plantas 13 m",
         "Frenesi · Seis cortes com dreno",
         "Três acertos congelam por 1,5 s",
-        "Espada mágica · Sangramento até ×8",
+        "Constelação · Cinco cortes",
         "18 notas · Busque cobertura",
         "Trovoadas · Cegueira",
       ][c.skin];
@@ -2438,7 +2439,24 @@ function hud(s, now, aimPoint) {
       timers.unshift(
         "Riposta M1 · " + ((b.counterUntil - s.t) / 60).toFixed(1) + "s",
       );
-    if (b.bleed) timers.push("Sangramento ×" + b.bleed);
+    if (b.bleeds) {
+      const wounds = Object.values(b.bleeds);
+      const marks = Math.max(
+        0,
+        ...wounds.filter((w) => !w.next).map((w) => w.marks),
+      );
+      if (b.bleed)
+        timers.unshift(
+          "Sangrando · " +
+            (
+              Math.max(
+                ...wounds.filter((w) => w.next).map((w) => w.until - s.t),
+              ) / 60
+            ).toFixed(1) +
+            "s",
+        );
+      else if (marks) timers.unshift("Cortes " + marks + "/" + woundThreshold);
+    }
     if (b.wind) timers.push("Ventania " + (b.wind / 60).toFixed(1) + "s");
     if (b.blessed) timers.push("Aurora · recarga +50%");
     if (b.blind) timers.unshift("Cegueira");

@@ -23,7 +23,7 @@ import {
 import {
   classes,
   grabHeight,
-  spinFinishRadius,
+  thrustAngle,
   leapPoint,
   liftHeight,
   leapHeight,
@@ -599,7 +599,9 @@ function collisionArt(s) {
       ctx.beginPath();
       ctx.moveTo(e.x, e.y);
       for (let i = 0; i <= 60; i++) {
-        const a = e.angle + meleeHalfAngle * (i / 30 - 1);
+        const a =
+          e.angle +
+          (e.type === "sword" ? thrustAngle : meleeHalfAngle) * (i / 30 - 1);
         const d = clearDistance(s, e, a, e.size);
         ctx.lineTo(e.x + Math.sin(a) * d, e.y + Math.cos(a) * d);
       }
@@ -1094,7 +1096,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         ctx.fillText(label, x, yy);
         ctx.restore();
       }
-      if (cat.windup && cat.skin !== 9) {
+      if (cat.windup) {
         const a = 1 - cat.windup / cat.prepare;
         ctx.save();
         ctx.translate(x, y);
@@ -1104,7 +1106,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         ctx.lineCap = "round";
         for (const sign of [-1, 1]) {
           ctx.beginPath();
-          const end = sign * meleeHalfAngle;
+          const end = sign * (cat.skin === 9 ? thrustAngle : meleeHalfAngle);
           ctx.arc(0, 0, reachFor(cat.skin) * u, end, end * (1 - a), sign > 0);
           ctx.lineWidth = 3 + 4 * a;
           ctx.globalAlpha = 0.27 + a * 0.35;
@@ -1159,16 +1161,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         scale = c.buff === 2 ? 1.25 : 1;
       const ratio = (screen(0, 1)[1] - screen(0, 0)[1]) / u;
       const shape = delivery(magic, scale);
-      if (magic.type === "sword" && c.chain === 2) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(1, ratio);
-        ctx.strokeStyle = "#ffda87ba";
-        ctx.beginPath();
-        ctx.arc(0, 0, u * spinFinishRadius, 0, tau);
-        ctx.stroke();
-        ctx.restore();
-      } else if (
+      if (
         ["bomb", "cage", "coffin", "sandstorm", "warp"].includes(magic.type)
       ) {
         const k = Math.max(1, Math.hypot(ax, ay) / 14),
@@ -1247,33 +1240,30 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         !c.whirl &&
         !c.aerial
       ) {
+        const halfAngle =
+          c.skin === 9 ? thrustAngle : c.skin === 5 ? Math.PI : meleeHalfAngle;
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(1, ratio);
         ctx.rotate(Math.PI / 2 - angle);
         ctx.beginPath();
-        ctx.arc(
-          0,
-          0,
-          reachFor(c.skin) * u,
-          c.skin === 5 ? -Math.PI : -meleeHalfAngle,
-          c.skin === 5 ? Math.PI : meleeHalfAngle,
-        );
+        ctx.arc(0, 0, reachFor(c.skin) * u, -halfAngle, halfAngle);
         ctx.strokeStyle = magic.type === "claw" ? "#ff6485aa" : "#ffd268af";
         ctx.lineWidth = 3;
         ctx.stroke();
         ctx.lineWidth = 1.2;
         ctx.globalAlpha = 0.72;
         ctx.beginPath();
-        ctx.arc(
-          0,
-          0,
-          coreFor(c.skin) * u,
-          c.skin === 5 ? -Math.PI : -meleeHalfAngle,
-          c.skin === 5 ? Math.PI : meleeHalfAngle,
-        );
+        ctx.arc(0, 0, coreFor(c.skin) * u, -halfAngle, halfAngle);
         ctx.stroke();
-        if (!c.pounceCD && !c.snare && !c.dodge && !c.glide && !c.push) {
+        if (
+          !(c.skin === 9 && c.chain === 2) &&
+          !c.pounceCD &&
+          !c.snare &&
+          !c.dodge &&
+          !c.glide &&
+          !c.push
+        ) {
           const reach = clearDistance(s, c, angle, pounceRange[c.skin]);
           const meleeReach = reachFor(c.skin);
           if (reach > meleeReach) {

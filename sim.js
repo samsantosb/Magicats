@@ -179,7 +179,7 @@ export const builds = [
     role: "Tank",
     style: "Iniciador",
     difficulty: 2,
-    plan: "Salte sobre o grupo, gire entre os rivais e agarre um alvo para finalizar no ar.",
+    plan: "Em duelo, alinhe estocadas para se curar. Salte no grupo e mantenha os rivais no giro por quatro acertos.",
     hp: 310,
     def: 20,
     speed: 101,
@@ -277,7 +277,7 @@ export const passives = [
   ["Pelagem polar", "Frio e congelamento duram metade do tempo em você."],
   [
     "Fio real",
-    "Cada espadada do combo causa hitstun. O terceiro gira 360°, lança os rivais por 0,5 s e cura 10% do HP máximo por alvo atingido.",
+    "Estocadas que causam dano curam 4 / 4 / 10 HP, uma vez por golpe. A terceira lança por 0,5 s e abre o R.",
   ],
   [
     "Ressonância",
@@ -2310,17 +2310,17 @@ export const kits = [
   [
     [
       1,
-      "Corte real",
-      0.35,
+      "Trinca real",
+      0.2,
       10,
-      "Três espadadas com hitstun. O giro final de 7 m lança por 0,5 s e cura 10% do HP máximo por rival atingido.",
+      "Três estocadas rápidas e estreitas. Cure 4 / 4 / 10 HP ao acertar. A última lança o rival ao ar.",
     ],
     [
       2,
       "Whirlwind",
       0.25,
       10,
-      "Segure para girar por até 3 s. Cada volta causa dano e acumula até 4 marcas de sangramento. Solte para recuperar energia.",
+      "Segure por até 3 s. Quatro acertos seguidos no mesmo rival fazem sangrar por 20 de dano em 2 s. Continue girando para renovar.",
     ],
     [
       3,
@@ -2534,7 +2534,7 @@ export function arenaSpell(id, code) {
       type: ["sword", "whirlwind", "leap"][index],
       basic: index === 0,
       range: [reachFor(id), spinRadius, leapRange][index],
-      damage: [10, 4, 17][index],
+      damage: [7, 3, 17][index],
     };
   if (id === 0) {
     if (index === 0)
@@ -2909,7 +2909,7 @@ export const finishers = [
   ["Cipó", "O 3º broto prende por 0,5 s. Plante o bosque na sequência."],
   ["Pressão", "Garras a cada 0,35 s ou 0,30 s com Caçada. Sem finalizador."],
   ["Cristal", "A 3ª esfera congela por até 0,5 s. Prepare as lanças."],
-  ["Ascensão", "Giro de 7 m. Lança todos por 0,5 s e cura por alvo atingido."],
+  ["Ascensão", "Estocada ascendente. Cura 10 HP ao acertar e lança por 0,5 s."],
   ["Trinado", "A rajada segue a direção inicial. Alinhe antes de tocar."],
   ["Retorno", "A terceira faísca acelera o próximo E."],
   ["Trinca", "Três frascos por rajada. O efeito aplica uma vez por rival."],
@@ -2990,7 +2990,7 @@ function stagger(t, frames) {
   t.staggerAt = t.tick;
   t.staggerFrames = frames;
 }
-// Track fractional damage by victim. Whirlwind and its bleed share a remainder.
+// Track fractional damage by victim. Bleeding uses fixed damage on its own clock.
 function percentDamage(c, t, damage, percent) {
   const carry = (c.damageCarry ??= {});
   const total = damage * percent + (carry[t.seat] ?? 0);
@@ -3405,7 +3405,7 @@ export function beamContact(s, ray, target) {
       Math.hypot(x, y)
   );
 }
-// Collision and art sample the same swept edge, including the full-circle finisher.
+// Only Whirlwind sweeps an arc. Thrusts extend along the targeting line.
 export function bladePose(c, time) {
   if (
     c.skin !== 9 ||
@@ -3425,25 +3425,15 @@ export function bladePose(c, time) {
       spin: true,
     };
   const age = time - c.cutAt;
-  if (c.cutIndex === 3 && c.action === "sword")
-    return age >= 0 && age < 16
-      ? {
-          angle: c.cutAngle + (age * Math.PI * 2) / 16,
-          reach: spinFinishRadius,
-          spin: true,
-          finish: true,
-        }
-      : undefined;
   if (!(age >= 0 && age < 9) || c.action !== "sword") return;
-  const f = Math.min(1, age / 8);
   return {
-    angle:
-      c.cutAngle + (c.cutIndex % 2 ? 1 : -1) * (2 * f - 1) * meleeHalfAngle,
-    reach: reachFor(9),
+    angle: c.cutAngle,
+    reach: reachFor(9) * (0.58 + 0.42 * Math.sin((Math.PI * age) / 8)),
   };
 }
-export const spinFinishRadius = 7,
-  whirlBeat = 15;
+export const thrustAngle = Math.PI / 10,
+  whirlBeat = 15,
+  woundThreshold = 4;
 export const skyCuts = [16, 25, 34, 43, 55],
   skyEnd = 69;
 export const leapRange = 15,
@@ -3492,9 +3482,9 @@ const strings = {
     [80, 17, 18, 3.6, 0],
   ],
   9: [
-    [21, 8, 8, 0.2, 1],
-    [20, 9, 7, 0.25, 1.1],
-    [84, 19, 10, 0, 0],
+    [12, 7, 5, 0, 0.7],
+    [12, 8, 5, 0, 0.8],
+    [60, 14, 9, 0, 0],
   ],
 };
 function displace(c, t, stun, distance) {
@@ -3533,16 +3523,25 @@ function metalArea(s, c, r, damage, slow = 0) {
       continue;
     }
     if (t.hits > before && t.hp) {
-      // Refresh expiry without postponing the next damage tick.
+      // Each opponent must stay in the same whirlwind for four damaging beats.
       t.bleeds ??= {};
       const old = t.bleeds[c.seat];
-      const stacks = Math.min(4, (old?.stacks || 0) + 1);
+      const marks = old?.next
+        ? woundThreshold
+        : old?.last === s.t - whirlBeat
+          ? old.marks + 1
+          : 1;
+      const active = marks === woundThreshold;
       t.bleeds[c.seat] = {
-        stacks,
-        next: old?.next ?? s.t + 60,
-        until: s.t + 120,
+        marks,
+        last: s.t,
+        next: old?.next || (active ? s.t + 30 : 0),
+        until: s.t + (active ? 120 : whirlBeat + 1),
       };
-      t.bleed = (t.bleed || 0) + stacks - (old?.stacks || 0);
+      if (active && !old?.next) {
+        t.bleed = (t.bleed || 0) + 1;
+        signal(t, "Sangramento!");
+      }
     }
   }
 }
@@ -3739,7 +3738,8 @@ function meleeContact(s, c, p, e) {
     rapid = c.fixed && c.skin === 7,
     sequence = c.fixed && strings[c.skin],
     move = rapid ? claw : sequence && sequence[swing - 1];
-  let nearest = Infinity;
+  let nearest = Infinity,
+    healed = false;
   for (const t of s.cats) {
     if (!t.hp || t.team === c.team) continue;
     const x = t.x - c.x,
@@ -3749,7 +3749,8 @@ function meleeContact(s, c, p, e) {
       d > reach ||
       (spin
         ? e.touched & (1 << t.seat)
-        : x * dx + y * dy < Math.cos(meleeHalfAngle) * d) ||
+        : x * dx + y * dy <
+          Math.cos(c.skin === 9 ? thrustAngle : meleeHalfAngle) * d) ||
       clearDistance(s, c, Math.atan2(x, y), d) < d ||
       intercept(s, c.team, c, x, y)
     )
@@ -3776,8 +3777,11 @@ function meleeContact(s, c, p, e) {
     if (sequence && swing === sequence.length - 1) c.meleeLink = s.t;
     // Rapid claws use ordinary hitstun and its immunity window. A tiny push
     // on every claw used to cancel enemy movement even during that window.
+    if (c.skin === 9 && !healed) {
+      restore(c, swing === 3 ? 10 : 4, c);
+      healed = true;
+    }
     if (c.skin === 9 && swing === 3) {
-      restore(c, Math.round(c.max * 0.1), c);
       if (grabbable(t)) {
         t.lift = uppercutTicks;
         t.launchOwner = c.seat;
@@ -3890,7 +3894,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
             ? (c.chain || 0) + 1
             : 0;
     if (!release && sequence && swing === sequence.length) {
-      c.windup = c.prepare = c.skin === 5 ? 12 : c.skin === 9 ? 14 : 8;
+      c.windup = c.prepare = c.skin === 5 ? 12 : c.skin === 9 ? 7 : 8;
       c.action = "prepare";
       c.strikeAngle = c.angle;
       return;
@@ -3901,23 +3905,10 @@ function launch(s, c, i, p, ax, ay, release = false) {
       c.cutAt = s.t;
       c.cutAngle = c.angle;
     }
-    const finisher = c.fixed && c.skin === 9 && swing === 3;
-    const spin = finisher || (c.fixed && c.skin === 5);
-    const duration = finisher
-      ? 16
-      : spin
-        ? [16, 18, 20][swing - 1]
-        : rapid
-          ? 12
-          : 20;
-    effect(
-      s,
-      c,
-      p,
-      p.type,
-      finisher ? spinFinishRadius : reachFor(c.skin),
-      duration,
-    );
+    const spin = c.fixed && c.skin === 5;
+    const duration =
+      c.skin === 9 ? 12 : spin ? [16, 18, 20][swing - 1] : rapid ? 12 : 20;
+    effect(s, c, p, p.type, reachFor(c.skin), duration);
     const e = s.effects.at(-1);
     Object.assign(e, { swing, team: c.team });
     if (spin) {
@@ -4482,10 +4473,9 @@ export function imminent(s, me) {
       dy = c.y - a.y,
       d = Math.hypot(dx, dy);
     if (
-      d <= (a.skin === 9 ? spinFinishRadius : reachFor(a.skin)) &&
-      (a.skin === 9 ||
-        dx * Math.sin(a.strikeAngle) + dy * Math.cos(a.strikeAngle) >=
-          d * Math.cos(meleeHalfAngle)) &&
+      d <= reachFor(a.skin) &&
+      dx * Math.sin(a.strikeAngle) + dy * Math.cos(a.strikeAngle) >=
+        d * Math.cos(a.skin === 9 ? thrustAngle : meleeHalfAngle) &&
       clearDistance(s, a, Math.atan2(dx, dy), d) >= d
     )
       warn("Finalizador", a.windup, a.seat, a.x);
@@ -4878,16 +4868,14 @@ export function step(s, inputs) {
   }
   // Process all sources before movement so tick timing is independent of seat order.
   for (const c of s.cats) {
-    if (!c.hp || !c.bleed) continue;
+    if (!c.hp || !c.bleeds) continue;
     for (const [owner, wound] of Object.entries(c.bleeds)) {
       if (s.t === wound.next) {
-        const source = s.cats[owner],
-          tickDamage = percentDamage(source, c, wound.stacks, whirlPercent);
-        if (tickDamage) hurt(c, tickDamage, source);
-        c.bleeds[owner] = { ...wound, next: s.t + 60 };
+        hurt(c, 5, s.cats[owner]);
+        c.bleeds[owner] = { ...wound, next: s.t + 30 };
       }
       if (s.t >= wound.until) {
-        c.bleed -= wound.stacks;
+        if (wound.next) c.bleed--;
         delete c.bleeds[owner];
       }
       if (!c.hp) break;
@@ -5571,7 +5559,7 @@ export function step(s, inputs) {
           slot.lock = slot.total = c.fury
             ? Math.round(move[0] / 1.17)
             : move[0];
-          c.cd = c.recovery = Math.min(12, slot.lock - 3);
+          c.cd = c.recovery = c.skin === 9 ? 12 : Math.min(12, slot.lock - 3);
         }
         if (index > 0 && !magic.lances) {
           c.recoil = 14;
@@ -6413,7 +6401,7 @@ export function bot(s, i) {
       d <= spinRadius &&
       !blockedLane &&
       (c.slots[0].lock > 16 ||
-        c.whirl ||
+        (c.whirl && !b.bleeds?.[c.seat]?.next) ||
         s.cats.some(
           (t) => t !== b && t.team !== c.team && t.hp && dist(t) < spinRadius,
         ))

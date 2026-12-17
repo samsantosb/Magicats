@@ -1,10 +1,4 @@
-import {
-  potionColors,
-  spraying,
-  echoPoint,
-  sandHeight,
-  spinFinishRadius,
-} from "./sim.js";
+import { potionColors, spraying, echoPoint, sandHeight } from "./sim.js";
 const { sin, cos, PI } = Math,
   tau = PI * 2;
 const honey = "#ffdc87",
@@ -435,16 +429,6 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
       );
   for (const c of s.cats) {
     if (!c.hp || (c.dummy && !c.cage && !c.sandHold)) continue;
-    if (
-      c.skin === 9 &&
-      (c.windup ||
-        (c.action === "sword" && c.cutIndex === 3 && now - c.cutAt < 16))
-    )
-      local(...screen(c.x, c.y, 0), () => {
-        const f = c.windup ? 0.33 : 1 - (now - c.cutAt) / 16;
-        g.globalAlpha = f;
-        dial(spinFinishRadius, honey);
-      });
     if (c.skin === 12) {
       if (!c.form)
         local(...screen(c.x, c.y, 3.5), () => {

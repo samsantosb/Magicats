@@ -1198,46 +1198,32 @@ function cat(g, id, kind = 0) {
         return;
       }
       const age = time - c.cutAt;
-      if (!(age >= 0 && age < 19) || c.action !== "sword") return;
+      if (!(age >= 0 && age < 12) || c.action !== "sword") return;
       const pose = edge || bladePose(c, c.cutAt + 8);
       if (!pose) return;
-      const settle = Math.max(0, (age - 8) / 11);
-      const k = 1 - settle * settle * (3 - 2 * settle);
+      const k = Math.min(1, (12 - age) / 4);
       const drive = Math.sin(Math.PI * Math.min(1, age / 8));
-      const finish = c.cutIndex === 3;
-      const delta = pose.angle - c.cutAngle;
-      // Turn the shoulders first. The helmet tracks the target while the
-      // sword follows through and the grip eases back into the idle pose.
-      const yaw = c.cutAngle + delta * 0.61;
-      g.rotation.y +=
-        Math.atan2(Math.sin(yaw - g.rotation.y), Math.cos(yaw - g.rotation.y)) *
-        k;
-      head.rotation.y -= delta * 0.38 * k;
-      hat.rotation.y = -delta * 0.38 * k;
+      const side = c.cutIndex === 1 ? -1 : c.cutIndex === 2 ? 1 : 0;
+      const turn = c.cutAngle - g.rotation.y;
+      g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
       g.rotation.x *= 1 - k;
-      g.rotation.z *= 1 - k;
-      g.position.y +=
-        k *
-        (finish
-          ? -0.18 + 0.44 * drive
-          : c.cutIndex === 2
-            ? 0.12 * drive
-            : -0.1 * drive);
-      const wrist = finish ? 0.56 + 0.48 * drive : 0.62 + 0.13 * drive;
+      g.rotation.z = side * 0.085 * drive;
+      g.position.y += 0.1 * drive;
+      const wrist = 0.45 + 0.67 * drive;
       const dy = (cutHeight(c.cutIndex, age) - g.position.y) / g.scale.y - 0.93;
       const dz = pose.reach / g.scale.x - wrist;
       rod.position.set(
-        -0.4 * (1 - k) + wrist * Math.sin(delta * 0.39) * k,
+        -0.4 * (1 - k) + side * 0.18 * k * (1 - drive),
         0.69 + 0.24 * k,
-        0.72 + (wrist * Math.cos(delta * 0.39) - 0.72) * k,
+        0.72 + (wrist - 0.72) * k,
       );
       rod.rotation.set(
         0.08 + (Math.atan2(dz, dy) - 0.08) * k,
-        delta * 0.39 * k,
+        0,
         0.48 * (1 - k),
       );
       blade.scale.set(
-        1.65 + (finish ? 0.73 : 0.35) * k,
+        1.65 + (side ? 0.26 : 0.62) * k,
         1.72 + ((Math.hypot(dy, dz) - 0.31) / 1.51 - 1.72) * k,
         1.5 + 0.2 * k,
       );
@@ -2103,7 +2089,7 @@ const projected = new T.Vector3();
 export function cutHeight(index, age) {
   const f = Math.min(1, Math.max(0, age / 8));
   if (index === 3) return 0.28 + 2.63 * (f * f * (3 - 2 * f));
-  return index === 2 ? 0.42 + 1.6 * f : 1.82 - 1.42 * f;
+  return index === 2 ? 1.34 : 0.92;
 }
 export function screen(x, y, h = 0) {
   const a = projected.set(x, h, y).project(camera);

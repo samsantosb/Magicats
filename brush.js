@@ -3208,93 +3208,32 @@ function moonPrint(c, u, t, echo) {
   }
   g.restore();
 }
-// Keep the tip on the sword arc, then let the paint disperse for six
-// frames after the active swing. The rising finisher leaves two tapered pressure lines.
+// A narrow glint follows the tip, with a rising gold accent on the launcher.
 function royalCut(c, time, u) {
+  const pose = bladePose(c, time);
+  if (!pose || pose.spin) return;
   const age = time - c.cutAt,
     stage = c.cutIndex;
-  if (!(age >= 0 && age < 15) || c.action !== "sword") return;
-  const last = Math.min(age, 8),
-    finish = stage === 3;
-  const edge = bladePose(c, c.cutAt + last);
-  if (!edge || edge.spin || finish) return;
-  const color = "#69daf3";
-  const ink = "#3372a5";
-  const point = (frame, k) => {
-    const pose = bladePose(c, c.cutAt + frame);
-    const d = k * pose.reach;
-    return screen(
-      c.x + sin(pose.angle) * d,
-      c.y + cos(pose.angle) * d,
-      1 + (cutHeight(stage, frame) - 1) * k,
+  const ink = stage === 3 ? "#ffbf58" : "#72dfff";
+  const at = (k, offset = 0) =>
+    screen(
+      c.x + sin(pose.angle) * pose.reach * k + cos(pose.angle) * offset,
+      c.y + cos(pose.angle) * pose.reach * k - sin(pose.angle) * offset,
+      1 + (cutHeight(stage, age) - 1) * k,
     );
-  };
-  const tip = point(last, 1),
-    base = point(last, 0.18);
-  const angle = Math.atan2(tip[1] - base[1], tip[0] - base[0]);
-  const fade = Math.min(1, (15 - age) / 7);
+  const tip = at(1);
   g.save();
-  g.globalAlpha *= fade;
-  if (last > 0) {
-    const start = Math.max(0, age - 7.5);
-    const sample = (k) => start + (last - start) * k;
-    // A crescent with two fine edges, split at the tail like a brush stroke.
-    const outer = curve(28, (k) => point(sample(k), 1 - 0.12 * (1 - k) ** 2));
-    const inner = curve(28, (k) =>
-      point(
-        sample(k),
-        1 -
-          0.12 * (1 - k) ** 2 -
-          0.27 * Math.sin(k * pi * 0.76) * Math.min(1, last / 4),
-      ),
+  g.globalAlpha *= Math.min(1, (9 - age) / 4);
+  stroke([at(0.24), tip], u * 0.2, ink + "80");
+  stroke([at(0.34), tip], u * 0.075, paper);
+  for (const sign of [-1, 1]) {
+    const trail = curve(14, (k) =>
+      at(0.2 + 0.8 * k, sign * 0.35 * sin(pi * k)),
     );
-    const wash = g.createLinearGradient(...outer[0], ...tip);
-    wash.addColorStop(0, color + "00");
-    wash.addColorStop(0.45, color + "83");
-    wash.addColorStop(0.85, color + "c4");
-    wash.addColorStop(1, "#fffddd80");
-    g.beginPath();
-    for (const xy of [...outer, ...inner.slice().reverse()]) g.lineTo(...xy);
-    g.closePath();
-    g.fillStyle = wash;
-    g.fill();
-    const width = u * Math.min(1, last / 3) * 0.12;
-    stroke(outer, width, ink);
-    stroke(outer, width * 0.76, color);
-    stroke(outer, width * 0.43, "#ffffef");
-    stroke(inner, width * 0.28, paper);
-    const filament = curve(18, (k) =>
-      point(sample(k * 0.81), 1.02 - 0.065 * (1 - k)),
-    );
-    stroke(filament, width * 0.27, paper);
-    for (let j = 0; j < 4; j++) {
-      const k = (j + 0.42) / 4;
-      const [x, y] = point(sample(k), 0.82 + 0.16 * cos(j * 2.7));
-      const glint = Math.sin(pi * k) * Math.min(1, last / 5);
-      gleam(
-        x,
-        y - u * (1 - fade) * 0.7,
-        u * glint * (0.19 + 0.09 * sin(time * 0.4 + j)),
-        0.32 * j,
-        ink,
-      );
-    }
+    stroke(trail, 0.046 * u, ink);
   }
-  if (age < 9) {
-    // A luminous fuller and a swept gold guard on the two-handed blade.
-    const length = Math.hypot(tip[0] - base[0], tip[1] - base[1]);
-    local(...base, angle, () => {
-      const w = u * 0.27;
-      g.scale(length / 100, w / 10);
-      wash("M0 0L8 -9L77 -6L100 0L77 6L8 9Z", "#d4f5ff", ink, 1.1);
-      wash("M5 0L100 0L77 6L8 9Z", "#72b2df");
-      wash("M9 -2L93 0L9 2L17 0Z", "#fffdf1");
-      wash("M4 0L13 -5L23 0L13 5Z", ink);
-      wash("M9 0L13 -3L18 0L13 3Z", "#fff5af");
-    });
-    glow(...tip, u * 0.58, color);
-    gleam(...tip, u * 0.37, angle + pi / 2, ink);
-  }
+  glow(...tip, u * 0.54, ink);
+  gleam(...tip, u * (stage === 3 ? 0.41 : 0.26), age * 0.17, ink);
   g.restore();
 }
 // Five strokes draw a star in the air. Each tip follows the same clock as damage.
@@ -3382,11 +3321,11 @@ function constellation(s, c, u, sub) {
 }
 function swordLight(c, time, u) {
   const edge = bladePose(c, time),
-    tint = edge?.finish ? "#ffdd88" : "#89e9ff";
+    tint = "#89e9ff";
   g.save();
   if (!edge?.spin) royalCut(c, time, u);
   else {
-    const age = time - (edge.finish ? c.cutAt : c.spinStart);
+    const age = time - c.spinStart;
     const tail = Math.min(age, 6.8);
     const at = (pose, k) =>
       screen(

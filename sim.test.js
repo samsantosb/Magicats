@@ -1143,7 +1143,7 @@ test("arena skills use the native school and M1 is repeatable without spending a
       fireSlot(s, 0);
       const frame = [5, 7, 9].includes(id)
         ? 1 +
-          [0, interval, { 5: 39, 7: 2 * interval, 9: 41 }[id]]
+          [0, interval, { 5: 39, 7: 2 * interval, 9: 24 }[id]]
             .filter((frame) => frame <= i)
             .at(-1)
         : 1 +
@@ -2114,7 +2114,7 @@ test("Knight lifts on the third strike with hitstun and no horizontal push or sl
   const s = arenaDuel(9),
     [c, t] = s.cats;
   t.x = 0;
-  for (let i = 0; i < 42; i++) fireSlot(s, 0);
+  for (let i = 0; i < 25; i++) fireSlot(s, 0);
   assert.ok(c.windup && c.chain === 3 && t.hits === 2);
   const x = t.x;
   advanceDuel(s, 14);
@@ -2124,7 +2124,7 @@ test("Knight lifts on the third strike with hitstun and no horizontal push or sl
   assert.equal(t.x, x);
   assert.ok(!t.uppercut && !t.lift);
 });
-test("Whirlwind stacks both reductions with the class multiplier including bleed, only staggers on entry, drains in three seconds and recharges", () => {
+test("Whirlwind deals low direct damage, refreshes a single wound, only staggers on entry, drains in three seconds and recharges", () => {
   const s = arenaDuel(9),
     [c, t] = s.cats;
   for (let n = 0; n < 180; n++) {
@@ -2132,13 +2132,13 @@ test("Whirlwind stacks both reductions with the class multiplier including bleed
     if (!n) assert.ok(t.stun);
     if (n > 5) assert.ok(!t.stun);
   }
-  assert.ok(c.exhausted && !c.energy && t.bleed === 4);
+  assert.ok(c.exhausted && !c.energy && t.bleed === 1);
   const h = t.hits;
   fireSlot(s, 1);
-  assert.equal(t.bleed, 4);
+  assert.equal(t.bleed, 1);
   assert.ok(t.hits <= h + 1);
   advanceDuel(s, 300);
-  assert.equal(t.taken, Math.round(64 * 0.75 * 0.8 * 0.6));
+  assert.equal(t.taken, Math.round(36 * 0.75 * 0.8 * 0.6) + 8 * 5);
   assert.equal(t.bleed, 0);
   assert.equal(c.energy, 180);
   assert.ok(!c.exhausted);
@@ -2199,7 +2199,7 @@ test("Demon fires every nine ticks and recasts lunar volleys", () => {
 for (const [id, times, delay, knock] of [
   [5, [0, 18, 39], 12, 3.6],
 
-  [9, [0, 21, 41], 14, 0],
+  [9, [0, 12, 24], 7, 0],
 ]) {
   const opener = () => {
     const s = arenaDuel(id);
@@ -2374,22 +2374,35 @@ test("Aurora accelerates allied secondary spells only while active", () => {
   playTeam(s, 0, 181);
   assert.ok(!s.cats[2].blessed);
 });
-test("bleed ramps on contact, ticks while escaping, then expires", () => {
+test("Four consecutive contacts open a wound that ticks four times after escape", () => {
   const s = arenaDuel(9),
     [c, t] = s.cats;
-  step(s, [[0, 0, 6, 0, 2], idle]);
-  advanceDuel(s, 1);
+  for (let i = 0; i < 45; i++) fireSlot(s, 1);
+  assert.equal(t.bleeds[0].marks, 3);
+  assert.ok(!t.bleed);
+  fireSlot(s, 1);
   assert.equal(t.bleed, 1);
-  while (s.t < 16) fireSlot(s, 1);
-  assert.equal(t.bleed, 2);
   const hp = t.hp,
     score = c.dealt;
   t.x = 13;
-  advanceDuel(s, 120);
-  assert.equal(t.hp, hp - 1);
-  assert.equal(c.dealt, score + 1);
+  for (let i = 1; i <= 4; i++) {
+    advanceDuel(s, 30);
+    assert.equal(t.hp, hp - 5 * i);
+  }
+  assert.equal(c.dealt, score + 20);
   assert.equal(t.bleed, 0);
   assert.ok(!t.stun);
+});
+test("Leaving before the fourth spin resets the marks", () => {
+  const s = arenaDuel(9),
+    t = s.cats[1];
+  for (let i = 0; i < 45; i++) fireSlot(s, 1);
+  t.x = 15;
+  for (let i = 0; i < 15; i++) fireSlot(s, 1);
+  t.x = 2;
+  fireSlot(s, 1);
+  assert.equal(t.bleeds[0].marks, 1);
+  assert.ok(!t.bleed);
 });
 test("absorbed cuts do not cause bleeding", () => {
   const s = arenaDuel(9),
@@ -2404,13 +2417,17 @@ test("late roll replays spinning cuts without duplicating bleed", () => {
   const s = arenaDuel(9),
     net = new Rollback(arenaDuel(9), [0, 1]);
   for (let n = 0; n < 160; n++) {
-    const a = n === 0 ? [0, 0, 6, 0, 2] : idle,
-      b = n === 30 ? [1, 0, 1, 0, rollCode] : idle;
+    const a = n < 61 ? [0, 0, 6, 0, 2] : idle,
+      b = n === 44 ? [1, 0, 1, 0, rollCode] : idle;
     step(s, [a, b]);
     net.put(n, 0, a);
-    if (n !== 30) net.put(n, 1, b);
-    if (n === 85) net.put(30, 1, [1, 0, 1, 0, rollCode]);
+    if (n !== 44) net.put(n, 1, b);
+    if (n === 85) net.put(44, 1, [1, 0, 1, 0, rollCode]);
     net.advance();
+    if (n === 80) {
+      assert.equal(net.s.cats[1].bleed, 1);
+      assert.ok(!s.cats[1].bleed);
+    }
   }
   assert.deepEqual(net.s, s);
 });
@@ -2616,11 +2633,11 @@ test("held M1 strings expose their real startup, recovery and impact in training
     for (let i = 0; i < 140 && !c.finishAt; i++) fireSlot(s, 0);
     assert.ok(c.finishAt, finishers[id][0]);
     assert.equal(c.chain, chainSize(id));
-    const startup = { 5: 12, 7: 8, 9: 14 }[id] || 0;
+    const startup = { 5: 12, 7: 8, 9: 7 }[id] || 0;
     assert.equal(s.startup, startup);
     assert.equal(
       s.recovery,
-      [27, 27, 0, 8, 27, 26, 27, 23, 27, 24, 20, 8, 0, 0, 27][id],
+      [27, 27, 0, 8, 27, 26, 27, 23, 27, 31, 20, 8, 0, 0, 27][id],
     );
     if (startup) {
       const n = t.hits;
@@ -3625,7 +3642,7 @@ test("Rollback replays a late aerial grab with exactly five hits", () => {
 });
 
 test("Opening M1 hitstun for all fifteen kits, including zero on guided and continuous hits", () => {
-  const opening = [6, 8, 0, 0, 0, 9, 0, 4, 5, 8, 0, 0, 0, 0, 6];
+  const opening = [6, 8, 0, 0, 0, 9, 0, 4, 5, 5, 0, 0, 0, 0, 6];
   for (const id of kits.keys()) {
     const s = arenaDuel(id),
       t = s.cats[1];
@@ -3659,18 +3676,18 @@ test("Two different melee attackers cannot extend ordinary hitstun by alternatin
   playTeam(s, 0, 4);
   step(s, [idle, idle, [0, 0, -3, 0, kits[5][0].code], idle]);
   assert.equal(t.hits, 2);
-  assert.equal(t.stun, 3);
+  assert.equal(t.stun, 0);
 });
-test("Rebite heals for each enemy in the final spin and never on a blocked swing", () => {
+test("Rebite heals once per thrust and never on a blocked swing", () => {
   for (const scenario of ["miss", "guard", "dodge", "double", "cap", "kill"]) {
     const s = teamFight(9),
       [c, t, ally, other] = s.cats;
     ally.y = 12;
     t.x = 0;
     other.x = 15;
-    for (let i = 0; i < 42; i++) playTeam(s, 1);
-    assert.equal(c.windup, 14);
-    assert.equal(c.hp, c.max - 40);
+    for (let i = 0; i < 25; i++) playTeam(s, 1);
+    assert.equal(c.windup, 7);
+    assert.equal(c.hp, c.max - 32);
     if (scenario === "miss") t.x = 15;
     if (scenario === "dodge") t.dodge = 20;
     if (scenario === "guard") {
@@ -3678,17 +3695,15 @@ test("Rebite heals for each enemy in the final spin and never on a blocked swing
       t.ward = 60;
     }
     if (scenario === "double") {
-      other.x = 0;
-      other.y = 1.8;
+      other.x = 2;
+      other.y = 0;
     }
     if (scenario === "kill") t.hp = 1;
     if (scenario === "cap") c.hp = c.max - 1;
     const before = c.hp;
     playTeam(s, 0, 14);
     if (scenario === "double") assert.ok(t.lift && other.lift);
-    const heal = ["double", "cap", "kill"].includes(scenario)
-      ? Math.round(0.1 * c.max) * (scenario === "double" ? 2 : 1)
-      : 0;
+    const heal = ["double", "cap", "kill"].includes(scenario) ? 10 : 0;
     assert.equal(c.hp, Math.min(c.max, before + heal), scenario);
   }
 });
@@ -3709,30 +3724,16 @@ test("Only the final four startup frames of heavy melee strings have armor", () 
   }
 });
 
-import { canMark, superArmor, spinFinishRadius, energyMax } from "./sim.js";
-test("Rebite has 20% base defense and catches late entrants from behind once per spin", () => {
-  const s = teamFight(9),
-    [c, t, ally, other] = s.cats;
-  assert.equal(c.def, 20);
-  c.hp -= 100;
-  ally.y = 12;
+import { canMark, superArmor, energyMax } from "./sim.js";
+test("Rebite misses lateral targets with M1 and cannot heal by stabbing air", () => {
+  const s = arenaDuel(9),
+    [c, t] = s.cats;
   t.x = 0;
-  playTeam(s, 1, 42);
-  assert.equal(c.windup, 14);
-  t.x = c.x + spinFinishRadius - 0.01;
-  other.x = c.x - spinFinishRadius - 0.01;
-  const before = c.hp,
-    hits = t.hits;
-  playTeam(s, 0, 14);
-  assert.equal(t.hits, hits + 1);
-  assert.equal(other.hits, 0);
-  assert.equal(c.hp, before + 31);
-  other.x = c.x - spinFinishRadius + 0.01;
-  playTeam(s, 0, 14);
-  assert.equal(t.hits, hits + 1);
-  assert.equal(other.hits, 1);
-  assert.ok(t.lift && other.lift);
-  assert.equal(c.hp, before + 62);
+  t.y = 2;
+  c.hp -= 40;
+  for (let i = 0; i < 40; i++) fireSlot(s, 0);
+  assert.equal(c.hp, c.max - 40);
+  assert.equal(t.hits, 0);
 });
 test("Piche alternates full volleys and applies one status per burst", () => {
   const s = arenaDuel(12),
@@ -3864,24 +3865,21 @@ test("Late volleys, laser echoes and sand captures converge under rollback", () 
     assert.deepEqual(play(true), expected);
   }
 });
-test("Rebite's finisher in 3v3 launches all three opponents and heals exactly 93 HP", () => {
-  const s = equip(start(4, [9, 1, 12, 13, 14, 8]));
+test("Rebite can only launch opponents aligned with the last thrust in 3v3", () => {
+  const s = equip(start(4, [9, 1, 12, 3, 14, 8]));
   const [a] = s.cats;
   a.hp -= 120;
   const play = (key) =>
     step(s, [[0, 0, 5, 0, key], idle, idle, idle, idle, idle]);
-  for (let i = 0; i < 42; i++) play(1);
+  for (let i = 0; i < 25; i++) play(1);
   s.cats.forEach((c, i) => {
-    c.x = [0, 6, 2, -6, -2, 0][i];
-    c.y = [0, 0, 0, 0, 0, 6][i];
+    c.x = [0, 4, 2, -4, -2, 0][i];
+    c.y = [0, 0, 0, 0, 0, 4][i];
   });
   const hp = a.hp;
-  for (let i = 0; i < 25; i++) play(0);
-  assert.equal(a.hp - hp, 93);
-  for (const c of s.cats.slice(1)) {
-    assert.equal(c.hits, c.seat % 2);
-    assert.equal(!!c.lift, !!(c.seat % 2));
-  }
+  for (let i = 0; i < 7; i++) play(0);
+  assert.equal(a.hp - hp, 10);
+  for (const c of s.cats.slice(1)) assert.equal(!!c.lift, c.seat === 1);
 });
 test("Tique hits at 60% and the pair of echoes doubles the new output", () => {
   for (const ult of [false, true]) {
