@@ -1,3 +1,4 @@
+import { jigBeat, lanceGap, lanceWindup } from "./sim.js";
 import { imminent } from "./awareness.js";
 let pending = [],
   volume = 0.64;
@@ -169,6 +170,21 @@ function play({ kind, pan, level, rank, c, enemy }) {
   ];
   const fire = (slot, gain, rate = 1, length, delay) =>
     sample(slot, gain, rate, pan, length, delay);
+  if (c.skin === 10 && ["basic", "spell", "skill", "ultimate"].includes(kind)) {
+    if (c.skill === 1) notes([523, 659, 784], 0.08);
+    if (c.skill === 2) notes([587, 740, 880, 1175], 0.065, 0.1);
+    scale = 1;
+    priority = 0;
+    return;
+  }
+  if (c.skin === 11 && ["basic", "spell", "skill", "ultimate"].includes(kind)) {
+    voice(2200, 390, 0.12, 0.099, "noise", 0, pan);
+    voice(880, 196, 0.134, 0.085, "triangle", 0, pan);
+    if (c.skill === 4) voice(112, 42, 0.84, 0.22, "sine", 0, pan);
+    scale = 1;
+    priority = 0;
+    return;
+  }
   switch (kind) {
     case "warning":
       fire(19, 0.41, 1, 0.37);
@@ -222,6 +238,20 @@ function play({ kind, pan, level, rank, c, enemy }) {
   priority = 0;
   scale = 1;
 }
+// Three bars of 6/8 in D mixolydian. Schedule by simulation beat, never by render FPS.
+const jig = [
+  587, 740, 880, 988, 880, 740, 659, 784, 988, 1047, 988, 784, 880, 740, 659,
+  587, 440, 587,
+];
+function flute(hz, pan, level) {
+  priority = 8;
+  scale = level;
+  voice(hz * 0.994, hz * 1.003, 0.225, 0.15, "sine", 0, pan);
+  voice(hz * 2, hz * 2, 0.135, 0.031, "sine", 0, pan);
+  voice(hz * 3, hz * 3, 0.064, 0.022, "noise", 0, pan);
+  scale = 1;
+  priority = 0;
+}
 export function sounds(s, me, finished) {
   if (finished && !ended) {
     ended = true;
@@ -248,6 +278,40 @@ export function sounds(s, me, finished) {
       enemy: c.team !== player.team,
       pan: Math.max(-0.8, Math.min(0.8, (x - player.x) / 16)),
     });
+  }
+  for (const e of s.effects) {
+    if (!["jig", "trill", "thor", "lances"].includes(e.type)) continue;
+    const origin = s.cats[e.owner],
+      age = e.total - e.life;
+    if (!origin?.hp || (e.type === "lances" && e.ids[0] !== 1)) continue;
+    const level =
+      origin === player
+        ? 0.92
+        : Math.max(
+            0,
+            0.52 - Math.hypot(player.x - origin.x, player.y - origin.y) / 45,
+          );
+    if (!level) continue;
+    const pan = Math.max(-0.8, Math.min(0.8, (origin.x - player.x) / 16));
+    if (e.type === "jig" || e.type === "trill") {
+      const solo = e.type === "jig",
+        gap = solo ? jigBeat : 6,
+        index = Math.floor((age - 1) / gap);
+      if (index < 0 || s.t - age + 1 + index * gap <= lastTick) continue;
+      flute(
+        solo ? jig[index] : [440, 554, 659, 740, 880][index],
+        pan,
+        level * (solo ? (index % 3 ? 0.76 : 1) : 0.62),
+      );
+    } else {
+      const storm = e.type === "thor",
+        start = storm ? 36 : lanceWindup,
+        gap = storm ? 24 : lanceGap;
+      if (age >= start && s.t - ((age - start) % gap) > lastTick) {
+        voice(4200, 320, 0.15, 0.093 * level, "noise", 0, pan);
+        if (storm) voice(133, 42, 0.52, 0.25 * level, "triangle", 0.03, pan);
+      }
+    }
   }
   const danger = imminent(s, me);
   if (danger && danger.id !== seen[me]?.danger && danger.remaining >= 5)

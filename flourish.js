@@ -921,17 +921,26 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
           }
         }
         ctx.restore();
-      } else if (magic.type === "bubble" || magic.type === "fountain") {
+      } else if (["chargeUp", "tempo"].includes(magic.type)) {
+        const [px, py] = screen(c.x, c.y);
+        star(px, py - u * 2.65, u * 0.28, magic.color);
+      } else if (
+        magic.type === "reel" ||
+        magic.type === "bubble" ||
+        magic.type === "fountain"
+      ) {
         const well = magic.type === "fountain",
-          point = well ? c : aim(c.x, c.y, ax, ay, scale);
+          point = well
+            ? c
+            : aim(c.x, c.y, ax, ay, magic.type === "reel" ? 1 : scale);
         const [px, py] = screen(point.x, point.y),
-          r = (well ? 4.6 : 4.5) * scale * u;
+          r = magic.type === "reel" ? 5 * u : (well ? 4.6 : 4.5) * scale * u;
         ctx.save();
         ctx.beginPath();
         ctx.ellipse(px, py, r, r * ratio, 0, 0, tau);
-        ctx.fillStyle = "#55dcff2a";
+        ctx.fillStyle = magic.type === "reel" ? "#ffb6cf2a" : "#55dcff2a";
         ctx.fill();
-        ctx.strokeStyle = "#bcf3ff";
+        ctx.strokeStyle = magic.type === "reel" ? magic.color : "#bcf3ff";
         ctx.lineWidth = 2;
         ctx.stroke();
         star(px, py, 7, "#e6ffff");
@@ -1189,6 +1198,19 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
       disc(7, -4, 1, "#fff5cd");
       ctx.restore();
     }
+    ctx.restore();
+  }
+  const player = s?.cats[me];
+  if (player?.hp && player.blind) {
+    const [x, y] = screen(player.x, player.y, 1);
+    const shade = ctx.createRadialGradient(x, y, u * 2, x, y, u * 5.5);
+    shade.addColorStop(0, "#37285c00");
+    shade.addColorStop(0.7, "#201c3eda");
+    shade.addColorStop(1, "#15142afc");
+    ctx.save();
+    ctx.globalAlpha *= Math.min(1, player.blind / 16);
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, innerWidth, innerHeight);
     ctx.restore();
   }
 }

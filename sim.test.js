@@ -135,7 +135,7 @@ test("late ice command restores freeze and effect history", () => {
   assert.deepEqual(b.s, a.s);
 });
 import { classes, builds, practice, allowed, ultimates } from "./sim.js";
-test("ten distinct specials and four allowed elements per class", () => {
+test("distinct specials and four allowed elements per class", () => {
   assert.equal(new Set(ultimates.map((u) => u[0])).size, classes.length);
   for (const [id, b] of builds.entries()) {
     assert.equal(new Set(classes[id][3]).size, 4);
@@ -277,6 +277,8 @@ test("number keys resolve to the current mage and never accept legacy slots", ()
     "void",
     "blizzard",
     "crag",
+    "sun",
+    "storm",
   ];
   for (const [i, b] of builds.entries()) {
     assert.equal(classes[i][3].length, 4);
@@ -673,7 +675,7 @@ test("selection ratings match movement, health, special recovery and damage in a
       remaining: 10,
       life: 20,
       type: "orb",
-      ids: [1],
+      ids: [affinity[skin] === 1 ? 11 : 1],
       damage: 100,
       color: "#f7d458",
     });
@@ -1140,7 +1142,7 @@ test("arena skills use the native school and M1 is repeatable without spending a
             .filter((frame) => frame <= i)
             .at(-1)
         : 1 +
-          [0, interval, 2 * interval - ([2, 3].includes(id) ? 0 : 6)]
+          [0, interval, 2 * interval - ([2, 3, 10, 11].includes(id) ? 0 : 6)]
             .filter((frame) => frame <= i)
             .at(-1);
       assert.equal(s.cats[0].castTick, frame, id + " at " + i);
@@ -1547,6 +1549,11 @@ test("all field edges match the first pulse within .01 units", () => {
         t = s.cats[1];
       t.dummy = true;
       step(s, [[0, 0, 6, 0, skyCode], idle]);
+      if (sky.type === "chargeUp") {
+        assert.ok(s.cats[0].electric);
+        assert.equal(t.hits, 0);
+        continue;
+      }
       const e = s.effects.find((e) => e.sky);
       const z = contactZones(e, 18).sort(
         (a, b) => b.x + b.size - (a.x + a.size),
@@ -2563,9 +2570,9 @@ test("Blood maintains claw pressure without a finisher", () => {
     }
   }
 });
-test("nine held M1 strings expose their real startup, recovery and impact in training", () => {
+test("held M1 strings expose their real startup, recovery and impact in training", () => {
   for (const id of kits.keys()) {
-    if (id === 7) continue;
+    if (id === 7 || id === 10) continue;
     const s = equip(practice(id)),
       [c, t] = s.cats;
     c.hp -= 50;
@@ -2576,7 +2583,7 @@ test("nine held M1 strings expose their real startup, recovery and impact in tra
     assert.equal(c.chain, chainSize(id));
     const startup = { 5: 12, 7: 8, 9: 14 }[id] || 0;
     assert.equal(s.startup, startup);
-    assert.equal(s.recovery, [33, 33, 0, 8, 33, 30, 33, 23, 33, 28][id]);
+    assert.equal(s.recovery, [33, 33, 0, 8, 33, 30, 33, 23, 33, 28, 20, 8][id]);
     if (startup) {
       const n = t.hits;
       advanceDuel(s, startup - 1);
@@ -2584,6 +2591,9 @@ test("nine held M1 strings expose their real startup, recovery and impact in tra
       advanceDuel(s, 1);
       assert.equal(t.hits, n + 1);
       assert.equal(t.lastStun, { 5: 18, 7: 11, 9: 16 }[id]);
+    } else if (id === 11) {
+      advanceDuel(s, 4);
+      assert.equal(t.lastStun, 5);
     } else if (id === 2 || id === 3) {
       if (id === 3) advanceDuel(s, 4);
       assert.equal(c.lastPulseBonus, c.finishAt);
@@ -2690,7 +2700,13 @@ test("every local bot seat draws independently, including mirrors and allies", (
     let draws = 0;
     const ids = botRoster(mode, 0, () => (draws++ % 2 ? 0.9999 : 0));
     assert.equal(draws, count(mode) - 1);
-    assert.deepEqual(ids, [0, 0, 9, 0, 9, 0].slice(0, count(mode)));
+    assert.deepEqual(
+      ids,
+      [0, 0, classes.length - 1, 0, classes.length - 1, 0].slice(
+        0,
+        count(mode),
+      ),
+    );
   }
 });
 test("3v3 formations deploy tanks in front when present", () => {
@@ -3166,4 +3182,131 @@ test("Snowball slows even wet opponents without stunning or stopping movement", 
   advanceDuel(s, 149);
   assert.equal(t.heavySlow, 0);
   assert.ok(t.brittle);
+});
+
+test("Bard plays five notes and marks defense, then heals and accelerates", () => {
+  const s = arenaDuel(10),
+    [c, t] = s.cats;
+  fireSlot(s, 0);
+  advanceDuel(s, 45);
+  assert.equal(t.hits, 5);
+  assert.ok(t.resonance && !t.stun);
+  c.hp -= 40;
+  const hp = c.hp;
+  fireSlot(s, 1);
+  assert.ok(c.hp > hp);
+  assert.equal(c.tempo, 180);
+  const x = c.x;
+  step(s, [[1, 0, 0, 1, 0], idle]);
+  assert.ok(Math.abs(c.x - x - 0.17 * 0.9 * 1.05 * 1.3) < 1e-6);
+  advanceDuel(s, 181);
+  assert.ok(!t.resonance && !c.tempo);
+});
+test("Bard field reverses opponents, damages periodically and leaves allies alone", () => {
+  const s = equip(start(3, [10, 1, 2, 4]));
+  s.cats.forEach((c, i) => Object.assign(c, { x: [-3, 3, 5, 19][i], y: 0 }));
+  step(s, [[0, 0, 6, 0, 3], idle, idle, idle]);
+  step(s, [idle, [1, 0, 1, 0, 0], idle, idle]);
+  assert.ok(s.cats[1].x < 3);
+  for (let i = 0; i < 237; i++) step(s, [idle, idle, idle, idle]);
+  assert.deepEqual(
+    s.cats.map((c) => c.hits),
+    [0, 8, 0, 0],
+  );
+});
+test("Bard full jig stays within 1 HP of 80% of the slam across defenses", () => {
+  for (const opponent of classes.keys()) {
+    const totals = [5, 10].map((id) => {
+      const s = equip(start(0, [id, opponent])),
+        [c, t] = s.cats;
+      c.x = -1;
+      t.x = 1;
+      c.y = t.y = 0;
+      step(s, [[0, 0, 2, 0, 10], idle]);
+      advanceDuel(s, 220);
+      assert.equal(t.hits, id === 5 ? 1 : 18);
+      return t.taken;
+    });
+    assert.ok(Math.abs(totals[0] * 0.8 - totals[1]) < 1);
+  }
+});
+test("Jig tracks through rolls while trees and barriers absorb its notes", () => {
+  for (const obstacle of ["roll", "tree", "wall"]) {
+    const s = arenaDuel(10),
+      [c, t] = s.cats;
+    c.x = -6;
+    t.x = 6;
+    if (obstacle === "tree") c.y = t.y = 16;
+    if (obstacle === "wall")
+      s.effects.push({
+        x: 0,
+        y: 0,
+        life: 350,
+        total: 350,
+        type: "wall",
+        angle: Math.PI / 2,
+        team: t.team,
+        size: 6,
+        hp: 500,
+        ids: [6],
+      });
+    step(s, [[0, 0, 12, 0, 10], idle]);
+    for (let j = 0; j < 240; j++)
+      step(s, [
+        idle,
+        obstacle === "roll" && j === 12 ? [0, 1, 0, 1, rollCode] : idle,
+      ]);
+    assert.equal(t.hits, obstacle === "roll" ? 18 : 0, obstacle);
+  }
+});
+test("Thunder can overcharge its missiles and land all five lightning strikes", () => {
+  const s = arenaDuel(11),
+    [c, t] = s.cats;
+  fireSlot(s, 0);
+  assert.equal(c.slots[0].lock, 33);
+  advanceDuel(s, 10);
+  fireSlot(s, 2);
+  assert.equal(c.electric, 210);
+  advanceDuel(s, 6);
+  fireSlot(s, 0);
+  assert.equal(c.slots[0].lock, 11);
+  advanceDuel(s, 11);
+  fireSlot(s, 0);
+  advanceDuel(s, 21);
+  assert.equal(t.hits, 3);
+  assert.ok(c.slots[2].lock < 540);
+  fireSlot(s, 1);
+  assert.equal(castState(c), "Superarmadura");
+  advanceDuel(s, 95);
+  assert.equal(t.hits, 8);
+});
+test("Thor warns before four strikes, blinds inside and expires", () => {
+  const s = arenaDuel(11),
+    t = s.cats[1];
+  step(s, [[0, 0, 6, 0, 10], idle]);
+  advanceDuel(s, 35);
+  assert.ok(!t.hits && !t.blind);
+  advanceDuel(s, 1);
+  assert.equal(t.hits, 1);
+  assert.ok(t.blind);
+  advanceDuel(s, 74);
+  assert.equal(t.hits, 4);
+  assert.ok(t.blind);
+  advanceDuel(s, 92);
+  assert.ok(!t.blind);
+});
+test("Late music and lightning commands replay exactly", () => {
+  const play = (late) => {
+    const g = new Rollback(equip(start(0, [10, 11])), [0, 1]);
+    for (let i = 0; i < 110; i++) {
+      for (const id of [0, 1])
+        if (!late || i !== 4)
+          g.put(i, id, i === 4 ? [0, 0, id ? -15 : 15, 0, 10] : idle);
+      if (late && i === 73)
+        for (const id of [0, 1]) g.put(4, id, [0, 0, id ? -15 : 15, 0, 10]);
+      g.advance();
+    }
+    return g.s;
+  };
+  assert.deepEqual(play(true), play(false));
 });

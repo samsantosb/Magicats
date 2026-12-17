@@ -316,6 +316,7 @@ function glyph(id) {
     "M5 15H20C32 14 23 1 18 10M3 21H30C40 21 35 8 30 14M8 27H23C33 28 25 39 20 33",
     "M20 3Q31 18 31 24A11 11 0 1 1 9 24Q9 18 20 3ZM14 25Q15 30 20 30",
     "M5 35L22 18L32 5L35 4L34 14L12 36ZM7 17L24 34",
+    "M13 29V10L32 5V25M13 29a5 4 0 1 1-10 0a5 4 0 1 1 10 0M32 25a5 4 0 1 1-10 0a5 4 0 1 1 10 0",
   ][id];
   return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${d}" fill="${[0, 8].includes(id) ? "none" : "#ffffff44"}" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
@@ -333,6 +334,7 @@ function emblem(id) {
     '<path fill="#97e5ba" d="M3 24Q28 21 32 5Q33 18 26 22L32 20Q27 28 16 27L22 30L8 29Z"/><path fill="#fff4d9" d="M4 18Q16 4 36 4Q29 12 18 14L21 15L8 19Z"/><path fill="none" d="M4 33Q18 27 28 32Q35 35 35 28"/>',
     '<path d="M20 3Q33 20 31 26A11 11 0 1 1 9 24Q9 18 20 3Z" fill="#ff4566"/><path d="M14 23Q14 30 21 30" fill="none" stroke="#fff4d8" stroke-width="3"/>',
     '<path fill="#daefff" d="M4 34L24 14L35 4L32 16L9 38ZM7 17L24 34"/>',
+    '<path fill="#ffd888" d="M12 10L33 5V27H29V13L16 16V30H12Z"/><ellipse fill="#ffacc6" cx="10" cy="30" rx="7" ry="5"/><ellipse fill="#94f9dd" cx="27" cy="27" rx="7" ry="5"/>',
   ][id];
   return `<svg viewBox="0 0 40 40" aria-hidden="true" stroke="#ffeec2" stroke-width=".82" stroke-linecap="round" stroke-linejoin="round">${drawing}<path fill="#fff9cf" stroke="none" d="M8 4L9 8L12 9L9 10L8 14L7 10L4 9L7 8Z"/></svg>`;
 }
@@ -342,6 +344,11 @@ const altKey = (id) =>
 const keyLabel = ["M1", "M2", "E"];
 // Painted element on the primary, silhouettes of the actual actions on M2 and E.
 const signs = {
+  tempo: "M18 7V17H8V24H18V34H25V24H35V17H25V7ZM3 9H11M3 30H11",
+  song: "M4 25Q20 14 36 25Q20 38 4 25ZM23 23V6L31 11M23 23a4 3 0 1 1-8 0a4 3 0 1 1 8 0",
+  strikes: "M16 5L6 20H13L9 33L22 15H15ZM32 5L22 20H29L25 33L38 15H31Z",
+  volts: "M20 4A16 16 0 1 1 19 4ZM22 9L13 22H19L17 31L28 17H22Z",
+
   frenzy:
     "M20 35C15 29 4 23 4 13Q6 3 15 7L20 12L25 7Q34 3 36 13C36 23 25 29 20 35ZM4 20H13L17 13L22 26L26 20H36",
   tree: "M20 3L8 16H13L4 28H17V36H23V28H36L27 16H32Z",
@@ -404,6 +411,8 @@ const signsByMage = [
   "fang frenzy",
   "lances snowball",
   "sword leap",
+  "tempo song",
+  "strikes volts",
 ].map((row) => row.split(" "));
 function skillIcon(id, i) {
   const first = { 3: "comet", 0: "tidal", 1: "comet", 5: "whirl", 8: "snow" }[
@@ -634,19 +643,23 @@ function launch(skins, humans, index, training = false) {
   primary.insertAdjacentHTML(
     "beforeend",
     '<span class="rhythm" aria-hidden="true">' +
-      "<i></i>".repeat(skin === 7 ? 0 : skin === 9 ? 4 : 3) +
+      "<i></i>".repeat([7, 10].includes(skin) ? 0 : skin === 9 ? 4 : 3) +
       "</span>",
   );
 
   if (skin === 2) primary.querySelector(".rhythm").classList.add("energy");
   $("moveHint").textContent =
-    skin === 5
-      ? "E · Couraça · Shift+E → M1"
-      : skin === 7
-        ? "E · Caçada · Shift+E → M1"
-        : aimedE(skin)
-          ? "E → M1" + (skin === 9 ? "" : " · Shift+E → M1")
-          : "Segure E · Área";
+    skin === 11
+      ? "E · Sobrecarga"
+      : skin === 10
+        ? "E · Roda encantada"
+        : skin === 5
+          ? "E · Couraça · Shift+E → M1"
+          : skin === 7
+            ? "E · Caçada · Shift+E → M1"
+            : aimedE(skin)
+              ? "E → M1" + (skin === 9 ? "" : " · Shift+E → M1")
+              : "Segure E · Área";
   if (aimedE(skin))
     $("keys").lastElementChild.title += " · E e M1 para confirmar";
   if (skin !== 9)
@@ -960,7 +973,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v53-" + code,
+  let id = "magicats-sam-v54-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1238,7 +1251,7 @@ function requestSpell(index, automatic = false) {
   if (index === 3) {
     if (c.armor || c.form) return;
     cast = 10;
-    pendingAim = skin === 8 ? world() : spellTarget();
+    pendingAim = [8, 10, 11].includes(skin) ? world() : spellTarget();
     return;
   }
   const cmd = kits[skin][index].code;
@@ -1621,6 +1634,8 @@ function hud(s, now) {
         "Frenesi · Seis cortes com dreno",
         "Três acertos congelam por 1,5 s",
         "Espada mágica · Sangramento até ×8",
+        "18 notas · Busque cobertura",
+        "Trovoadas · Cegueira",
       ][c.skin];
     }
     const warning = s.cats
@@ -1902,6 +1917,12 @@ function hud(s, now) {
       Math.round(c.energy / 1.8) +
       "%";
   if (c.skin === 3 && c.form) $("combo").textContent = "Mísseis · 0,15 s";
+  if (c.electric || c.tempo)
+    $("quick").textContent =
+      (c.electric ? "Sobrecarga · M1 0,18 s" : "Passo ligeiro · +30%") +
+      " · " +
+      ((c.electric || c.tempo) / 60).toFixed(1) +
+      "s";
   if (c.cuirassUntil > s.t)
     $("combo").textContent =
       "Couraça · +30% · " + ((c.cuirassUntil - s.t) / 60).toFixed(1) + "s";
@@ -2012,12 +2033,17 @@ function hud(s, now) {
   s.cats.forEach((b, i) => {
     const bar = $("bars").children[i];
     const dot = $("radar").children[i];
-    dot.hidden = !b.hp;
+    const obscured =
+      c.hp &&
+      c.blind &&
+      b.team !== c.team &&
+      Math.hypot(c.x - b.x, c.y - b.y) > 5;
+    dot.hidden = !b.hp || obscured;
     dot.style.left = 50 + (47 * b.x) / radius + "%";
     dot.style.top = 50 + (47 * b.y) / radius + "%";
     dot.style.background =
       i === me ? "#fff79a" : b.team === c.team ? "#6dffff" : "#ff5858";
-    bar.hidden = !plates[i];
+    bar.hidden = !plates[i] || obscured;
     if (bar.hidden) return;
     const [x, y] = plates[i],
       dx = anchors[i][0] - x,
@@ -2051,6 +2077,8 @@ function hud(s, now) {
     if (b.bleed) timers.push("Sangramento ×" + b.bleed);
     if (b.wind) timers.push("Ventania " + (b.wind / 60).toFixed(1) + "s");
     if (b.blessed) timers.push("Aurora · recarga +50%");
+    if (b.blind) timers.unshift("Cegueira");
+    if (b.resonance && !b.brittle) timers.push("DEF −20%");
     if (b.brittle) timers.push("DEF −30%");
     if (b.mirror) timers.push("Reflexão " + (b.mirror / 60).toFixed(1) + "s");
     if (b.fury) timers.push("Caçada " + (b.fury / 60).toFixed(1) + "s");

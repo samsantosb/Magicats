@@ -170,6 +170,7 @@ const pigments = [
   "#a5e4cb",
   "#e66c89",
   "#a8dfff",
+  "#ffbad5",
 ];
 const pigment = (e, fallback) =>
   pigments[e.ids?.find((id) => id !== fallback)] ||
@@ -1155,6 +1156,47 @@ function wave(e, x, y, r, u, f, t, actor) {
   swirl(x, y, d * 0.91, 0.79, t + pi, u * 0.14, e.color);
   scatter(x, y, r, f, ids);
 }
+function quaver(x, y, r, angle, tone) {
+  cel(x, y, r, angle, () => {
+    wash(
+      "M8 26V-82Q25-65 56-56Q77-46 65-14Q57-35 25-39V31C25 68-48 80-53 48Q-55 16 8 26Z",
+      tone,
+      "#673759",
+      8,
+    );
+    oval(-25, 39, 14, 6, paper, -0.34);
+    stroke(
+      [
+        [15, 16],
+        [15, -65],
+        [41, -51],
+      ],
+      5,
+      paper,
+    );
+  });
+}
+function forkBolt(x, y, u, n, h = 7) {
+  const path = curve(12, (k) => [
+    x + u * (sin(k * 37 + n) * 0.46 + sin(k * 17 + n) * 0.38) * Math.sqrt(k),
+    y - h * u * k,
+  ]);
+  stroke(path, u * 0.42, "#a882ef99");
+  stroke(path, u * 0.23, "#ffdd69");
+  stroke(path, u * 0.085, paper);
+  const [a, b] = path[5];
+  stroke(
+    [
+      [a, b],
+      [a + 0.68 * u, b + 0.17 * u],
+      [a + 0.57 * u, b + 0.57 * u],
+      [a + u, b + 0.95 * u],
+    ],
+    u * 0.09,
+    "#fff5ad",
+  );
+  starBloom(x, y, 0.57 * u);
+}
 export function projectile(ctx, p, u, time) {
   g = ctx;
   const [x, y] = screen(p.x, p.y, 0.72),
@@ -1162,6 +1204,30 @@ export function projectile(ctx, p, u, time) {
   local(x, y, angle, () => {
     const t = time * (p.type === "orb" ? 15 : 11);
     glow(0, 0, u * 1.7, p.color);
+    if (p.type === "note" || p.type === "jigNote") {
+      for (const k of [-1, 1])
+        stroke(
+          curve(10, (f) => [
+            -f * 2.55 * u,
+            (0.15 * k + 0.14 * sin(f * 6 + t)) * u,
+          ]),
+          0.065 * u,
+          k === 1 ? "#ffedbc" : "#89f4dd",
+        );
+      quaver(0, 0, u * 0.85, 0.26 + 0.16 * sin(t + p.beat) - angle, p.color);
+      return;
+    }
+    if (p.type === "missile" && p.ids[0] === 1) {
+      stroke(
+        curve(9, (f) => [-3 * u * f, 0.28 * u * sin(f * 23 + t * 3) * f]),
+        u * 0.19,
+        "#cfbaff",
+      );
+      cel(0, 0, u, 0.13, () =>
+        wash("M90 -17L-9 9L8 -11L-94 16L-8 -42L-17 -22Z", "#ffd13b", paper, 6),
+      );
+      return;
+    }
     if (p.type === "snowball") {
       const r = u * (p.size ?? shotRadius(p.type));
       g.globalAlpha *= 0.91;
@@ -1445,7 +1511,7 @@ function barrage(s, e, age, u) {
   if (!e.released && c.channelEnd !== e.release) return;
   const [x, y] = screen(c.x, c.y),
     [tx, ty] = screen(target.x, target.y);
-  const tone = ice ? "#74dfff" : "#ff904e";
+  const tone = e.ids[0] === 1 ? "#ffe06b" : ice ? "#74dfff" : "#ff904e";
   if (age < lanceWindup) {
     const a = age / lanceWindup;
     swirl(x, y, u * 1.5, 0.79, -pi / 2, u * 0.09, tone, tau * a);
@@ -1478,6 +1544,11 @@ function barrage(s, e, age, u) {
     g.save();
     g.globalAlpha *= Math.min(1, (10 + dt) / 3, (7 - dt) / 6);
     if (dt >= 0 && !(e.landed & (1 << j))) {
+      g.restore();
+      continue;
+    }
+    if (e.ids[0] === 1) {
+      forkBolt(px, py, u, j * 2 + Math.floor(age / 3));
       g.restore();
       continue;
     }
@@ -1609,6 +1680,80 @@ export function paintMagic(ctx, s, e, u, sub) {
     t = age * 0.13,
     r = u * e.size;
   const [x, y] = screen(e.x, e.y);
+  if (["trill", "jig", "chargeUp"].includes(e.type)) return;
+  if (e.type === "thor" || e.type === "reel") {
+    const storm = e.type === "thor",
+      a = age * 0.032,
+      phase = (age - 36) % 24;
+    g.save();
+    g.globalAlpha *= Math.min(1, age / 9, (e.life + 1) / 12);
+    oval(x, y, r, 0.79 * r, storm ? "#5840a552" : "#4a948449");
+    for (let k = 0; k < (storm ? 2 : 5); k++) {
+      const d = r * (1 - 0.062 * k);
+      swirl(
+        x,
+        y,
+        d,
+        0.79,
+        a + k,
+        0.054 * u,
+        k === 0 ? paper : storm ? "#ffdf79" : "#ffd3ce96",
+        tau,
+      );
+    }
+    for (let j = 0; j < 9; j++) {
+      const b = a + (j * tau) / 9,
+        d = r * 0.89;
+      const px = x + cos(b) * d,
+        py = y + sin(b) * d * 0.79;
+      if (storm) {
+        starBloom(px, py, u * 0.24);
+        if (
+          age >= 36 &&
+          phase < 12 &&
+          j % 3 === Math.floor((age - 36) / 24) % 3
+        ) {
+          g.save();
+          g.globalAlpha *= 1 - phase / 12;
+          forkBolt(
+            x + (px - x) * 0.72,
+            y + (py - y) * 0.72,
+            u * 1.4,
+            j + Math.floor(age / 3),
+          );
+          g.restore();
+        }
+      } else
+        quaver(
+          px,
+          py - u * (0.28 + 0.32 * sin(t + j)),
+          0.69 * u,
+          0.3 * sin(b),
+          j % 2 ? "#ffb2db" : "#9bf7de",
+        );
+    }
+    if (storm) {
+      if (age < 36)
+        swirl(x, y, (r * age) / 36, 0.79, 0, 0.1 * u, "#ffe5a2", tau);
+      else if (phase < 12) {
+        g.globalAlpha *= 1 - phase / 12;
+        forkBolt(x, y, 2 * u, Math.floor(age / 2));
+        swirl(x, y, r * (0.16 + 0.07 * phase), 0.79, a, 0.25 * u, paper, tau);
+      }
+    } else
+      swirl(
+        x,
+        y,
+        (r * ((age + 12) % 30)) / 30,
+        0.79,
+        a,
+        0.09 * u,
+        "#ffdfb08c",
+        tau,
+      );
+    g.restore();
+    return;
+  }
   if (e.type === "salvo" || e.cancelled) return;
   if (e.type === "hook") {
     const holder = s.cats[e.owner];
@@ -1674,7 +1819,7 @@ export function paintMagic(ctx, s, e, u, sub) {
   }
   if (e.type === "lanceHit") {
     const ice = e.ids[0] === 0,
-      tone = ice ? "#61cfff" : "#ff8234";
+      tone = e.ids[0] === 1 ? "#ffe280" : ice ? "#61cfff" : "#ff8234";
     g.save();
     g.globalAlpha *= 1 - f;
     const d = r * Math.sqrt(f);
@@ -2805,6 +2950,33 @@ export function accents(ctx, s, u, sub) {
       stroke(points, u * 0.08, "#ffdf95");
       for (let j = 1; j < points.length; j += 3)
         basalt(...points[j], u * 0.24, j + progress, "#ffdb93");
+    }
+    if (c.tempo || (c.skin === 10 && c.form) || c.electric) {
+      const [ox, oy] = screen(c.x, c.y, 1),
+        a = (s.t + sub) * 0.082;
+      for (let j = 0; j < 3; j++) {
+        const b = a + (j * tau) / 3,
+          px = ox + u * cos(b) * 1.3,
+          py = oy + u * sin(b) * 0.75;
+        if (c.electric) {
+          stroke(
+            curve(9, (f) => [
+              ox + u * cos(b + f) * 1.2,
+              oy + u * (sin(b + f) * 0.78 + 0.17 * sin(f * 34 + a)),
+            ]),
+            u * 0.108,
+            "#ffe77c",
+          );
+          starBloom(px, py, 0.22 * u);
+        } else
+          quaver(
+            px,
+            py,
+            0.51 * u,
+            0.35 * sin(b),
+            j % 2 ? "#ffbbce" : "#adffe3",
+          );
+      }
     }
     if (c.skin === 9) {
       if (c.form) {

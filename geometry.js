@@ -5,6 +5,8 @@ export const arenaRadius = 36,
   fanAngles = [-0.19, 0, 0.19];
 export const shotTypes = [
   "missile",
+  "note",
+  "jigNote",
   "gustshot",
   "tornado",
   "moon",
@@ -19,6 +21,8 @@ export const cones = ["cone", "steam", "gust"];
 export const shotRadius = (type) =>
   ({
     missile: 0.38,
+    note: 0.55,
+    jigNote: 0.4,
     gustshot: 0.65,
     tornado: 1.1,
     moon: 1.16,
