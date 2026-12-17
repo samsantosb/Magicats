@@ -1,5 +1,7 @@
 import {
   openLane,
+  unpack,
+  RenderClock,
   deliver,
   drain,
   Reconciliation,
@@ -155,7 +157,7 @@ let round = 0,
   returnTimer,
   rematch = new Set(),
   roomRequested = false;
-let recovery, hostClock, smoothing, loading, startAt, loadedAt;
+let renderClock, recovery, hostClock, smoothing, loading, startAt, loadedAt;
 function syncStart() {
   if (!host || !loading || loading.size !== players.length) return;
   for (const link of links)
@@ -719,6 +721,7 @@ function launch(skins, humans, index, training = false) {
   recovery = new InputRecovery();
   hostClock = new HostClock();
   smoothing = new Reconciliation();
+  renderClock = new RenderClock();
   loading = peer ? new Set() : null;
   startAt = peer ? Infinity : 0;
   loadedAt = performance.now();
@@ -1056,7 +1059,10 @@ function listen(c, p) {
         players.map((_, i) => i),
         me,
       );
-    } else receiveInputs(c, m);
+    } else {
+      if (Array.isArray(m.inputs) && m.inputs.length <= 16) unpack(m.inputs);
+      receiveInputs(c, m);
+    }
   });
   c.on("close", () => removePlayer(c, p));
   c.on("error", () => removePlayer(c, p));
@@ -1098,7 +1104,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v57-" + code,
+  let id = "magicats-sam-v58-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1673,7 +1679,7 @@ function tick() {
 let lastHud,
   lastSelected,
   hudTime = 0;
-function hud(s, now) {
+function hud(s, now, aimPoint) {
   const detailed = $("hud").classList.contains("detailed");
   const update =
     lastHud !== game ||
@@ -1974,7 +1980,7 @@ function hud(s, now) {
       focus.type !== "snowball" &&
       (shape.line || shape.shot || shape.sphere)
     ) {
-      const target = spellTarget(),
+      const target = aimPoint,
         angle = Math.atan2(target.x - c.x, target.y - c.y);
       const d = clearDistance(
         s,
@@ -1996,7 +2002,7 @@ function hud(s, now) {
       pen.stroke();
     }
     if (focus.type === "mark") {
-      const target = s.cats[spellTarget().id];
+      const target = s.cats[aimPoint.id];
       $("quick").textContent = canMark(s, c, target, focus.range)
         ? "Alvo na mira"
         : target
@@ -2004,7 +2010,7 @@ function hud(s, now) {
           : "Aponte sobre um inimigo";
     }
     if (!selected && mouse && c.hp) {
-      const t = s.cats[spellTarget().id];
+      const t = s.cats[aimPoint.id];
       if (t) {
         const dx = t.x - c.x,
           dy = t.y - c.y,
@@ -2126,7 +2132,15 @@ function hud(s, now) {
     !castState(c) &&
     !skyAiming() &&
     (cast || s.t < noteUntil);
-  if (feedback) $("combo").textContent = cast ? "Disparo na fila" : inputNote;
+  if (feedback)
+    $("combo").textContent = cast
+      ? (cast === 10
+          ? "R"
+          : cast === skyCode
+            ? "E"
+            : (keyLabel[kits[skin].findIndex((k) => k.code === cast)] ??
+              "M1")) + " · Na fila"
+      : inputNote;
   const comboCue =
     c.hp &&
     s.t - c.routeAt < 40 &&
@@ -2211,6 +2225,20 @@ function hud(s, now) {
       i === me ? "#fff79a" : b.team === c.team ? "#6dffff" : "#ff5858";
     bar.hidden = !plates[i] || obscured;
     if (bar.hidden) return;
+    bar.classList.toggle(
+      "marked",
+      !!mouse && c.hp > 0 && i === aimPoint.id && b.team !== c.team,
+    );
+    const hitAge = s.t - b.impactAt;
+    const direct = hitAge >= 0 && hitAge < 14;
+    bar.classList.toggle("struck", direct && b.impactSource === me);
+    bar.classList.toggle("hurt", direct && i === me);
+    bar.classList.toggle(
+      "absorbed",
+      b.blockKind === "shield" &&
+        s.t - b.blockAt < 14 &&
+        (i === me || b.blockSource === me),
+    );
     const [x, y] = plates[i],
       dx = anchors[i][0] - x,
       dy = anchors[i][1] - y;
@@ -2223,7 +2251,15 @@ function hud(s, now) {
       "--recovery",
       String(b.recovery ? b.cd / b.recovery : 0),
     );
-    if (!update) return;
+    // Reflect confirmed damage or shielding immediately, even between HUD refreshes.
+    if (
+      !update &&
+      bar.dataset.hp === String(b.hp) &&
+      bar.dataset.guard === String(b.guard)
+    )
+      return;
+    bar.dataset.hp = b.hp;
+    bar.dataset.guard = b.guard;
     const timers = [
       ["snare", "Raiz"],
       ["confuse", "Confusão"],
@@ -2425,16 +2461,23 @@ function loop() {
     dt = Math.max(0, now - renderedAt);
   renderedAt = now;
   pump(now);
-  const alpha = labPaused ? 0 : (acc * 60) / 1000;
+  const fraction = (acc * 60) / 1000;
+  const alpha = labPaused
+    ? 0
+    : peer && game
+      ? renderClock.sample(game.s.t, fraction, game.waiting)
+      : fraction;
   const view = labPaused && game ? game.s : game && interpolate(game, alpha);
   if (peer && game && !finished && view !== game.s) {
     smoothing.apply(view, dt);
     smoothing.face(view, me, dt);
   }
+  let aimPoint;
   if (game && !finished) {
     renderedCats = view.cats;
     track(view);
-    hud(view, now);
+    aimPoint = spellTarget();
+    hud(view, now, aimPoint);
   }
   if (game) sounds(game.s, me, finished);
   draw(view, now / 1000, alpha);
@@ -2442,7 +2485,7 @@ function loop() {
     view,
     now / 1000,
     me,
-    !game || finished || !mouse ? null : spellTarget(),
+    mouse ? (aimPoint ?? null) : null,
     spell(skin, activeSkill().code),
     alpha,
     game?.s.practice && !$("frameData").hidden ? game.s : null,

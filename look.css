@@ -1763,3 +1763,14 @@ main {
  #lobby #catPicker{top:76%;padding-block:3px 6px}
  #lobby #heroName{font-size:23px}
 }
+
+/* Keep the target visible above melee piles without moving the plate. */
+#hud #bars .bar.marked span {
+  color: #fff5c4;
+  background: #442d23ed;
+  box-shadow: 0 0 0 1.5px #ffdb84, 0 1px 7px #582b1d99;
+}
+#bars .bar.marked span::before { content: "◆ "; color: #ffd472; font-size: .85em; }
+#bars .bar.struck div { box-shadow: 0 0 0 1px #fff3ae, 0 0 8px #ffbc46; }
+#bars .bar.hurt div { box-shadow: 0 0 0 1px #ffe6ce, 0 0 10px #ff493e; }
+#bars .bar.absorbed div { box-shadow: 0 0 0 1px #eaffff, 0 0 10px #66dfff; }

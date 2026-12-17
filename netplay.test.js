@@ -11,6 +11,7 @@ import {
   drain,
   clockRate,
   Reconciliation,
+  RenderClock,
 } from "./netplay.js";
 import { equip, start, step, Rollback, idle, rollCode } from "./sim.js";
 
@@ -33,7 +34,7 @@ test("repeated packets and reliable tail survive four drops, reordering and a mi
   assert.equal(seen.get(3)[4], rollCode);
   assert.deepEqual(
     backup.map((r) => r.length),
-    [6, 3],
+    [4, 5],
   );
   for (const [t, v] of backup.flat()) seen.set(t, v);
   assert.equal(seen.size, 9);
@@ -104,6 +105,7 @@ test("four seats converge with relayed, duplicate, delayed and lost inputs", () 
         },
       },
       send(m) {
+        unpack(m.inputs);
         inbound.push([m.inputs.at(-1)[0] + 11, m]);
       },
     }));
@@ -308,4 +310,26 @@ test("request the last missing input even at a provisional victory", () => {
     55,
   );
   assert.deepEqual(requests, [{ round: 8, repair: 0, i: 1 }]);
+});
+
+test("a prediction stall never rewinds the previous pose while inputs recover", () => {
+  const clock = new RenderClock();
+  assert.equal(clock.sample(33, 0.63, false), 0.63);
+  for (const f of [0.05, 0.8, 0.12]) assert.equal(clock.sample(33, f, true), 1);
+  assert.equal(clock.sample(33, 0.4, false), 1);
+  assert.equal(clock.sample(34, 0.12, false), 0.12);
+});
+test("movement compression preserves all directions across holes, reordering, and repeats", () => {
+  const rows = [];
+  for (let x = -1; x <= 1; x++)
+    for (let y = -1; y <= 1; y++)
+      for (let i = 0; i < 128; i++) {
+        const a = (i * Math.PI) / 64;
+        const v = facing([x, y, Math.cos(a), Math.sin(a), 0]);
+        rows.push([rows.length, v]);
+      }
+  rows.push([2500, idle], [2502, idle], [2501, [0, 0, 1, 1, 4, 0]]);
+  assert.deepEqual(unpack(JSON.parse(JSON.stringify(pack(rows)))), rows);
+  assert.deepEqual(unpack([-1]), []);
+  assert.deepEqual(unpack([[4, 99999]]), []);
 });

@@ -41,40 +41,74 @@ const bearings = Array.from({ length: 128 }, (_, n) => {
   ];
 });
 const bearingIds = new Map(bearings.map(([x, y], id) => [x * 4096 + y, id]));
-// Consecutive movement samples often repeat the same command. A tick
-// number alone reuses the previous input within this datagram only.
+// Each packet starts with an explicit tick. A negative token advances one
+// tick: -1 repeats, -2 and below encode a WASD direction and a bearing.
+// Spells, targets, beams and noncanonical inputs keep their exact arrays.
+function movementCode(v) {
+  if (
+    v.length !== 5 ||
+    v[4] !== 0 ||
+    !Number.isInteger(v[0]) ||
+    !Number.isInteger(v[1]) ||
+    Math.abs(v[0]) > 1 ||
+    Math.abs(v[1]) > 1
+  )
+    return;
+  const id = bearingIds.get(v[2] * 4096 + v[3]);
+  if (id != null && v[2] === bearings[id][0] && v[3] === bearings[id][1])
+    return ((v[0] + 1) * 3 + v[1] + 1) * 128 + id;
+}
 export function pack(rows) {
-  let last;
+  let last, previous;
   return rows.map((row) => {
-    const [tick, v] = row;
+    const [tick, v] = row,
+      next = tick === previous + 1;
+    previous = tick;
     if (last && v.length === last.length && v.every((x, i) => last[i] === x))
-      return tick;
+      return next ? -1 : tick;
     last = v;
-    if (v.length === 5 && !v[4] && Math.abs(v[3]) <= 1024) {
-      const id = bearingIds.get(v[2] * 4096 + v[3]);
-      if (id != null && v[2] === bearings[id][0] && v[3] === bearings[id][1])
-        return [tick, [v[0], v[1], id]];
-    }
-    return row;
+    const code = movementCode(v);
+    return code == null ? row : next ? -2 - code : [tick, code];
   });
 }
 export function unpack(rows) {
-  let last;
+  let last, previous;
   for (let j = 0; j < rows.length; j++) {
-    const r = rows[j];
-    if (Array.isArray(r)) {
-      last = r[1];
-      if (
-        Array.isArray(last) &&
-        last.length === 3 &&
-        Number.isInteger(last[2]) &&
-        bearings[last[2]]
-      ) {
-        r[1] = last = [last[0], last[1], ...bearings[last[2]], 0];
-      }
-    } else if (Number.isInteger(r) && last) rows[j] = [r, last];
+    const token = rows[j];
+    let tick, v;
+    if (Array.isArray(token)) [tick, v] = token;
+    else if (Number.isInteger(token) && last) {
+      tick = token < 0 ? previous + 1 : token;
+      v = token >= -1 ? last : -2 - token;
+    } else {
+      rows.length = 0;
+      return rows;
+    }
+    if (Number.isInteger(v) && v >= 0 && v < 9 * 128) {
+      const move = Math.floor(v / 128);
+      v = [Math.floor(move / 3) - 1, (move % 3) - 1, ...bearings[v % 128], 0];
+    }
+    if (!Number.isInteger(tick) || !Array.isArray(v)) {
+      rows.length = 0;
+      return rows;
+    }
+    rows[j] = [tick, v];
+    previous = tick;
+    last = v;
   }
   return rows;
+}
+
+// During prediction stalls keep the last pose. Cycling the render fraction
+// on an unchanged tick makes movement and missiles oscillate backwards.
+export class RenderClock {
+  tick = -1;
+  alpha = 0;
+  sample(tick, alpha, waiting) {
+    if (this.tick !== tick) this.alpha = 0;
+    this.tick = tick;
+    return (this.alpha = waiting ? 1 : Math.max(this.alpha, alpha));
+  }
 }
 
 // Keep streams separate for guests relayed by the host. Repeat recent ticks
@@ -93,7 +127,9 @@ export class InputStream {
     for (let k = 0; k < payload.length; k += 16)
       sent = this.quick(payload.slice(k, k + 16)) && sent;
     this.pending.push(...rows);
-    if (!sent || this.pending.length >= 6) this.flush();
+    // A lost spell or roll should not wait for the movement batch.
+    if (!sent || this.pending.length >= 6 || rows.some(([, v]) => v[4] !== 0))
+      this.flush();
     else if (!this.timer) this.timer = setTimeout(() => this.flush(), 85);
   }
   flush() {
@@ -124,7 +160,7 @@ export function deliver(link, round, i, rows) {
         }
       },
       (inputs) => {
-        if (link.open) link.send({ round, i, inputs });
+        if (link.open) link.send({ round, i, inputs: pack(inputs) });
       },
     );
     stream.round = round;
@@ -242,6 +278,8 @@ export class Reconciliation {
         cat.captive != null ||
         cat.grabbing != null ||
         cat.blinkAt !== prev.blinkAt ||
+        prev.grabbing != null ||
+        prev.captive != null ||
         prev.dodge ||
         prev.leap ||
         prev.push

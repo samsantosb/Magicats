@@ -1638,6 +1638,27 @@ for (let i = 0; i < 75; i++)
 let playing = false,
   aspect,
   scale;
+// Reduce only the 3D buffer after sustained slow frames. Avoid changing
+// camera/aim or the separate text and effects layers between quality steps.
+let fidelity = 1,
+  slowTime = 0,
+  fastTime = 0,
+  nativeSample = 1;
+function adaptBuffer(dt) {
+  if (!playing || dt <= 0 || dt > 0.2 || document.hidden) return;
+  slowTime = Math.max(0, slowTime + (dt > 0.022 ? dt : -2 * dt));
+  fastTime = dt < 0.0185 ? fastTime + dt : Math.max(0, fastTime - dt * 5);
+  const next =
+    slowTime > 1.5
+      ? Math.max(0.7, fidelity - 0.15)
+      : fastTime > 7
+        ? Math.min(1, fidelity + 0.15)
+        : fidelity;
+  if (next === fidelity) return;
+  fidelity = next;
+  slowTime = fastTime = 0;
+  renderer.setPixelRatio(Math.max(0.85, nativeSample * fidelity));
+}
 function resize() {
   aspect = innerWidth / innerHeight;
   const budget = playing ? 3000000 : 4300000;
@@ -1646,7 +1667,9 @@ function resize() {
     Math.max(devicePixelRatio, playing ? 1.2 : 1.65),
     Math.max(1, Math.sqrt(budget / (innerWidth * innerHeight))),
   );
-  if (renderer.getPixelRatio() !== sample) renderer.setPixelRatio(sample);
+  nativeSample = sample;
+  const ratio = Math.max(0.85, sample * fidelity);
+  if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
   renderer.setSize(innerWidth, innerHeight);
   scale = playing
     ? Math.min(43.9 / aspect, Math.min(16, Math.max(11.2, 12 / aspect)))
@@ -1691,6 +1714,8 @@ export function preview(id, kind) {
     if (j % 2) d.material = mats.get("!" + tint);
   });
   playing = false;
+  fidelity = 1;
+  slowTime = fastTime = 0;
   hero.clear();
   cat(hero, id, appearance(kind));
   hero.scale.setScalar(id === 0 ? 1.23 : 1.32);
@@ -1873,6 +1898,7 @@ export function screen(x, y, h = 0) {
 let previous = 0;
 export function draw(s, time, sub = 0) {
   const blend = 1 - Math.exp(-28 * Math.max(0, time - previous));
+  adaptBuffer(time - previous);
   previous = time;
   menu.visible = !playing;
   stage.visible = playing;

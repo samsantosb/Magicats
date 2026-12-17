@@ -110,6 +110,16 @@ test("held rays do not restart the sound each pulse, warning survives a busy mix
   s.effects[0].life--;
   sounds(s, 0, false);
   assert.equal(starts - after, 1);
+  time += 1;
+  const contact = starts;
+  Object.assign(s.cats[1], { impactSource: 0, impactAt: s.t - 6, hits: 1 });
+  s.t++;
+  sounds(s, 0, false);
+  assert.equal(starts - contact, 1);
+  s.t += 20;
+  time += 1;
+  sounds(s, 0, false);
+  assert.equal(starts - contact, 1);
 });
 import { placePlates } from "./awareness.js";
 test("overlapping duel and team health bars keep the local anchor and separate", () => {

@@ -330,7 +330,7 @@ export function sounds(s, me, finished) {
   );
   if (clash) cue("clash", player, 3, 30, 0.5, "clash", clash.x);
   s.cats.forEach((c, i) => {
-    const old = seen[i] ?? { cast: -1, hits: 0, pickups: 0 };
+    const old = seen[i] ?? { cast: -1, pickups: 0 };
     const self = i === me,
       ally = !self && c.team === player.team;
     const distance = Math.hypot(c.x - player.x, c.y - player.y);
@@ -365,7 +365,9 @@ export function sounds(s, me, finished) {
       } else cue("skill", c, self ? 6 : 4, 9, near);
     }
     if (c.slamAt > lastTick) cue("slam", c, 9, 18, near);
-    if (c.hits > old.hits && c.impactAt > lastTick) {
+    // Replayed contacts can predate the previous presentation frame. Keep
+    // per-seat high water marks so an old contact never plays twice.
+    if (c.impactAt > (old.impact ?? -1) && s.t - c.impactAt <= 14) {
       const own = c.impactSource === me;
       if (self)
         cue(
@@ -387,10 +389,16 @@ export function sounds(s, me, finished) {
         );
     }
     if (self && c.routeAt > lastTick) cue("route", c, 7, 28, 0.75);
-    if (self && c.blockAt > lastTick && c.blockKind === "shield")
+    if (
+      self &&
+      c.blockAt > (old.block ?? -1) &&
+      s.t - c.blockAt <= 14 &&
+      c.blockKind === "shield"
+    )
       cue("block", c, 5, 21, 0.85);
     if (self && c.pickups > old.pickups) cue("pickup", c, 7, 18, 0.9);
-    old.hits = Math.max(old.hits, c.hits);
+    old.impact = Math.max(old.impact ?? -1, c.impactAt ?? -1);
+    old.block = Math.max(old.block ?? -1, c.blockAt ?? -1);
     old.cast = Math.max(old.cast, c.castTick ?? -1);
     old.pickups = c.pickups;
     if (self && danger) old.danger = danger.id;
