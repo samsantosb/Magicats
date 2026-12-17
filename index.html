@@ -9,8 +9,10 @@
   <body>
     <main id="lobby">
       <section>
-        <small>✦　 BOSQUE DO SOL　 ✦</small>
-        <h1>Magicats</h1>
+        <header class="banner">
+          <h1>Magicats</h1>
+          <span>✦　Bosque do Sol</span>
+        </header>
         <div class="rule">◆</div>
         <div id="filters">
           <nav id="roles" aria-label="Filtrar magos por função"></nav>
@@ -20,8 +22,14 @@
             <option>Intermediário</option>
             <option>Difícil</option>
           </select>
+          <button id="shuffle" aria-label="Sortear outro gato entre os filtrados" title="Sortear outro gato">
+            <svg viewBox="0 0 28 28" width="23" height="23" aria-hidden="true" fill="currentColor">
+              <g transform="rotate(18 14 14)"><rect x="4" y="4" width="20" height="20" rx="5" fill="none" stroke="currentColor" stroke-width="2"/>
+              <circle cx="9" cy="9" r="1.8"/><circle cx="19" cy="19" r="1.8"/><circle cx="9" cy="19" r="1.8"/><circle cx="19" cy="9" r="1.8"/><circle cx="14" cy="14" r="1.8"/></g>
+            </svg>
+          </button>
         </div>
-        <div id="skins"></div>
+        <div id="skins" role="group" aria-label="Escolha seu gato"></div>
         <h2 id="title" aria-live="polite"></h2>
 
         <div id="traits"></div>
@@ -50,8 +58,12 @@
         </div>
         <p id="msg" role="status"></p>
       </section>
+      <div id="turntable" title="Arraste para girar ou toque para animar"></div>
       <fieldset id="catPicker">
         <legend>Companheiro</legend>
+        <button id="prevCat" aria-label="Gato anterior" title="Anterior (←)">‹</button>
+        <strong id="heroName"></strong>
+        <button id="nextCat" aria-label="Próximo gato" title="Próximo (→)">›</button>
         <output id="breedName" aria-live="polite"></output>
       </fieldset>
       <button id="help">?　Como jogar</button>

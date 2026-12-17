@@ -90,10 +90,10 @@ export const builds = [
     style: "Curandeiro",
     difficulty: 1,
     plan: "O escudo protege o time sem precisar mirar. Use o raio para curar um aliado e atingir quem está atrás.",
-    hp: 262,
+    hp: 269,
     def: 10,
     speed: 100,
-    power: 97,
+    power: 100,
     basic: 1,
     rite: 111,
   },
@@ -102,9 +102,9 @@ export const builds = [
     style: "Explosão",
     difficulty: 1,
     plan: "Os mísseis perseguem o alvo. Mantenha distância e use o vórtice quando alguém se aproximar.",
-    hp: 232,
-    def: 6,
-    speed: 101,
+    hp: 238,
+    def: 7,
+    speed: 104,
     power: 80,
     basic: 1,
     rite: 111,
@@ -126,8 +126,8 @@ export const builds = [
     style: "Guardião",
     difficulty: 3,
     plan: "O bastão bate forte, mas o último golpe demora. Espere a esquiva do rival antes de agarrar.",
-    hp: 296,
-    def: 20,
+    hp: 281,
+    def: 16,
     speed: 96,
     power: 88,
     basic: 4,
@@ -150,7 +150,7 @@ export const builds = [
     style: "Duelista",
     difficulty: 2,
     plan: "As garras curam de perto. Espere o rival rolar antes de teleportar para as costas dele.",
-    hp: 276,
+    hp: 267,
     def: 15,
     speed: 114,
     power: 104,
@@ -162,8 +162,8 @@ export const builds = [
     style: "Controle",
     difficulty: 1,
     plan: "A bola de gelo desacelera e facilita o próximo acerto. Avance atrás da bola de neve.",
-    hp: 288,
-    def: 14,
+    hp: 278,
+    def: 12,
     speed: 96,
     power: 94,
     basic: 1,
@@ -174,10 +174,10 @@ export const builds = [
     style: "Iniciador",
     difficulty: 2,
     plan: "Mire o salto para desacelerar o grupo. Reflita os disparos na hora certa e entre no giro.",
-    hp: 308,
+    hp: 310,
     def: 20,
     speed: 101,
-    power: 99,
+    power: 103,
     basic: 1,
     rite: 111,
   },
@@ -241,6 +241,58 @@ export const passives = [
   [
     "Condutor",
     "Acertar o terceiro projétil da sequência reduz em 0,5 s a recarga de Sobrecarga.",
+  ],
+];
+export const routes = [
+  [
+    "Ressaca",
+    "M2 → M1",
+    "Acerte o alvo suspenso pela sua bolha para criar uma onda de cura à sua volta.",
+  ],
+  [
+    "Combustão",
+    "M1 → M2",
+    "Mire num rival em chamas. A quinta lança detona as brasas se três lanças acertarem.",
+  ],
+  [
+    "Prisma",
+    "M2 → M1",
+    "Sob Aurora, o terceiro pulso que acerta recupera energia e encurta a recarga do Santuário.",
+  ],
+  [
+    "Eclipse",
+    "E → M2",
+    "Mande as luas pelo vórtice. Elas convergem em um rival dentro dele e explodem mais forte.",
+  ],
+  [
+    "Corrente de ar",
+    "M2 → E",
+    "Atravesse um dos seus tornados para prolongar a Ventania e recuperar parte da rolagem.",
+  ],
+  [
+    "Quebra-rocha",
+    "E → M2 → M1",
+    "Agarrar com Couraça ativa deixa o bastão pronto assim que termina a puxada.",
+  ],
+  [
+    "Rebento",
+    "E → M1",
+    "Marque um rival com Broto para antecipar o próximo disparo do bosque.",
+  ],
+  [
+    "Emboscada",
+    "M2 → M1",
+    "A primeira garra no alvo do teleporte em até 1,5 s rouba mais vida.",
+  ],
+  [
+    "Cristal",
+    "E → M1",
+    "O primeiro acerto direto da esfera no alvo fragilizado pela sua bola de neve forma um escudo.",
+  ],
+  [
+    "Revanche",
+    "M2 → E",
+    "Após refletir, salte em até 2 s. Um único acerto no pouso já concede Bastião.",
   ],
 ];
 export const techniques = [
@@ -858,7 +910,13 @@ function startGrab(s, c, ax, ay, hook = false) {
   c.grabY = c.y;
   c.grabDX = t.x - c.x;
   c.grabDY = t.y - c.y;
-  if (hook) return true;
+  if (hook) {
+    if (c.cuirassUntil >= s.t && c.guard) {
+      c.slots[0].lock = 0;
+      flourishHit(s, c, t);
+    }
+    return true;
+  }
   effect(s, c, { color: "#ffd889", ids: [6] }, "crush", reachFor(5), 14);
   s.effects.at(-1).swing = 1;
   return true;
@@ -1308,7 +1366,8 @@ function tendGrove(s, e, owner, age) {
   }
   if (age < e.fireAge) return;
   e.fireAge = null;
-  e.reload = 72;
+  e.reload = e.quickBud ? 12 : 72;
+  e.quickBud = false;
   if (e.aim == null) return;
   s.shots.push({
     ...budPosition(e, e.side),
@@ -1556,7 +1615,7 @@ export const kits = [
     [
       11,
       "Lanças de fogo",
-      10,
+      7,
       3,
       "Cinco lanças após 0,75 s. Dano e controle não interrompem a conjuração. Role para cancelar.",
     ],
@@ -1711,14 +1770,14 @@ export const kits = [
     [
       11,
       "Lanças de gelo",
-      4.5,
+      6,
       0,
       "Cinco lanças após 0,75 s. Dano e controle não interrompem a conjuração. Role para cancelar.",
     ],
     [
       -4,
       "Bola de neve",
-      6,
+      8,
       0,
       "Persegue até acertar e dobra de tamanho em 6 s. Destrói projéteis, reduz a velocidade em 65% por 2,5 s e reduz a defesa em 30% por 4 s.",
     ],
@@ -1892,7 +1951,7 @@ export function arenaSpell(id, code) {
         ...p,
         type: ice ? "orb" : "fireball",
         basic: true,
-        damage: ice ? 11 : 10,
+        damage: 10,
         blast: 3.2,
       };
     if (index === 1)
@@ -1901,7 +1960,7 @@ export function arenaSpell(id, code) {
         type: "mark",
         lances: true,
         range: radius * 2,
-        damage: ice ? 8 : 4,
+        damage: 6,
       };
     if (ice)
       return {
@@ -1919,7 +1978,7 @@ export function arenaSpell(id, code) {
       guided: true,
       range: radius * 2,
       basic: true,
-      damage: 6,
+      damage: 6.5,
     };
   if (index === 0 && id !== 4) {
     const damage = [8, 8, 3, 4, 9, 16, 8, 5.6, 8][id];
@@ -1937,7 +1996,7 @@ export function arenaSpell(id, code) {
       homingWind: index === 0,
       range: 72,
       basic: index === 0,
-      damage: [12, 9, 12][index],
+      damage: [11, 9, 12][index],
     };
   if (id === 5 && index === 1)
     return { ...p, type: "hook", range: hookReach, damage: 16 };
@@ -2189,6 +2248,13 @@ function effect(s, c, p, type, size, life = 27) {
     life,
     total: life,
   });
+}
+function flourishHit(s, c, target) {
+  const id = affinity[c.skin];
+  effect(s, target, { ids: [id], color: colors[id] }, "resonanceHit", 1.85, 24);
+  Object.assign(s.effects.at(-1), { owner: c.seat, school: c.skin });
+  c.routeAt = s.t;
+  signal(c, routes[c.skin][0]);
 }
 function signal(c, label) {
   c.reaction = label;
@@ -2604,7 +2670,7 @@ function beamInput(s, c, i, ax, ay) {
   }
 }
 function launchMoon(s, c, p, angle) {
-  const speed = 0.43;
+  const speed = 0.51;
   s.shots.push({
     ...p,
     i: c.seat,
@@ -2753,7 +2819,9 @@ function metalArea(s, c, r, damage, slow) {
       displace(c, t, 12, 0.55);
     }
   }
-  if (contacts >= 2 && c.guard < 18) {
+  const riposte = slow && contacts > 0 && c.riposte;
+  if (slow) c.riposte = false;
+  if ((contacts >= 2 || riposte) && c.guard < 18) {
     Object.assign(c, {
       guard: 18,
       guardCap: 18,
@@ -2762,7 +2830,8 @@ function metalArea(s, c, r, damage, slow) {
       wardColor: colors[10],
       waterVeil: false,
     });
-    signal(c, "Bastião");
+    if (riposte) flourishHit(s, c, c);
+    else signal(c, "Bastião");
   }
 }
 function bloodRush(s, c) {
@@ -2864,7 +2933,16 @@ function traceBeam(s, e) {
     }
     if (t.team === caster.team)
       restore(t, (caster.form ? 4 : 2) + (e.finisher ? 2 : 0), caster);
-    else hit(caster, t, e);
+    else {
+      const before = t.hits;
+      hit(caster, t, e);
+      if (caster.aurora && e.finisher && !e.prism && t.hits > before) {
+        e.prism = true;
+        caster.energy = Math.min(180, caster.energy + 8);
+        caster.slots[2].lock = Math.max(0, caster.slots[2].lock - 24);
+        flourishHit(s, caster, caster);
+      }
+    }
   }
 }
 function missileSpeed(c, p) {
@@ -2981,6 +3059,11 @@ function meleeContact(s, c, p, e) {
     });
     if (spin && !t.dodge) e.touched |= 1 << t.seat;
     if (!move || t.hits === before) continue;
+    if (rapid && c.ambushUntil >= s.t && c.ambushSeat === t.seat) {
+      c.ambushUntil = 0;
+      restore(c, 5, c);
+      flourishHit(s, c, t);
+    }
     if (sequence && swing === sequence.length - 1) c.meleeLink = s.t;
     // Rapid claws use ordinary hitstun and its immunity window. A tiny push
     // on every claw used to cancel enemy movement even during that window.
@@ -3028,6 +3111,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
   const scale = c.buff === 2 ? 1.25 : 1;
   if (p.type === "windride") {
     c.wind = 78;
+    c.drafted = false;
     c.windAngle = c.angle;
     c.swept = 0;
     c.slow = c.heavySlow = 0;
@@ -3055,6 +3139,9 @@ function launch(s, c, i, p, ax, ay, release = false) {
   if (p.type === "leap") {
     const dest = leapPoint(c, ax, ay, s);
     c.glide = 0;
+    c.riposte =
+      c.parryAt > 0 && s.t - c.parryAt <= 120 && c.parrySpent !== c.parryAt;
+    c.parrySpent = c.parryAt;
     c.jumpX = c.x;
     c.jumpY = c.y;
     c.landX = dest.x;
@@ -3497,7 +3584,25 @@ function sweep(s, e) {
       e.lastPulse = {};
       return;
     }
+    const burst =
+      wave &&
+      !e.reflected &&
+      t.lift &&
+      t.bubbleOwner === owner.seat &&
+      t.bubbleUntil >= s.t;
+    const before = t.hits;
     hit(owner, t, e);
+    if (burst && !e.rescued && t.hits > before) {
+      e.rescued = true;
+      t.bubbleUntil = 0;
+      for (const ally of s.cats)
+        if (
+          ally.team === owner.team &&
+          Math.hypot(ally.x - owner.x, ally.y - owner.y) <= 6
+        )
+          restore(ally, 10, owner);
+      flourishHit(s, owner, owner);
+    }
     if (!t.dummy) {
       t.push = wave ? (e.finisher ? 10 : 5) : 8;
       t.vx = wave ? e.dx * 0.45 : Math.sin(e.angle) * 0.39;
@@ -3738,6 +3843,8 @@ function elementalTick(s, e) {
         hit(c, t, e);
         t.twister = false;
         t.lift = 91;
+        t.bubbleOwner = e.owner;
+        t.bubbleUntil = s.t + 90;
         t.push = t.glide = 0;
         signal(t, "Suspenso");
       }
@@ -3767,8 +3874,16 @@ function elementalTick(s, e) {
     }
     if (returnMagic(s, c, t, e)) return;
     const before = t.hits;
-    hit(c, t, e);
+    const ignite =
+      e.primed &&
+      age === lanceWindup + 4 * lanceGap &&
+      (e.landed & (e.landed - 1)) !== 0;
+    hit(c, t, ignite ? { ...e, damage: e.damage + 9 } : e);
     if (t.hits > before) {
+      if (ignite) {
+        flourishHit(s, c, t);
+        effect(s, t, e, "detonate", 2.1, 17);
+      }
       const j = (age - lanceWindup) / lanceGap;
       e.landed |= 1 << j;
       effect(s, t, e, "lanceHit", j === 4 ? 2.4 : 1.55, 16);
@@ -3898,6 +4013,21 @@ function flyNote(s, p) {
   }
   return true;
 }
+// Recovery gates the next action, independent of the spell cooldown.
+// Aimed commitments (lances, hook and leap) keep their own active frames.
+const recoveryFrames = {
+  bubble: 23,
+  fountain: 14,
+  aurora: 9,
+  sun: 22,
+  moon: 18,
+  void: 17,
+  tornado: 20,
+  windride: 8,
+  copse: 17,
+  snowball: 24,
+  mirror: 10,
+};
 export function step(s, inputs) {
   if (s.end) return;
   s.t++;
@@ -4504,7 +4634,12 @@ export function step(s, inputs) {
         c.glow = magic.color;
         effect(s, c, magic, "bloodburst", 1.9, 18);
         effect(s, c, magic, "rake", 2.45, 16);
+        const before = t.hits;
         hit(c, t, { ...magic, type: "claw" });
+        if (t.hits > before) {
+          c.ambushUntil = s.t + 90;
+          c.ambushSeat = target;
+        }
         t.slow = Math.max(t.slow, 90);
       } else if (magic.lances) {
         const t = s.cats[target];
@@ -4520,6 +4655,7 @@ export function step(s, inputs) {
           target,
           damage: magic.damage,
           landed: 0,
+          primed: c.skin === 1 && !!t.burn,
           release: c.channelEnd,
         });
       } else if (magic.homingWind) {
@@ -4586,7 +4722,17 @@ export function step(s, inputs) {
         }
         if (index > 0 && !magic.lances) {
           c.recoil = 14;
-          c.cd = c.recovery = Math.max(c.cd, transformed(c) ? 24 : 34);
+          const delay = magic.blink
+            ? 17
+            : magic.root
+              ? 21
+              : recoveryFrames[magic.type];
+          if (delay) {
+            c.recoil = Math.min(10, Math.floor(delay / 2));
+            c.cd = c.recovery = transformed(c)
+              ? Math.ceil(delay * 0.76)
+              : delay;
+          } else c.cd = c.recovery = Math.max(c.cd, transformed(c) ? 24 : 34);
         }
         if (
           magic.type === "chargeUp" ||
@@ -4595,10 +4741,14 @@ export function step(s, inputs) {
           (magic.type === "ward" && c.skin === 5)
         ) {
           c.recoil = 0;
-          c.cd = c.recovery = c.skin === 5 ? 18 : 5;
+          c.cd = c.recovery = c.skin === 5 ? 12 : 5;
         }
 
-        if (index === 0) c.recoil = c.chain ? 10 : 8;
+        if (index === 0) {
+          c.recoil = c.chain ? 8 : 6;
+          if (!strings[c.skin] && c.skin < 10)
+            c.cd = c.recovery = Math.min(c.cd, 14);
+        }
         if (magic.lances) c.cd = c.recovery = lanceWindup;
         if (magic.type === "hook") c.recoil = hookDelay;
         if (
@@ -4670,6 +4820,46 @@ export function step(s, inputs) {
       const heading = Math.atan2(target.x - p.x, target.y - p.y);
       p.dx = speed * Math.sin(heading);
       p.dy = speed * Math.cos(heading);
+    }
+    if (p.type === "moon" && !p.eclipse && !p.reflected) {
+      const well = s.effects.find(
+        (e) =>
+          e.type === "void" &&
+          e.owner === p.i &&
+          Math.hypot(e.x - p.x, e.y - p.y) <= e.size,
+      );
+      if (well) {
+        const caster = s.cats[p.i],
+          t = snowballTarget(s, caster, well);
+        if (
+          t &&
+          Math.hypot(t.x - well.x, t.y - well.y) <= well.size + bodyRadius
+        ) {
+          const a = Math.atan2(t.x - p.x, t.y - p.y);
+          p.dx = speed * Math.sin(a);
+          p.dy = speed * Math.cos(a);
+          p.damage += 3;
+          p.blast = 3.1;
+          p.eclipse = true;
+          if (!well.eclipse) {
+            well.eclipse = true;
+            flourishHit(s, caster, well);
+          }
+        }
+      }
+    }
+    if (p.type === "tornado" && !p.reflected) {
+      const rider = s.cats[p.i];
+      if (
+        rider.wind &&
+        !rider.drafted &&
+        Math.hypot(rider.x - p.x, rider.y - p.y) < 1.8
+      ) {
+        rider.drafted = true;
+        rider.wind += 21;
+        rider.rollCD = Math.max(0, rider.rollCD - 45);
+        flourishHit(s, rider, rider);
+      }
     }
     if (p.turnAt && p.life === p.turnAt) {
       const caster = s.cats[p.i],
@@ -4885,8 +5075,22 @@ export function step(s, inputs) {
     if (p.type === "root" && p.basic && c.skin === 6) {
       c.budMark = target.seat;
       c.markUntil = s.t + 150;
+      for (const grove of s.effects) {
+        if (
+          grove.type !== "copse" ||
+          grove.owner !== p.i ||
+          grove.accelerated ||
+          Math.hypot(grove.x - target.x, grove.y - target.y) > (c.form ? 13 : 9)
+        )
+          continue;
+        grove.accelerated = true;
+        if (grove.reload > 0) grove.reload = 0;
+        else grove.quickBud = true;
+        flourishHit(s, c, grove);
+      }
     }
     if (p.blast || p.type === "root" || p.type === "fireball") {
+      const directHits = target.hits;
       const blast = p.blast ?? 2.7;
       for (const t of s.cats)
         if (
@@ -4902,6 +5106,27 @@ export function step(s, inputs) {
               ? { ...p, damage: Math.round(p.damage * 0.7) }
               : p,
           );
+      if (
+        c.skin === 8 &&
+        p.basic &&
+        p.type === "orb" &&
+        target.brittle &&
+        target.frostOwner === p.i &&
+        target.hits > directHits
+      ) {
+        target.frostOwner = null;
+        if (c.guard < 8) {
+          Object.assign(c, {
+            ward: 90,
+            guard: 8,
+            guardCap: 8,
+            wardColor: colors[0],
+            resist: [],
+            waterVeil: false,
+          });
+          flourishHit(s, c, c);
+        }
+      }
       effect(s, p, p, "spark", blast);
       if (p.basic) s.effects.at(-1).basicBlast = true;
       if (p.type === "fireball") effect(s, p, p, "detonate", blast, 22);
@@ -4914,6 +5139,7 @@ export function step(s, inputs) {
         target.heavySlow = 150;
         target.slow = Math.max(target.slow || 0, 150);
         target.brittle = 240;
+        target.frostOwner = c.seat;
         signal(target, "Vel. −65% · Defesa −30%");
         effect(s, p, p, "iceburst", p.size + 1.48, 23);
       }
@@ -5266,6 +5492,15 @@ export function bot(s, i) {
       (!melee && d > 6 && phase >= 213 && phase < 310))
   )
     return command();
+  if (c.fixed && c.skin === 3 && !c.form && !blockedLane && d < 16) {
+    if (!c.slots[2].lock && d < 13) return command(12);
+    if (
+      !c.slots[1].lock &&
+      (d < 9 || s.effects.some((e) => e.owner === i && e.type === "void"))
+    )
+      return command(11);
+    if (!c.slots[0].lock && phase % 62 < 9) return command(1);
+  }
   if (c.fixed && c.skin === 3 && c.form && !blockedLane && d < 16) {
     if (!c.slots[2].lock && d < 12) return command(kits[3][2].code);
     return command(c.slots[1].lock ? 1 : 11);
@@ -5279,6 +5514,8 @@ export function bot(s, i) {
         s.shots.some((p) => s.cats[p.i].team !== c.team && dist(p) < 6))
     )
       return command(2);
+    if (c.mirror && s.t - c.parryAt < 90 && !c.slots[2].lock && d < leapRange)
+      return command(3);
     if (c.mirror) return command();
     if (!retreat && !c.slots[2].lock && d > 4 && d <= leapRange)
       return command(3);

@@ -2114,7 +2114,7 @@ test("Held rays drain, recharge and support a simultaneous M2 with rollback", ()
     const s = arenaDuel(id),
       net = new Rollback(arenaDuel(id), [0, 1]);
     const cmd = (t) => [0, 0, 6, 0, t === 20 ? 11 : 0, -1];
-    for (let t = 0; t < 180; t++) {
+    for (let t = 0; t < 217; t++) {
       step(s, [cmd(t), idle]);
       net.put(t, 1, idle);
       if (t !== 20) net.put(t, 0, cmd(t));
@@ -2123,7 +2123,7 @@ test("Held rays drain, recharge and support a simultaneous M2 with rollback", ()
     }
     assert.deepEqual(s, net.s);
     const [c, b] = s.cats;
-    assert.ok(c.slots[1].lock && c.exhausted && b.hits >= 15);
+    assert.ok(c.slots[1].lock && c.exhausted && b.hits === 19);
     advanceDuel(s, 280);
     assert.equal(c.energy, 180);
     assert.ok(!c.exhausted);
@@ -3310,3 +3310,124 @@ test("Late music and lightning commands replay exactly", () => {
   };
   assert.deepEqual(play(true), play(false));
 });
+
+for (const [id, name, run] of [
+  [
+    0,
+    "Ressaca",
+    (s, c) => {
+      c.hp -= 40;
+      fireSlot(s, 1);
+      advanceDuel(s, 38);
+      fireSlot(s, 0);
+      advanceDuel(s, 16);
+    },
+  ],
+  [
+    1,
+    "Combustão",
+    (s) => {
+      fireSlot(s, 0);
+      advanceDuel(s, 20);
+      fireSlot(s, 1);
+      advanceDuel(s, 75);
+    },
+  ],
+  [
+    2,
+    "Prisma",
+    (s, c) => {
+      c.slots[2].lock = 240;
+      fireSlot(s, 1);
+      advanceDuel(s, 10);
+      for (let j = 0; j < 27; j++) step(s, [[0, 0, 6, 0, 0, -1], idle]);
+      assert.ok(c.slots[2].lock < 190);
+    },
+  ],
+  [
+    3,
+    "Eclipse",
+    (s) => {
+      fireSlot(s, 2);
+      advanceDuel(s, 18);
+      fireSlot(s, 1);
+      advanceDuel(s, 12);
+    },
+  ],
+  [
+    4,
+    "Corrente de ar",
+    (s, c, t) => {
+      t.x = 25;
+      fireSlot(s, 1, 28);
+      advanceDuel(s, 20);
+      c.rollCD = 160;
+      fireSlot(s, 2, 28);
+      for (let i = 0; i < 40; i++) step(s, [[1, 0, 20, 0, 0], idle]);
+      assert.ok(c.rollCD < 100);
+    },
+  ],
+  [
+    5,
+    "Quebra-rocha",
+    (s, c) => {
+      fireSlot(s, 2);
+      advanceDuel(s, 15);
+      c.slots[0].lock = 90;
+      fireSlot(s, 1);
+      advanceDuel(s, 20);
+      assert.equal(c.slots[0].lock, 0);
+    },
+  ],
+  [
+    6,
+    "Rebento",
+    (s) => {
+      fireSlot(s, 2);
+      advanceDuel(s, 35);
+      fireSlot(s, 0);
+      advanceDuel(s, 16);
+    },
+  ],
+  [
+    7,
+    "Emboscada",
+    (s, c) => {
+      c.hp -= 50;
+      fireSlot(s, 1);
+      advanceDuel(s, 18);
+      fireSlot(s, 0, -6);
+      advanceDuel(s, 12);
+    },
+  ],
+  [
+    8,
+    "Cristal",
+    (s, c) => {
+      fireSlot(s, 2);
+      advanceDuel(s, 35);
+      fireSlot(s, 0);
+      advanceDuel(s, 10);
+      assert.equal(c.guard, 8);
+    },
+  ],
+  [
+    9,
+    "Revanche",
+    (s, c) => {
+      step(s, [
+        [0, 0, 6, 0, 2],
+        [0, 0, -6, 0, 1],
+      ]);
+      advanceDuel(s, 14);
+      fireSlot(s, 2);
+      advanceDuel(s, 28);
+      assert.equal(c.guard, 18);
+    },
+  ],
+])
+  test("skill link " + name, () => {
+    const s = arenaDuel(id);
+    run(s, ...s.cats);
+    assert.ok(s.cats[0].routeAt > 0);
+  });

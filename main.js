@@ -47,6 +47,7 @@ import {
   builds,
   passives,
   techniques,
+  routes,
   ultimates,
   specialScore,
   finishers,
@@ -82,7 +83,7 @@ import {
   radius,
   Rollback,
 } from "./sim";
-import { preview, arena, draw, screen, track } from "./art";
+import { preview, turnHero, salute, arena, draw, screen, track } from "./art";
 const $ = (id) => document.getElementById(id);
 const catsByMage = signatureCats;
 let breed = catsByMage[0];
@@ -107,13 +108,25 @@ function paintMage(button, id) {
   button.dataset.role = role;
   button.dataset.icon = roleIcon[role];
   button.setAttribute("aria-label", button.title);
-  button.innerHTML = magePortrait(kind, coat, fur, glyph(affinity[id]));
+  button.style.setProperty("--aura", colors[affinity[id]]);
+  button.innerHTML =
+    magePortrait(kind, coat, fur, glyph(affinity[id])) +
+    "<span>" +
+    identities[id][0] +
+    "</span>";
+  button.setAttribute("aria-pressed", "false");
+  button.onpointerenter = (e) => {
+    if (e.pointerType === "mouse") compareMage(id);
+  };
+  button.onpointerleave = button.onblur = () => compareMage(skin);
+  button.onfocus = () => compareMage(id);
 }
 function showCat() {
   breed = catsByMage[skin];
   const [name, trait] = identities[skin];
-  $("catPicker").querySelector("legend").textContent =
-    name + " · " + breeds[breed].name;
+  $("catPicker").querySelector("legend").textContent = breeds[breed].name;
+  $("heroName").textContent = name;
+  $("lobby").style.setProperty("--aura", colors[affinity[skin]]);
   $("breedName").textContent = trait;
   preview(skin, breed);
 }
@@ -289,7 +302,10 @@ function buttons(id, data, select) {
     b.onclick = () => {
       if (peer && (game || !players.length || id !== "skins" || i === skin))
         return;
-      for (let x of $(id).children) x.classList.toggle("on", x === b);
+      for (let x of $(id).children) {
+        x.classList.toggle("on", x === b);
+        x.setAttribute("aria-pressed", String(x === b));
+      }
       select(i);
       if (peer) chooseInRoom(false);
     };
@@ -461,12 +477,107 @@ function powers(id) {
       "aria-label",
       (keyLabel[i] || "R") + " " + name + " " + seconds + " segundos",
     );
-    el.onmouseenter = el.onfocus = el.onclick = () => show(i);
+    el.onmouseenter = el.onfocus = () => show(i);
+    el.onclick = () => {
+      show(i);
+      salute(i === 3);
+    };
     el.onmouseleave = el.onblur = () => show(-1);
     return el;
   });
   $("powers").replaceChildren(...buttons);
   show(-1);
+}
+function visibleCats() {
+  return Array.from($("skins").children).filter((b) => !b.hidden);
+}
+function cycleCat(step) {
+  const list = visibleCats(),
+    current = list.indexOf($("skins").children[skin]);
+  if (list.length)
+    list[
+      current < 0
+        ? step > 0
+          ? 0
+          : list.length - 1
+        : (current + step + list.length) % list.length
+    ].click();
+}
+$("prevCat").onclick = () => cycleCat(-1);
+$("nextCat").onclick = () => cycleCat(1);
+$("shuffle").onclick = () => {
+  const choices = visibleCats().filter((b) => !b.classList.contains("on"));
+  choices[Math.floor(Math.random() * choices.length)]?.click();
+};
+$("lobby").addEventListener("keydown", navigateCats);
+function navigateCats(e) {
+  if (
+    e.altKey ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.target.closest("select,input,dialog") ||
+    document.querySelector("dialog[open]")
+  )
+    return;
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  cycleCat(step);
+  if (e.target.closest("#skins"))
+    $("skins").children[skin].focus({ preventScroll: true });
+}
+let spin = null;
+const stage = $("turntable");
+stage.onpointerdown = (e) => {
+  if (e.button !== 0 || spin) return;
+  stage.setPointerCapture(e.pointerId);
+  spin = { id: e.pointerId, start: e.clientX, x: e.clientX };
+};
+stage.onpointermove = (e) => {
+  if (spin?.id !== e.pointerId) return;
+  turnHero(((e.clientX - spin.x) * Math.PI * 2) / stage.clientWidth);
+  spin.x = e.clientX;
+};
+stage.onpointerup = (e) => {
+  if (spin?.id === e.pointerId && Math.abs(e.clientX - spin.start) < 5)
+    salute(true);
+};
+stage.onlostpointercapture = () => {
+  spin = null;
+};
+const ratings = (i) => [
+  builds[i].power,
+  builds[i].hp,
+  builds[i].def,
+  builds[i].speed,
+  specialScore(i),
+];
+function compareMage(i) {
+  const base = ratings(skin),
+    other = ratings(i);
+  const traits = $("traits");
+  if (i === skin) {
+    const route = routes[skin];
+    traits.innerHTML = route
+      ? "<b>" + route[0] + " · " + route[1] + "</b> · " + route[2]
+      : "<b>" + builds[skin].style + "</b> · " + builds[skin].plan;
+  } else {
+    traits.innerHTML =
+      '<b class="comparison">' +
+      identities[i][0] +
+      " · " +
+      classes[i][0] +
+      " Mage</b> · " +
+      builds[i].style +
+      " · " +
+      levels[builds[i].difficulty];
+  }
+  Array.from($("stats").children).forEach((el, j) => {
+    const diff = other[j] - base[j],
+      delta = el.querySelector("em");
+    delta.textContent = diff ? (diff > 0 ? "+" : "") + diff : "";
+    delta.classList.toggle("less", diff < 0);
+  });
 }
 function filterMages() {
   const role = $("roles").querySelector("[aria-pressed=true]").dataset.role;
@@ -475,6 +586,12 @@ function filterMages() {
     el.hidden =
       (role !== "Todos" && el.dataset.role !== role) ||
       (level !== "" && el.dataset.level !== level);
+  compareMage(skin);
+  const list = visibleCats();
+  $("shuffle").disabled =
+    $("prevCat").disabled =
+    $("nextCat").disabled =
+      list.length < 2 && list.includes($("skins").children[skin]);
   // Browsing in a room must never revoke Ready or change the confirmed roster.
   if (!peer && $("skins").children[skin].hidden)
     $("skins").querySelector("button:not([hidden])")?.click();
@@ -498,7 +615,7 @@ buttons("skins", classes, (i) => {
   const b = builds[i],
     u = ultimates[i];
   const [move, tip] = techniques[i];
-  $("traits").innerHTML = "<b>" + b.style + "</b> · " + b.plan;
+
   $("stats").innerHTML = [
     ["Dano", b.power, 120, "%", "#ff9572"],
     ["Vida", b.hp, 310, "", "#f36b82"],
@@ -508,9 +625,14 @@ buttons("skins", classes, (i) => {
   ]
     .map(
       ([name, v, max, unit, col]) =>
-        `<div><small>${name}</small><b>${v}${unit}</b><i style="--score:${(100 * v) / max}%;--ink:${col}"></i></div>`,
+        `<div><small>${name}</small><b>${v}${unit}</b><em></em><i style="--score:${(100 * v) / max}%;--ink:${col}"></i></div>`,
     )
     .join("");
+  compareMage(i);
+  $("shuffle").disabled =
+    $("prevCat").disabled =
+    $("nextCat").disabled =
+      visibleCats().length < 2;
   $("stats").lastElementChild.title =
     "Cada ponto reduz em 1 s a recarga base de 37 s.";
   $("title").innerHTML =
@@ -544,6 +666,7 @@ buttons("skins", classes, (i) => {
   $("spellKeys").textContent =
     classes[i][0] + " Mage · R " + u[0] + " · " + u[1] + "s";
 });
+filterMages();
 function modeGuide() {
   $("modeGuide").hidden = mode !== 4;
 }
@@ -973,7 +1096,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v54-" + code,
+  let id = "magicats-sam-v55-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1051,6 +1174,8 @@ onkeydown = (e) => {
   if (document.querySelector("dialog[open]")) return;
   if (finished && e.code === "Escape")
     return peer ? chooseResult(false) : leave();
+  if (!running && !$("lobby").hidden && !$("lobby").contains(e.target))
+    navigateCats(e);
   if (!running || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === "Tab" && !e.shiftKey) {
     e.preventDefault();
@@ -1973,6 +2098,17 @@ function hud(s, now) {
     !skyAiming() &&
     (cast || s.t < noteUntil);
   if (feedback) $("combo").textContent = cast ? "Disparo na fila" : inputNote;
+  const comboCue =
+    c.hp &&
+    s.t - c.routeAt < 40 &&
+    routes[c.skin] &&
+    !feedback &&
+    armed === null &&
+    !skyAiming() &&
+    !castState(c);
+  if (comboCue)
+    $("combo").textContent =
+      "✦ " + routes[c.skin][0] + " · " + routes[c.skin][1];
   const anchors = s.cats.map((b) => {
     if (!b.hp) return;
     const pos = screen(
@@ -2020,6 +2156,7 @@ function hud(s, now) {
     !!(
       c.mirror ||
       feedback ||
+      comboCue ||
       armed !== null ||
       skyAiming() ||
       castState(c) ||

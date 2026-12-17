@@ -1667,7 +1667,28 @@ function resize() {
   );
 }
 addEventListener("resize", resize);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+let yaw = 0,
+  intro = 0,
+  pose = -1,
+  dramatic = false;
+export function turnHero(delta) {
+  yaw += delta;
+}
+export function salute(big = false) {
+  pose = performance.now() / 1000;
+  dramatic = big;
+}
 export function preview(id, kind) {
+  yaw = 0;
+  intro = performance.now() / 1000;
+  pose = -1;
+  const tint = colors[affinity[id]];
+  if (!mats.has("!" + tint))
+    mats.set("!" + tint, new T.MeshBasicMaterial({ color: tint }));
+  dust.children.forEach((d, j) => {
+    if (j % 2) d.material = mats.get("!" + tint);
+  });
   playing = false;
   hero.clear();
   cat(hero, id, appearance(kind));
@@ -2015,6 +2036,26 @@ export function draw(s, time, sub = 0) {
       body.userData.animate(time + i, a.userData.run, castPose, kick);
       if (!c.dummy) {
         body.rotation.order = "YXZ";
+        if (
+          c.skin < 10 &&
+          hitAge >= 0 &&
+          hitAge < 19 &&
+          c.action !== "dash" &&
+          !c.rolling &&
+          !c.leap &&
+          !c.form
+        ) {
+          const phase = hitAge / 19,
+            weight = Math.sin(Math.PI * phase) * (c.skill === 0 ? 0.76 : 1);
+          const lean = [
+            0.14, 0.22, -0.09, 0.12, 0.18, 0.26, -0.08, 0.27, -0.15, 0.15,
+          ][c.skin];
+          const sway = [
+            0.23, -0.13, 0.09, -0.21, 0.27, -0.12, 0.17, -0.23, 0.1, -0.18,
+          ][c.skin];
+          body.rotation.x += lean * weight * Math.cos(phase * 3.9);
+          body.rotation.z += sway * weight * (c.chain === 2 ? -1 : 1);
+        }
         if (c.skin === 9) {
           body.userData.knight(c);
           if (c.leap) body.position.y += leapHeight(c.leap);
@@ -2188,8 +2229,23 @@ export function draw(s, time, sub = 0) {
       b.children.forEach((o) => (o.material = mats.get(key)));
     });
   } else {
-    hero.rotation.y = -0.27 + 0.14 * Math.sin(time * 0.78);
-    hero.userData.animate(time, false, 0, false);
+    const enter = reduced.matches
+      ? 1
+      : Math.min(1, Math.max(0, (time - intro) / 0.48));
+    const cast = reduced.matches
+      ? 1
+      : Math.min(1, Math.max(0, (time - pose) / (dramatic ? 0.78 : 0.45)));
+    const hop = Math.sin(Math.PI * enter);
+    hero.rotation.y =
+      yaw -
+      0.22 +
+      0.12 * Math.sin(time * 0.78) -
+      0.65 * (1 - enter) ** 3 +
+      (dramatic ? Math.PI * 2 * cast * cast * (3 - 2 * cast) : 0);
+    hero.userData.animate(time, false, 20 * (1 - cast), false);
+    hero.position.y +=
+      hop * 0.18 + (dramatic ? 0.34 : 0) * Math.sin(Math.PI * cast);
+    hero.rotation.z += 0.09 * hop;
     dust.children.forEach((d, i) => {
       d.position.y = (i * 3.72 + time * 0.23) % 6;
       d.rotation.z = time + i;

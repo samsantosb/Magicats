@@ -186,6 +186,12 @@ function play({ kind, pan, level, rank, c, enemy }) {
     return;
   }
   switch (kind) {
+    case "route": {
+      const root = [523, 392, 659, 294, 784, 196, 587, 330, 698, 440][c.skin];
+      voice(root * 0.93, root, 0.115, 0.083, "triangle", 0, pan);
+      voice(root * 1.5, root * 1.5, 0.225, 0.084, "sine", 0.066, pan);
+      break;
+    }
     case "warning":
       fire(19, 0.41, 1, 0.37);
       break;
@@ -380,6 +386,7 @@ export function sounds(s, me, finished) {
           c.impactHeavy ? 1 : 0.85,
         );
     }
+    if (self && c.routeAt > lastTick) cue("route", c, 7, 28, 0.75);
     if (self && c.blockAt > lastTick && c.blockKind === "shield")
       cue("block", c, 5, 21, 0.85);
     if (self && c.pickups > old.pickups) cue("pickup", c, 7, 18, 0.9);

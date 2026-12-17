@@ -1621,3 +1621,145 @@ main {
   #hud:not([hidden]) ~ #audio{top:76px}
   #hud:not(.detailed) #clock {max-width:48vw}
 }
+
+/* Bosque do Sol · portrait gallery and the rotating character stage */
+#lobby section {
+  width:min(45vw,536px);
+  padding:16px 22px 18px;
+  border-radius:26px 9px;
+  border-color:#ffe1a380;
+  background:radial-gradient(ellipse at 10% 0%,color-mix(in srgb,var(--aura) 15%,transparent),transparent 54%),linear-gradient(145deg,#153b40f5,#102432f7 82%);
+  box-shadow:inset 0 0 0 4px #0b24294d,inset 0 0 0 5px #ffdf9930,0 20px 65px #00111e50;
+}
+#lobby .banner {display:flex;align-items:center;gap:12px;margin-bottom:12px}
+#lobby .banner:before {content:"";height:1px;background:linear-gradient(90deg,#edbe7480,transparent);order:1;flex:1}
+#lobby .banner span {order:2;font:650 10px system-ui;letter-spacing:.21em;text-transform:uppercase;color:#f5d08b}
+#lobby .banner h1 {margin:0;font-size:clamp(36px,5.8vh,53px);line-height:1.1}
+#lobby #filters {flex-wrap:nowrap}
+#lobby #shuffle {display:grid;place-items:center;flex:0 0 38px;padding:0;color:#ffdc93;border-radius:12px}
+#shuffle:hover svg {transform:rotate(-30deg)}
+#shuffle svg {transition:transform .25s}
+#lobby :is(#shuffle,#prevCat,#nextCat):disabled {opacity:.45;cursor:default}
+#lobby #skins {
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;
+  margin:13px 0;align-items:stretch
+}
+#lobby #skins button {
+  display:grid;justify-items:center;align-content:center;gap:2px;
+  position:relative;width:100%;max-width:none;aspect-ratio:auto;
+  padding:4px 1px 5px;border-radius:14px 5px;
+  border:1px solid #baded32b;background:linear-gradient(160deg,color-mix(in srgb,var(--aura) 16%,transparent),#102a3544);
+  color:#e2ece6;font:600 11.5px/1.2 system-ui;box-shadow:0 2px 4px #001b2426;
+  transition:transform .16s,border-color .16s,background .2s
+}
+#lobby #skins button:after {content:none}
+#lobby #skins button>svg {width:min(94%,clamp(40px,6.4vh,61px));height:auto;filter:drop-shadow(0 2px 2px #0e17275c)}
+#lobby #skins button.on {
+  border-color:#ffe09d;color:#ffebb1;transform:translateY(-2px);
+  box-shadow:inset 0 0 0 2px #41311e69,0 0 12px #ffcd692e;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--aura) 38%,#22444b),#3d3e38)
+}
+#lobby #skins button.on:before {content:"✦";position:absolute;top:-7px;left:-3px;color:#fff0b0;font-size:18px;text-shadow:0 0 6px #eda640;z-index:1}
+#lobby #skins button:hover,#lobby #skins button:focus-visible {transform:translateY(-3px);border-color:var(--aura);color:white}
+#lobby #skins button:hover svg {transform:scale(1.07)}
+#lobby #skins svg {transition:transform .18s}
+#lobby #title {border-top:1px solid #ebca8940;padding-top:9px;margin-top:0}
+#lobby #traits {min-height:3em}
+#lobby #stats em {font:700 10px system-ui;margin-left:2px;color:#8af1bc}
+#lobby #stats em.less {color:#ffa08d}
+#lobby #stats i {transform-origin:left;animation:fillStat .32s ease-out}
+@keyframes fillStat {from{transform:scaleX(.2);opacity:.3}}
+#lobby #powers button {background:linear-gradient(140deg,color-mix(in srgb,var(--ink) 16%,#132d34),#18333c);border-radius:12px 5px}
+#lobby #powers button:last-child {background:linear-gradient(145deg,#775936,#493939)}
+#lobby #powers button:hover {transform:translateY(-2px);border-color:var(--ink)}
+#lobby #skillInfo {line-height:1.35;min-height:4.05em}
+#lobby #catPicker {
+  width:min(37vw,450px);padding:6px 18px 14px;border-radius:32px 10px;
+  top:78%;background:linear-gradient(120deg,#102935ec,#1b4043f5,#112d38f5);
+  border:1px solid #ffdf9fbd;box-shadow:inset 0 0 0 3px #102731a8,inset 0 0 0 4px #f7d9a533,0 10px 20px #0e27335e
+}
+#lobby #catPicker legend {font-size:10px;color:#ffe7b4}
+#heroName {display:block;font:bold italic clamp(28px,4.5vh,42px)/1.1 Georgia;color:#fff0c8;text-shadow:0 2px 3px #001828}
+#heroName:before,#heroName:after {content:"✦";display:inline-block;color:var(--aura);font:16px Georgia;vertical-align:middle;margin:0 14px}
+#breedName:before,#breedName:after {content:none}
+#breedName {font:italic 15px/1.3 Georgia;color:#fbe6c2}
+#catPicker button {position:absolute;bottom:50%;transform:translateY(50%);border-radius:50%;width:44px;height:44px;padding:0 0 6px;border:1px solid #efcf90;background:#18343dec;font:36px/.9 Georgia;color:#ffe6a6;box-shadow:0 3px 10px #112a3b50}
+#catPicker button:hover {background:#305e58;color:white}
+#prevCat {left:-57px}
+#nextCat {right:-57px}
+#turntable {position:absolute;left:69.75%;transform:translateX(-50%);top:14%;width:38vw;height:62%;cursor:grab;touch-action:none}
+#turntable:active {cursor:grabbing}
+#lobby.inRoom #skins {gap:4px;margin:7px 0}
+#lobby.inRoom #skins button>svg {width:32px}
+@media(max-height:840px) and (min-aspect-ratio:1){
+  #lobby section {padding:10px 18px 12px}
+  #lobby #skins {gap:4px;margin:9px 0}
+  #lobby #skins button {padding:2px 1px 3px;font-size:11px}
+  #lobby #skins button>svg {width:min(90%,5.7vh)}
+  #lobby .banner {margin-bottom:7px}
+  #lobby #title {font-size:24px;padding-top:6px}
+  #lobby #stats {margin:4px 0}
+  #lobby #skillInfo,#lobby #traits {font-size:12px}
+  #lobby #powers button {padding:5px 1px}
+  #lobby #training button,#lobby #online button {padding:9px 2px}
+  #lobby :is(#training,#online){margin-top:6px}
+}
+@media(max-width:1100px) and (min-aspect-ratio:1){
+  #lobby section{width:46vw;margin-left:2vw;padding-inline:12px}
+  #lobby #catPicker{width:32vw}
+  #catPicker button{width:35px;height:35px}
+  #prevCat{left:-41px} #nextCat{right:-41px}
+}
+@media(max-width:970px){
+  #lobby .banner span{font-size:9px;letter-spacing:.1em}
+  #lobby #difficulty{flex:0 0 94px;font-size:11px}
+  #lobby #shuffle{flex-basis:32px}
+  #lobby #skins button{font-size:10px}
+  #lobby #roles button {font-size:10px}
+}
+@media(max-aspect-ratio:1){
+  #lobby section{width:min(96vw,510px);padding:12px;margin:max(48vh,calc(34vh + 110px)) auto 16px}
+  #turntable {left:50%;top:7vh;width:70vw;height:27vh}
+  #lobby #catPicker{width:min(73vw,415px);top:34vh;padding:3px 9px 8px}
+  #heroName{font-size:25px}
+  #breedName{font-size:13px}
+  #catPicker button{width:36px;height:36px}
+  #prevCat{left:-41px} #nextCat{right:-41px}
+  #lobby #skins {gap:4px}
+}
+@media(prefers-reduced-motion:reduce){
+ #lobby *,#lobby #stats i{animation:none;transition:none}
+}
+#lobby #stats em:not(:empty){display:inline-block;vertical-align:top;margin-top:2px;font-weight:700}
+#lobby #traits:has(.comparison){color:#f7dba4}
+#turntable::after{
+  content:"↔   Arraste para girar";position:absolute;bottom:2%;left:50%;transform:translateX(-50%);
+  font:600 12px system-ui;white-space:nowrap;background:#112f37dc;color:#ffeac3;
+  border-radius:18px;padding:5px 12px;opacity:0;transition:opacity .25s
+}
+#turntable:hover:not(:active)::after{opacity:1}
+@media(max-width:690px){
+ #lobby:not([hidden]) ~ :is(#audio,#tune),#lobby #help{position:fixed;top:8px;bottom:auto;font-size:11px;padding:7px 8px;background:#132d38eb}
+ #lobby:not([hidden]) ~ #audio{right:190px}
+ #lobby:not([hidden]) ~ #tune{right:8px}
+ #lobby #help{right:87px}
+ #lobby #difficulty{flex-basis:84px;padding:0 2px;font-size:10px}
+ #lobby #filters{gap:3px}
+ #lobby #roles{padding:2px}
+ #lobby #roles button{font-size:9px}
+ #lobby .banner span{letter-spacing:.06em}
+ #lobby #stats em:not(:empty){display:block;position:absolute;top:-11px;right:0;background:#12313a;border-radius:3px;padding:0 3px}
+ #lobby #stats div{position:relative}
+}
+@media(max-aspect-ratio:1){
+ #lobby #catPicker{top:41vh}
+ #lobby section{margin-top:max(54vh,calc(41vh + 106px))}
+ #turntable{height:33vh}
+}
+@media(max-height:670px) and (min-aspect-ratio:1){
+ #lobby section{margin-top:8px;margin-bottom:8px}
+ #lobby #skins button{padding:1px}
+ #lobby #skins button>svg{width:32px}
+ #lobby #catPicker{top:76%;padding-block:3px 6px}
+ #lobby #heroName{font-size:23px}
+}

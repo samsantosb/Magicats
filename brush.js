@@ -1680,6 +1680,50 @@ export function paintMagic(ctx, s, e, u, sub) {
     t = age * 0.13,
     r = u * e.size;
   const [x, y] = screen(e.x, e.y);
+  if (e.type === "resonanceHit") {
+    const k = e.school,
+      ink = pigments[affinity[k]],
+      d = r * (0.35 + 0.82 * (1 - (1 - f) ** 3)),
+      h = y - r * (0.28 + 0.54 * f);
+    g.save();
+    g.globalAlpha *= Math.max(0, Math.min(1, (age + 1) / 3, (1 - f) * 1.7));
+    glow(x, h, d, ink);
+    swirl(x, y, d, 0.54, t * 0.7, 0.065 * r, ink, 5.1);
+    swirl(x, y, d, 0.54, t * 0.7 + 0.16, 0.022 * r, paper, 3.3);
+    if (k === 2) wings(x, h, d * 0.52, t, false, 0.15 * d);
+    else if (k === 6) flower(x, h, d * 0.54, t, "lotus");
+    else if (k === 3) {
+      oval(x, h, d * 0.49, d * 0.49, "#392a60cd");
+      swirl(x, h, d * 0.51, 1, t, 0.1 * r, "#e6bdff", 5.2);
+    } else if (k === 7) {
+      for (let j = -1; j <= 1; j++) {
+        const cut = curve(12, (v) => [
+          x + d * (v * 1.38 - 0.7 + j * 0.24),
+          h + d * (0.77 - 1.46 * v - 0.24 * sin(v * pi) + j * 0.08),
+        ]);
+        stroke(cut, 0.14 * r, "#c33960");
+        stroke(cut, 0.047 * r, paper);
+      }
+    } else if (k === 9) {
+      for (const sign of [-1, 1]) shard(x, h, d * 0.98, sign * 0.8, "#fff4b8");
+      starBloom(x, h, d * 0.54);
+    }
+    const n = [2, 6, 4, 3, 3, 6, 7, 3, 7, 5][k];
+    for (let j = 0; j < n; j++) {
+      const a = t * (k === 4 ? 1.5 : 0.82) + (tau * j) / n,
+        px = x + d * cos(a),
+        py = h + d * 0.56 * sin(a);
+      if (k === 0) koi(px, py, 0.35 * r, a);
+      else if (k === 1) flameCrest(px, py, 0.36 * r, a, t);
+      else if (k === 4) swift(px, py, 0.33 * r, a, t);
+      else if (k === 5) basalt(px, py, 0.27 * r, a, ink);
+      else if (k === 6) sakura(px, py, 0.21 * r, a, 1);
+      else if (k === 8) shard(px, py, 0.43 * r, a, "#c3f7ff");
+      else starBloom(px, py, 0.14 * r);
+    }
+    g.restore();
+    return;
+  }
   if (["trill", "jig", "chargeUp"].includes(e.type)) return;
   if (e.type === "thor" || e.type === "reel") {
     const storm = e.type === "thor",
@@ -2763,7 +2807,17 @@ function castBloom(c, x, y, u, sub) {
     for (let j = 0; j < 4; j++) {
       const [a, b] = sweep[3 + 5 * j];
       const size = u * (0.1 + 0.19 * lift);
-      if (id === 5) sakura(a, b, size * 1.6, turn + j, lift);
+      if (c.skin === 0)
+        oval(a, b, size * 0.71, size * 0.48, "#ccfcff", turn + j);
+      else if (c.skin === 1) fire(a, b, size, turn + j, turn);
+      else if (c.skin === 2 || c.skin === 9) starBloom(a, b, size);
+      else if (c.skin === 3)
+        swirl(a, b, size, 0.86, turn + j, size * 0.3, "#e7baff", 3.7);
+      else if (c.skin === 4) swift(a, b, size, turn + j, turn);
+      else if (c.skin === 5) basalt(a, b, size, turn + j, ink);
+      else if (c.skin === 7 || c.skin === 8)
+        shard(a, b, size * 1.27, turn + j, ink);
+      else if (id === 5) sakura(a, b, size * 1.6, turn + j, lift);
       else
         cherryPetal(
           a,
