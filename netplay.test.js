@@ -208,3 +208,104 @@ test("idle remote turns use the short arc and snap to exact facing for skills", 
   a.face(s, 0, 16);
   assert.equal(s.cats[1].angle, 0);
 });
+
+import { InputRecovery } from "./netplay.js";
+test("a hole on both channels recovers after the prediction stop, including the missing cast", () => {
+  const make = () => new Rollback(equip(start(0, [5, 1])), [0, 1], false, 24);
+  const sender = make(),
+    guest = make(),
+    receiver = new InputRecovery(),
+    source = new InputRecovery();
+  const replies = [],
+    requests = [];
+  const toGuest = { slot: 1, open: true, send: (m) => replies.push(m) };
+  const toHost = { open: true, send: (m) => requests.push(m) };
+  for (let t = 0; t < 68; t++) {
+    const v = t === 33 ? [1, 0, 6, 0, rollCode] : idle;
+    sender.put(t, 0, v);
+    sender.put(t, 1, idle);
+    sender.advance();
+    if (t < 33 || t > 40) guest.put(t, 0, v);
+    guest.put(t, 1, idle);
+    guest.advance();
+  }
+  assert.equal(guest.s.t, 57);
+  assert.ok(guest.waiting);
+  for (const now of [1000, 1050, 1200])
+    receiver.poll(guest, 1, [toHost], 2, now);
+  assert.deepEqual(requests, [
+    { round: 2, i: 0, repair: 33 },
+    { round: 2, i: 0, repair: 33 },
+  ]);
+  source.reply(sender, 0, toGuest, 2, requests[1], 1210);
+  for (const [t, v] of replies[0].inputs) guest.enqueue(t, 0, v);
+  guest.flush();
+  while (guest.s.t < sender.s.t) assert.ok(guest.advance());
+  assert.deepEqual(guest.s, sender.s);
+});
+test("the host supplies missing guest inputs to a different guest, never predictions or prior rounds", () => {
+  const game = new Rollback(
+    equip(start(3, [1, 2, 3, 4])),
+    [0, 1, 2, 3],
+    false,
+    24,
+  );
+  const response = [],
+    link = { open: true, slot: 3, send: (m) => response.push(m) };
+  const recovery = new InputRecovery();
+  game.put(0, 1, idle);
+  game.advance();
+  game.advance();
+  for (const [i, round] of [
+    [1, 0],
+    [3, 1],
+    [-1, 1],
+    [1, 1],
+    [1, 1],
+  ])
+    recovery.reply(game, 0, link, 1, { i, round, repair: 0 }, 100);
+  assert.deepEqual(response, [{ round: 1, i: 1, inputs: [[0, idle]] }]);
+});
+test("a silent seat times out despite other traffic and progress resets the deadline", () => {
+  const game = new Rollback(
+    equip(start(3, [1, 2, 3, 4])),
+    [0, 1, 2, 3],
+    false,
+    24,
+  );
+  const recovery = new InputRecovery(),
+    requests = [];
+  const links = [1, 2, 3].map((slot) => ({
+    slot,
+    open: true,
+    send: (m) => requests.push([slot, m.i]),
+  }));
+  for (let t = 0; t < 24; t++) {
+    for (const i of [0, 1, 3]) game.put(t, i, idle);
+    game.advance();
+  }
+  assert.equal(recovery.poll(game, 0, links, 1, 0), false);
+  assert.deepEqual(requests, [[2, 2]]);
+  game.put(0, 2, idle);
+  game.advance();
+  assert.equal(recovery.poll(game, 0, links, 1, 14990), false);
+  game.put(24, 3, idle);
+  assert.equal(recovery.poll(game, 0, links, 1, 16000), false);
+  assert.equal(recovery.poll(game, 0, links, 1, 30000), true);
+});
+test("request the last missing input even at a provisional victory", () => {
+  const game = new Rollback(equip(start(0, [3, 5])), [0, 1], false, 24);
+  const requests = [],
+    recovery = new InputRecovery();
+  game.put(0, 0, idle);
+  game.advance();
+  game.s.end = 1;
+  recovery.poll(
+    game,
+    0,
+    [{ open: true, slot: 1, send: (m) => requests.push(m) }],
+    8,
+    55,
+  );
+  assert.deepEqual(requests, [{ round: 8, repair: 0, i: 1 }]);
+});

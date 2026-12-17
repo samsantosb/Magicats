@@ -283,3 +283,64 @@ export class Reconciliation {
     return view;
   }
 }
+
+// Recover only confirmed inputs. Predictions in history must never become
+// authoritative when a host relays commands between two guests.
+export class InputRecovery {
+  next = new Map();
+  replies = new WeakMap();
+  stalledAt = null;
+  progress = -1;
+  poll(game, me, links, round, now) {
+    const confirmed = Math.min(...game.last);
+    const blocked = game.waiting || (game.s.end && confirmed < game.s.t - 1);
+    if (!blocked) this.stalledAt = null;
+    else if (this.stalledAt == null || confirmed !== this.progress)
+      this.stalledAt = now;
+    this.progress = confirmed;
+    for (const i of game.humans) {
+      if (i === me) continue;
+      const from = game.last[i] + 1;
+      if (from >= game.s.t || now < (this.next.get(i) ?? 0)) continue;
+      // Skip ordinary latency. A hole behind newer rows, a prediction
+      // stop or a provisional finish needs a repair even on a quiet link.
+      if (
+        !game.waiting &&
+        !game.s.end &&
+        (game.s.t - from < 8 || !game.frames.get(from + 5)?.[i])
+      )
+        continue;
+      const link = me === 0 ? links.find((l) => l.slot === i) : links[0];
+      if (!link?.open) continue;
+      link.send({ round, repair: from, i });
+      this.next.set(
+        i,
+        now + Math.max(125, Math.min(500, (link.rtt || 60) * 1.5)),
+      );
+    }
+    return this.stalledAt != null && now - this.stalledAt >= 15000;
+  }
+  reply(game, me, link, round, message, now) {
+    const { repair: from, i } = message;
+    if (
+      !link.open ||
+      message.round !== round ||
+      !Number.isSafeInteger(from) ||
+      from < 0 ||
+      !game.humans.includes(i) ||
+      (me === 0 ? i === link.slot : i !== me)
+    )
+      return;
+    const last = this.replies.get(link) ?? new Map();
+    if (now < (last.get(i) ?? 0)) return;
+    this.replies.set(link, last);
+    last.set(i, now + 80);
+    const inputs = [];
+    for (let t = from; t < from + 16; t++) {
+      const row = game.frames.get(t)?.[i];
+      if (!row) break;
+      inputs.push([t, row]);
+    }
+    if (inputs.length) link.send({ round, i, inputs });
+  }
+}

@@ -5,6 +5,7 @@ import {
   Reconciliation,
   sampleFacing,
   HostClock,
+  InputRecovery,
 } from "./netplay.js";
 import {
   breeds,
@@ -138,9 +139,8 @@ let round = 0,
   roomRound = 0,
   returnTimer,
   rematch = new Set(),
-  roomRequested = false,
-  pendingSince = 0;
-let hostClock, smoothing, loading, startAt, loadedAt;
+  roomRequested = false;
+let recovery, hostClock, smoothing, loading, startAt, loadedAt;
 function syncStart() {
   if (!host || !loading || loading.size !== players.length) return;
   for (const link of links)
@@ -581,8 +581,8 @@ function launch(skins, humans, index, training = false) {
   roomRequested = false;
   clearTimeout(returnTimer);
   returnTimer = undefined;
-  pendingSince = 0;
   outbound.length = 0;
+  recovery = new InputRecovery();
   hostClock = new HostClock();
   smoothing = new Reconciliation();
   loading = peer ? new Set() : null;
@@ -833,6 +833,10 @@ function listen(c, p) {
       return;
     }
     if (game && m.round === round) {
+      if (m.repair !== undefined) {
+        recovery.reply(game, me, c, round, m, performance.now());
+        return;
+      }
       if (loading && host && m.loaded && c.slot) {
         loading.add(c.slot);
         syncStart();
@@ -935,7 +939,6 @@ function receiveInputs(c, m) {
   );
   if (!accepted.length) return;
   if (!host && i === 0) hostClock.observe(accepted);
-  c.inputAt = performance.now();
   if (host)
     for (const other of links)
       if (other !== c && other.open) deliver(other, round, i, accepted);
@@ -956,7 +959,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v49-" + code,
+  let id = "magicats-sam-v50-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1402,14 +1405,8 @@ function tick() {
     if (Math.min(...game.last) >= t - 1) {
       results(s);
     }
-    if (!finished) {
-      pendingSince ||= performance.now();
-      if (performance.now() - pendingSince > 12000)
-        leave("Conexão interrompida ao confirmar o resultado.");
-    }
     return;
   }
-  pendingSince = 0;
   if (!game.frames.get(t)?.[me]) {
     if (eDown !== null && performance.now() - eDown >= skyRepeatMs) {
       repeat = { slot: 2, source: "KeyE" };
@@ -1523,7 +1520,7 @@ function hud(s, now) {
       ? (s.end < 0 ? "Empate" : s.end === c.team + 1 ? "Vitória!" : "Derrota") +
         " · Sair para voltar"
       : game.waiting
-        ? "Aguardando rede…"
+        ? "Recuperando comandos…"
         : modes[mode] + "　" + Math.ceil((5400 - s.t) / 60) + "s";
     if (peer && !game.waiting && !s.end) {
       const ping = Math.max(...links.map((l) => l.rtt || 0));
@@ -2177,11 +2174,15 @@ function pump(now) {
   if (peer && game && !finished) {
     smoothing.correct(game, me);
     if (
-      (loading || game.waiting) &&
-      now - Math.min(...links.map((l) => Math.max(loadedAt, l.inputAt || 0))) >
-        15000
+      loading
+        ? now - loadedAt > 15000
+        : recovery.poll(game, me, links, round, now)
     ) {
-      leave("A conexão com a partida foi interrompida.");
+      leave(
+        loading
+          ? "A arena não carregou para todos os jogadores."
+          : "A partida perdeu a conexão por 15 s. Entre em uma nova sala.",
+      );
       return;
     }
     for (const link of links)
@@ -2202,8 +2203,8 @@ function pump(now) {
   else acc += elapsed * rate;
   last = now;
   while (acc >= 1000 / 60) {
-    if (running && !labPaused) tick();
     acc -= 1000 / 60;
+    if (running && !labPaused) tick();
   }
   flushInputs();
   if (peer && game && running && !loading) {
@@ -2214,6 +2215,8 @@ function pump(now) {
   }
 }
 function loop() {
+  // One exceptional effect or audio frame must not kill the render loop.
+  requestAnimationFrame(loop);
   const now = performance.now(),
     dt = Math.max(0, now - renderedAt);
   renderedAt = now;
@@ -2247,6 +2250,5 @@ function loop() {
       else send({ round, loaded: true });
     }
   }
-  requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
