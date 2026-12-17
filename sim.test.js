@@ -2103,6 +2103,7 @@ test("Knight's fourth strike slows and spinning deals 16 pulses outside melee", 
   step(r, [[0, 0, 6, 0, 10], idle]);
   advanceDuel(r, 240);
   assert.equal(r.cats[1].hits, 16 + 3); // 16 cuts, 3 independent bleed ticks
+  assert.equal(r.cats[1].taken, 148); // 16 cuts at 8 HP against Fire, plus 20 bleed
   assert.equal(r.cats[1].bleed, 8);
   const hp = r.cats[1].hp;
   advanceDuel(r, 120);

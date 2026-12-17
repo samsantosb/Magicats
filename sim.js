@@ -4359,7 +4359,7 @@ export function step(s, inputs) {
       !c.dodge &&
       c.form % 15 === 14
     )
-      metalArea(s, c, spinRadius, 6, 0);
+      metalArea(s, c, spinRadius, 7, 0);
     if (
       !c.recoil &&
       cast === rollCode &&
