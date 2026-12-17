@@ -1968,22 +1968,30 @@ function weatherArt(e, age, x, y, u, r) {
   if (e.type === "iceburst" || e.type === "tremorArt") {
     const ice = e.type === "iceburst";
     if (!ice && e.size === 5) {
+      // Mountain Drop lifts dust off the ground. Leave the centre clear.
       g.save();
-      g.globalAlpha *= Math.max(0, 1 - f);
-      const burst = 1 - (1 - f) ** 4;
-      glow(x, y, u * 3.5 * (1 - f), "#ffbc4a");
-      for (let j = 0; j < 9; j++) {
-        const a = (j * tau) / 9 + 0.13 * sin(j * 7);
-        const crack = curve(7, (k) => {
-          const d = r * burst * k * (0.65 + 0.28 * cos(j * 3));
-          const b = a + 0.1 * sin(k * 19 + j);
-          return [x + cos(b) * d, y + 0.79 * sin(b) * d];
-        });
-        stroke(crack, u * 0.15, "#643c35");
-        stroke(crack, u * 0.058, "#ffe08e");
+      const spread = 1 - (1 - f) ** 3;
+      g.globalAlpha *= (1 - f) ** 1.35;
+      for (let j = 0; j < 20; j++) {
+        const a = (j * tau) / 20 + 0.09 * sin(j * 7);
+        const d = r * (0.2 + 0.66 * spread) * (0.93 + 0.1 * cos(j * 4));
+        const w = u * (0.47 + 0.18 * sin(5 * j) + 0.49 * spread);
+        const px = x + d * cos(a),
+          py = y + 0.79 * d * sin(a) - u * f * (0.69 + 0.32 * sin(j * 3));
+        oval(px, py, w * 1.11, w * 0.46, "#95664866");
+        oval(px, py - w * 0.19, w, w * 0.54, "#e2b681db");
+        oval(px - w * 0.19, py - w * 0.45, w * 0.6, w * 0.46, "#ffdfabc9");
+        oval(px + w * 0.41, py - w * 0.29, w * 0.48, w * 0.36, "#ffeacaad");
+        oval(
+          px + w * 0.74 * cos(j),
+          py - w * (1.04 + 0.53 * sin(j)),
+          w * 0.085,
+          w * 0.07,
+          "#fff0ce",
+        );
       }
-      swirl(x, y, r * burst, 0.79, t, u * 0.29 * (1 - f), "#ffe0a998", tau);
       g.restore();
+      return;
     }
     for (let j = 0; j < 12; j++) {
       const b = (j * pi) / 6,
