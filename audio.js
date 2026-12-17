@@ -1,3 +1,4 @@
+import { synthesize, soundRate } from "./timbres.js";
 import { thorStart, thorGap, jigBeat, lanceGap, lanceWindup } from "./sim.js";
 import { imminent } from "./awareness.js";
 let pending = [],
@@ -177,6 +178,39 @@ const resonance = [
   [659, "sine"],
   [932, "triangle"],
 ];
+const bank = new Map();
+function gesture(id, contact, level, pan, rate = 1) {
+  if (
+    !enabled ||
+    ac?.state !== "running" ||
+    !ac.sampleRate ||
+    !Number.isInteger(id) ||
+    id < 0 ||
+    id > 11
+  )
+    return false;
+  pending = pending.filter((t) => t > ac.currentTime);
+  if (pending.length >= (priority >= 8 ? 11 : priority >= 5 ? 9 : 6))
+    return true;
+  const key = id * 2 + Number(contact);
+  if (!bank.has(key)) {
+    const data = synthesize(id, contact);
+    const buffer = ac.createBuffer(1, data.length, soundRate);
+    buffer.getChannelData(0).set(data);
+    bank.set(key, buffer);
+  }
+  const source = ac.createBufferSource(),
+    gain = ac.createGain(),
+    panner = ac.createStereoPanner();
+  source.buffer = bank.get(key);
+  source.playbackRate.value = rate;
+  gain.gain.value = level * scale;
+  panner.pan.value = pan;
+  source.connect(gain).connect(panner).connect(bus);
+  source.start();
+  pending.push(ac.currentTime + source.buffer.duration / rate);
+  return true;
+}
 function spellTone(c, pan) {
   const [hz, wave] = resonance[c.skin];
   if (c.skill === 4) voice(hz / 2, hz, 0.42, 0.058, wave, 0.09, pan);
@@ -221,12 +255,17 @@ function play({ kind, pan, level, rank, c, enemy }) {
       break;
     case "ultimate":
       fire(22, 0.47, enemy ? 0.94 : 1, 0.7);
-      fire(c.skin, 0.29, 0.82, 0.64, 0.08);
+      gesture(c.skin, true, 0.48, pan, 0.77);
       spellTone(c, pan);
       break;
     case "perfect":
     case "pickup":
       fire(20, 0.23, kind === "perfect" ? 1.13 : 1, 0.57);
+      break;
+    case "fall":
+      [784, 988, 1175].forEach((h, i) =>
+        voice(h, h * 1.015, 0.48, 0.083, "sine", 0.12 + i * 0.108, pan),
+      );
       break;
     case "airCut": {
       const hz = [440, 554, 659, 880, 1109][c.airHits - 1] ?? 440;
@@ -243,10 +282,11 @@ function play({ kind, pan, level, rank, c, enemy }) {
       break;
     }
     case "whirl":
-      fire(17, 0.16, 0.83, 0.32);
+      gesture(9, false, 0.41, pan, 0.76);
       break;
     case "slam":
-      fire(18, 0.71, 0.91);
+      gesture(c.skin, true, 0.68, pan, 0.76);
+      fire(18, 0.38, 0.91);
       break;
     case "hurt":
     case "landed": {
@@ -264,18 +304,32 @@ function play({ kind, pan, level, rank, c, enemy }) {
         );
         break;
       }
-      fire(
-        (hurt ? 13 : 10) + variant,
-        heavy ? 0.65 : 0.48,
-        heavy ? 0.81 : 1,
-        0.37,
-      );
-      const [hz, wave] = resonance[c.impactSkin] || resonance[0];
-      if (hurt) voice(135, 58, 0.115, 0.077, "sine", 0, pan);
-      else if (c.impactSkin != null && c.impactKind !== "beam")
-        voice(hz, hz * 1.5, 0.086, 0.051, wave, 0.008, pan);
-      if (heavy && c.impactSkin < 10)
-        fire(c.impactSkin, 0.18, 0.92, 0.32, 0.012);
+      const steel = c.impactKind === "slash",
+        claw = c.impactKind === "claw";
+      const rate =
+        (steel
+          ? ([1, 1.12, 0.82][c.impactSwing - 1] ?? 1)
+          : claw
+            ? 1 + variant * 0.07
+            : heavy
+              ? 0.84
+              : 1) * (hurt ? 0.91 : 1);
+      if (
+        !gesture(
+          c.impactSkin,
+          true,
+          heavy ? 0.74 : c.impactKind === "beam" ? 0.25 : 0.54,
+          pan,
+          rate,
+        )
+      )
+        fire(
+          (hurt ? 13 : 10) + variant,
+          heavy ? 0.65 : 0.48,
+          heavy ? 0.81 : 1,
+          0.37,
+        );
+      if (hurt) voice(151, 52, 0.165, 0.115, "sine", 0, pan);
       break;
     }
     case "block":
@@ -291,12 +345,16 @@ function play({ kind, pan, level, rank, c, enemy }) {
       fire(2, 0.2, 1, 0.54);
       break;
     case "basic":
-      fire(c.skin, enemy ? 0.14 : 0.225, pitch * 1.1, 0.29);
+      if (!gesture(c.skin, false, enemy ? 0.27 : 0.39, pan, pitch))
+        fire(c.skin, 0.2, pitch, 0.29);
       break;
     case "skill":
       if (c.action === "bloodstep") fire(17, 0.28, 1.33, 0.24);
       else if (c.action === "leap") fire(17, 0.3, 1.21, 0.36);
-      else fire(c.skin, 0.27, c.skill === 2 ? 0.87 : 1, 0.52);
+      else if (
+        !gesture(c.skin, c.skill === 2, 0.44, pan, c.skill === 2 ? 0.83 : 1.14)
+      )
+        fire(c.skin, 0.27, 1, 0.52);
       spellTone(c, pan);
       break;
   }
@@ -318,7 +376,9 @@ function flute(hz, pan, level) {
   priority = 0;
 }
 export function sounds(s, me, finished) {
-  if (finished && !ended) {
+  // Catch a lethal contact even if the result panel opens on this frame.
+  const finalFrame = finished && !ended;
+  if (finalFrame) {
     ended = true;
     priority = 10;
     notes(
@@ -328,7 +388,7 @@ export function sounds(s, me, finished) {
     );
     priority = 0;
   }
-  if (ended || s.t <= lastTick) return;
+  if ((ended && !finalFrame) || s.t <= lastTick) return;
   const player = s.cats[me],
     queue = [];
   function cue(kind, c, rank, gap, level, key = kind, x = c.x) {
@@ -411,6 +471,9 @@ export function sounds(s, me, finished) {
     const near = self
       ? 1
       : Math.max(0, 1 - distance / 22) * (ally ? 0.24 : 0.58);
+    if (!c.hp && c.fellAt > (old.fell ?? -1) && s.t - c.fellAt < 15)
+      cue("fall", c, 9, 22, self || c.killer === me ? 1 : near);
+    old.fell = Math.max(old.fell ?? -1, c.fellAt ?? -1);
     if (c.castTick > old.cast && c.action && c.action !== "prepare") {
       const ray = c.skill === 0 && c.action === "beam";
       if (c.action === "dash" || c.action === "windride")
@@ -440,8 +503,12 @@ export function sounds(s, me, finished) {
         cue("whirl", c, 3, 26, near, "whirl" + c.seat);
       else cue("skill", c, self ? 6 : 4, 9, near);
     }
-    if (c.airCutAt > lastTick) cue("airCut", c, 8, 6, near, "airCut" + c.seat);
-    if (c.slamAt > lastTick) cue("slam", c, 9, 18, near);
+    if (c.airCutAt > (old.cut ?? -1) && s.t - c.airCutAt < 9)
+      cue("airCut", c, 8, 6, near, "airCut" + c.seat);
+    old.cut = Math.max(old.cut ?? -1, c.airCutAt ?? -1);
+    if (c.slamAt > (old.slam ?? -1) && s.t - c.slamAt < 12)
+      cue("slam", c, 9, 18, near);
+    old.slam = Math.max(old.slam ?? -1, c.slamAt ?? -1);
     // Replayed contacts can predate the previous presentation frame. Keep
     // per-seat high water marks so an old contact never plays twice.
     if (c.impactAt > (old.impact ?? -1) && s.t - c.impactAt <= 14) {

@@ -1152,11 +1152,33 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v63-" + code,
+  let id = "magicats-sam-v64-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
-  p.on("error", () => {
-    if (peer === p)
-      leave("Não foi possível conectar. Confira a rede e o código.");
+  // Signalling is needed for new seats only. Keep established P2P matches
+  // alive and never re-initialize the roster on a second server "open".
+  let initialized = false,
+    retry;
+  p.on("disconnected", () => {
+    clearTimeout(retry);
+    if (peer !== p || !initialized) return;
+    retry = setTimeout(() => {
+      if (peer === p && !p.destroyed && p.disconnected) p.reconnect();
+    }, 2500);
+  });
+  p.on("error", (err) => {
+    if (peer !== p) return;
+    if (
+      initialized &&
+      ["network", "server-error", "socket-error", "socket-closed"].includes(
+        err.type,
+      )
+    ) {
+      if (!game) status("Reconectando ao servidor de salas…");
+      return;
+    }
+    if (links.some((link) => link.open) && err.type === "peer-unavailable")
+      return;
+    leave("Não foi possível conectar. Confira a rede e o código.");
   });
   p.on("connection", (c) => {
     if (create && peer === p) listen(c, p);
@@ -1164,6 +1186,11 @@ function connect(create) {
   });
   p.on("open", () => {
     if (peer !== p) return;
+    if (initialized) {
+      if (!game) room();
+      return;
+    }
+    initialized = true;
     if (create) {
       players = [skin];
       ready = [false];
@@ -1260,12 +1287,18 @@ onkeydown = (e) => {
   if (e.code === "Space") {
     eDown = null;
     const c = game.s.cats[me];
-    if (c.hp && rollWait(c) <= 9) {
+    if (
+      c.hp &&
+      c.captive == null &&
+      c.grabbing == null &&
+      !c.hookAt &&
+      rollWait(c) <= tapBuffer
+    ) {
       // Cancel earlier attacks here, so a later click in this same frame survives.
       cast = 0;
       repeat = pendingAim = armed = null;
       noteUntil = -1;
-      rollUntil = game.s.t + 9;
+      rollUntil = game.s.t + tapBuffer;
       const [x, y] = direction(),
         point = world();
       rollAim =
@@ -1681,9 +1714,9 @@ function tick() {
       (!mobility ||
         (!c.leap && !c.snare && !c.push && !c.dodge && c.slots[2].lock <= 1)) &&
       cast &&
-      !c.freeze &&
-      !c.lift &&
-      !c.stun &&
+      !(c.freeze > 1) &&
+      !(c.lift > 1) &&
+      !(c.stun > 1) &&
       (c.cd <= 1 ||
         (skin === 9 && cast === 10 && c.airLink > t + 1) ||
         (skin === 7 && cast === kits[skin][2].code && !c.form)) &&
@@ -1705,7 +1738,16 @@ function tick() {
         ? spellTarget()
         : world();
     const v = [...direction(), target.x - c.x, target.y - c.y, fire ? cast : 0];
-    if (rollAim && !rollWait(c)) {
+    if (
+      rollAim &&
+      rollWait(c) <= 1 &&
+      !c.push &&
+      !c.dodge &&
+      !c.leap &&
+      c.captive == null &&
+      c.grabbing == null &&
+      !c.hookAt
+    ) {
       v[2] = rollAim[0];
       v[3] = rollAim[1];
       v[4] = rollCode;

@@ -188,7 +188,7 @@ test("subtle facing changes coalesce, movement and committed aim never wait", ()
   ])
     assert.deepEqual(sampleFacing(v, 1, prev), facing(v));
   const v = [0, 0, 10, 0.8, 0];
-  assert.deepEqual(sampleFacing(v, 3, prev), facing(v));
+  assert.deepEqual(sampleFacing(v, 6, prev), facing(v));
 });
 test("idle remote turns use the short arc and snap to exact facing for skills", () => {
   const a = new Reconciliation(),
@@ -332,4 +332,42 @@ test("movement compression preserves all directions across holes, reordering, an
   assert.deepEqual(unpack(JSON.parse(JSON.stringify(pack(rows)))), rows);
   assert.deepEqual(unpack([-1]), []);
   assert.deepEqual(unpack([[4, 99999]]), []);
+});
+test("quick lane recovers a targeted cast even after seven consecutive lost packets", () => {
+  const sent = [],
+    stream = new InputStream(
+      (rows) => {
+        sent.push(pack(rows));
+        return true;
+      },
+      () => {},
+    );
+  const target = [1, 0, 13.5, -3.5, 2, 1];
+  for (let t = 0; t < 20; t++) stream.push([[t, t === 6 ? target : idle]]);
+  stream.flush();
+  for (const k of [13, 18]) {
+    const recovered = unpack(sent[k]).find(([t]) => t === 6);
+    assert.deepEqual(recovered, [6, target]);
+  }
+});
+test("a repair also reaches the unordered lane when reliable traffic is queued", () => {
+  const s = new Rollback(equip(start(0, [1, 7])), [0, 1]),
+    recovery = new InputRecovery();
+  const reliable = [],
+    fast = [];
+  for (let i = 0; i < 8; i++)
+    s.put(i, 0, i === 3 ? [0, 1, 3, 4, rollCode] : idle);
+  const link = {
+    slot: 1,
+    open: true,
+    fastReady: true,
+    send: (m) => reliable.push(m),
+    fast: {
+      readyState: "open",
+      bufferedAmount: 0,
+      send: (m) => fast.push(JSON.parse(m)),
+    },
+  };
+  recovery.reply(s, 0, link, 5, { i: 0, round: 5, repair: 2 }, 100);
+  assert.deepEqual(unpack(fast[0].inputs), reliable[0].inputs);
 });

@@ -1,3 +1,4 @@
+import { breeds, signatureCats } from "./breeds.js";
 import {
   wallShape,
   wallDepth,
@@ -706,11 +707,149 @@ function edgeWarnings(s, me) {
       );
     }
 }
+// Painted in world-anchored screen units. The marker is visual only.
+function farewell(c, age, u) {
+  const [x, y] = screen(c.x, c.y, 0),
+    breed = breeds[signatureCats[c.skin]];
+  const fur = signatureCats[c.skin] ? breed.fur : classes[c.skin][2];
+  const gold = "#ffde81",
+    ivory = "#fff9dc",
+    ink = "#554457";
+  const oval = (x, y, a, b, color, r = 0) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(x, y, a, b, r, 0, tau);
+    ctx.fill();
+  };
+  const path = (d, fill, stroke, width = 0.04) => {
+    const p = new Path2D(d);
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill(p);
+    }
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width;
+      ctx.stroke(p);
+    }
+  };
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(u, u);
+  ctx.lineJoin = ctx.lineCap = "round";
+  if (age > 18) {
+    ctx.save();
+    const grow = Math.min(1, (age - 18) / 13);
+    ctx.scale(0.94, grow + 0.13 * Math.sin(grow * Math.PI));
+    oval(0, 0, 0.71, 0.21, "#3a313952");
+    path(
+      "M-.42 0L-.39 -.63C-.38 -1.12 .38 -1.12 .39 -.63L.42 0Z",
+      "#99909a",
+      ink,
+      0.054,
+    );
+    path(
+      "M-.34 -.04L-.32 -.63C-.32 -1.02 .26 -1.02 .28 -.63L.31 -.04Z",
+      "#dad3c6",
+      "#f9eccb",
+      0.035,
+    );
+    oval(-0.02, -0.44, 0.125, 0.088, "#706777");
+    for (let j = 0; j < 4; j++)
+      oval(
+        -0.19 + j * 0.11,
+        -0.58 - 0.055 * Math.sin((j * Math.PI) / 3),
+        0.044,
+        0.057,
+        "#706777",
+        j * 0.32 - 0.48,
+      );
+    path("M-.54 -.13H.54L.59 .035H-.59Z", "#b4aaa3", ink);
+    for (const k of [-1, 1]) {
+      oval(0.46 * k, -0.1, 0.087, 0.22, "#6c925d", k * 0.71);
+      for (let j = 0; j < 5; j++)
+        oval(
+          0.39 * k + 0.075 * Math.cos((j * tau) / 5),
+          -0.12 + 0.075 * Math.sin((j * tau) / 5),
+          0.06,
+          0.06,
+          k < 0 ? ivory : "#ffc2c1",
+        );
+      disc(0.39 * k, -0.12, 0.046, gold);
+    }
+    ctx.restore();
+  }
+  if (age >= 12 && age < 86) {
+    const f = (age - 12) / 74,
+      pulse = Math.sin(f * 31),
+      s = Math.min(1, f * 6) * (1 - 0.35 * f * f);
+    ctx.translate(
+      0.63 * Math.sin(f * tau * 1.2),
+      -1.16 - 1.95 * f - 3.7 * f * f - 0.08 * pulse,
+    );
+    ctx.scale(s, s);
+    ctx.rotate(0.11 * Math.sin(f * 12));
+    ctx.globalAlpha *= Math.min(1, (1 - f) * 5);
+    halo(0, 0, 1.46, "#fff4b8");
+    for (const k of [-1, 1]) {
+      ctx.save();
+      ctx.scale(k, 1);
+      ctx.translate(0.31, 0.09);
+      ctx.rotate(-0.45 - 0.5 * pulse);
+      path(
+        "M0 .18Q.25 -.45 1.14 -.54Q1.07 -.24 .8 -.12Q.92 -.1 1 -.14Q.88 .15 .58 .14Q.64 .21 .73 .22Q.33 .48 0 .18Z",
+        "#fffdf1",
+        "#ae927c",
+      );
+      path("M.1 .16Q.43 .04 .79 -.25M.17 .22L.59 .1", null, "#f6d7a5", 0.038);
+      ctx.restore();
+    }
+    path(
+      "M-.31 -.05Q-.59 .44 .09 .75Q.57 .94 .51 .49Q.32 .75 .29 .06Z",
+      ivory,
+      "#e1b993",
+    );
+    path(
+      "M-.51 -.2L-.53 -.72L-.18 -.5Q0 -.55 .18 -.5L.53 -.72L.51 -.2C.73 .5 -.73 .5 -.51 -.2Z",
+      fur,
+      ivory,
+      0.055,
+    );
+    oval(0, -0.15, 0.48, 0.32, "#fff8de44");
+    for (const k of [-1, 1]) {
+      ctx.save();
+      ctx.scale(k, 1);
+      path("M.12 -.09Q.22 .01 .32 -.11", null, ink, 0.052);
+      oval(0.255, 0.06, 0.1, 0.052, "#ffb4ad");
+      oval(0.24, 0.3, 0.12, 0.1, ivory);
+      ctx.restore();
+    }
+    path("M-.05 0H.05L0 .06Z", ink);
+    star(0, 0.41, 0.125, colors[affinity[c.skin]]);
+    for (const [width, color] of [
+      [0.098, "#f4aa41"],
+      [0.052, "#fffad1"],
+    ]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.ellipse(0, -0.91, 0.47, 0.112, -0.1, 0, tau);
+      ctx.stroke();
+    }
+    star(0.4, -0.99, 0.105 + 0.035 * pulse, "#ffffff");
+  }
+  ctx.restore();
+}
+
 function tribute(s, me, u, sub) {
   const clock = s.showTick ?? s.t + sub;
   for (const c of s.cats) {
     const age = clock - c.fellAt;
-    if (!(age >= 0 && age < 69)) continue;
+    if (c.hp || !(age >= 0)) continue;
+    if (age >= 69) {
+      farewell(c, age, u);
+      continue;
+    }
     const f = age / 69,
       [x, y] = screen(c.x, c.y, 1);
     ctx.save();
@@ -733,6 +872,7 @@ function tribute(s, me, u, sub) {
       ctx.restore();
     }
     ctx.restore();
+    farewell(c, age, u);
   }
   for (const c of s.cats) {
     const age = clock - c.killAt;

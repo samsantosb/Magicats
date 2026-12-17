@@ -235,7 +235,7 @@ export const passives = [
   ["Pelagem polar", "Frio e congelamento duram metade do tempo em você."],
   [
     "Fio real",
-    "Cada espadada do combo causa hitstun. O terceiro golpe lança o rival ao ar por 0,5 s.",
+    "Cada espadada do combo causa hitstun. O terceiro lança o rival por 0,5 s e recupera 5% do HP máximo ao causar dano.",
   ],
   [
     "Ressonância",
@@ -855,7 +855,7 @@ export const rollCode = 30,
   rollDistance = 10.5,
   airDistance = 7.5,
   rollTicks = 15,
-  rollCooldown = 102;
+  rollCooldown = 114;
 export const meleeCode = 20,
   meleeReach = 4.7,
   meleeHalfAngle = 1.1;
@@ -869,6 +869,10 @@ export const superArmor = (c) =>
     c.hp &&
     (c.hookAt ||
       c.grabbing != null ||
+      (c.fixed &&
+        (c.skin === 5 || c.skin === 9) &&
+        c.windup > 0 &&
+        c.windup <= 4) ||
       ((c.skin === 1 || c.skin === 8 || c.skin === 11) && c.channelEnd))
   );
 export const castState = (c) =>
@@ -1879,7 +1883,7 @@ export const kits = [
       "Corte real",
       0.35,
       10,
-      "Três espadadas com hitstun. A última lança o alvo ao ar por 0,5 s.",
+      "Três espadadas com hitstun. A última lança por 0,5 s e cura 5% do HP máximo uma vez se causar dano.",
     ],
     [
       2,
@@ -3225,6 +3229,10 @@ function meleeContact(s, c, p, e) {
     // Rapid claws use ordinary hitstun and its immunity window. A tiny push
     // on every claw used to cancel enemy movement even during that window.
     if (c.skin === 9 && swing === 3) {
+      if (!e.restored) {
+        e.restored = true;
+        restore(c, Math.round(c.max * 0.05), c);
+      }
       if (t.hp && !superArmor(t) && !t.lift && t.captive == null) {
         t.lift = uppercutTicks;
         t.launchOwner = c.seat;
@@ -3669,7 +3677,7 @@ function basicRhythm(c, t) {
     if (!strings[c.skin])
       primary.lock += [40, 51, 0, 0, 27, 0, 41, 0, 26, 0, 0][c.skin];
     primary.total = primary.lock;
-    c.cd = c.recovery = strings[c.skin] ? 42 : 33;
+    c.cd = c.recovery = strings[c.skin] ? 38 : 27;
     c.recoil = strings[c.skin] ? 26 : 15;
   }
   c.resetChain = t + primary.lock + (finish ? 0 : 45);
@@ -3905,11 +3913,13 @@ function stride(c, x, y) {
     const phase = (rollTicks - c.rolling + 0.5) / rollTicks;
     // Each curve averages one over the whole roll.
     return (
-      1 +
-      [
-        0.26, 0.49, -0.18, 0.53, 0.35, -0.45, 0.18, 0.46, -0.32, -0.08, 0.09,
-        0.57,
-      ][c.skin] *
+      1 -
+      0.3 * Math.cos(2 * Math.PI * phase) +
+      0.58 *
+        [
+          0.26, 0.49, -0.18, 0.53, 0.35, -0.45, 0.18, 0.46, -0.32, -0.08, 0.09,
+          0.57,
+        ][c.skin] *
         (1 - 2 * phase)
     );
   }
@@ -4183,7 +4193,8 @@ function flyNote(s, p) {
 // Recovery gates the next action, independent of the spell cooldown.
 // Aimed commitments (lances, hook and leap) keep their own active frames.
 const recoveryFrames = {
-  bubble: 23,
+  bubble: 21,
+  firewall: 27,
   fountain: 14,
   aurora: 9,
   sun: 22,
@@ -4192,7 +4203,7 @@ const recoveryFrames = {
   tornado: 20,
   windride: 8,
   copse: 17,
-  snowball: 24,
+  snowball: 21,
   leap: leapTicks + 1,
 };
 export function matchMvp(s) {
@@ -4892,7 +4903,7 @@ export function step(s, inputs) {
           slot.lock = slot.total = c.fury
             ? Math.round(move[0] / 1.17)
             : move[0];
-          c.cd = c.recovery = Math.min(14, slot.lock - 3);
+          c.cd = c.recovery = Math.min(12, slot.lock - 3);
         }
         if (index > 0 && !magic.lances) {
           c.recoil = 14;
@@ -4921,7 +4932,7 @@ export function step(s, inputs) {
         if (index === 0) {
           c.recoil = c.chain ? 8 : 6;
           if (!strings[c.skin] && c.skin < 10)
-            c.cd = c.recovery = Math.min(c.cd, 14);
+            c.cd = c.recovery = Math.min(c.cd, 12);
         }
         if (magic.lances) c.cd = c.recovery = lanceWindup;
         if (magic.hook) c.recoil = hookDelay;

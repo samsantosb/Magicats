@@ -29,11 +29,11 @@ export const breeds = [
     bib: "#ffe4aa",
   },
   {
-    name: "Cinza",
-    fur: "#94a4b8",
-    mark: "#535d78",
-    eye: "#fbc153",
-    bib: "#d7e3e8",
+    name: "British Shorthair",
+    fur: "#838793",
+    mark: "#838793",
+    eye: "#ffbd50",
+    bib: "#838793",
   },
   {
     name: "Branco",
@@ -116,11 +116,11 @@ export function portrait(i) {
     '<path fill="#ba805f" d="M7 14L23 17L11 28ZM53 14L37 17L49 28Z"/><path d="M22 16Q30 28 38 16" fill="#fff2dc"/>',
     '<path fill="#603127" d="M22 16L29 24L27 15L35 23L37 16ZM9 30l7 2-6 4ZM51 30l-7 2 6 4Z"/><circle cx="14" cy="41" r="2" fill="#633333"/>',
   ][i];
-  return `<svg viewBox="0 0 60 56" aria-hidden="true"><path d="${ear}" fill="${i === 7 ? mark : fur}" stroke="#452e35" stroke-width="2"/><path fill="#e78780" d="M11 14L14 26L20 21ZM49 14L46 26L40 21Z"/><ellipse cx="30" cy="33" rx="${i === 2 ? 19 : 23}" ry="18" fill="${fur}"/>${pattern}
- ${[1, 4, 5].includes(i) ? `<path fill="${mark}" d="M19 18L25 16L25 26ZM27 15H33L30 27ZM35 16L41 18L35 26ZM7 31L15 34L7 36ZM53 31L45 34L53 36Z"/>` : ""}
+  return `<svg viewBox="0 0 60 56" aria-hidden="true"><path d="${ear}" fill="${i === 7 ? mark : fur}" stroke="#452e35" stroke-width="2"/><path fill="#e78780" d="M11 14L14 26L20 21ZM49 14L46 26L40 21Z"/><ellipse cx="30" cy="33" rx="${i === 2 ? 19 : i===5?25:23}" ry="18" fill="${fur}"/>${pattern}
+ ${[1, 4].includes(i) ? `<path fill="${mark}" d="M19 18L25 16L25 26ZM27 15H33L30 27ZM35 16L41 18L35 26ZM7 31L15 34L7 36ZM53 31L45 34L53 36Z"/>` : ""}
  <ellipse cx="30" cy="42" rx="10" ry="6" fill="${bib}"/>
  ${[19, 41].map((x) => `<ellipse cx="${x}" cy="33" rx="4.3" ry="5.6" fill="#251f30" stroke="${i === 6 && x === 41 ? "#e49c3d" : eye}" stroke-width="1.7"/><circle cx="${x - 1}" cy="31" r="1.5" fill="white"/>`).join("")}
- <path d="M26 38H34L30 42Z" fill="#88434b"/><path d="M25 43Q27 45 30 42Q33 45 35 43" fill="none" stroke="#56333e" stroke-width="1.4"/></svg>`;
+ <path d="M26 38H34L30 42Z" fill="${i===5?"#363642":"#88434b"}"/><path d="M25 43Q27 45 30 42Q33 45 35 43" fill="none" stroke="#56333e" stroke-width="1.4"/></svg>`;
 }
 
 // Index by mage. An explicit zero keeps the original class-colored coat.

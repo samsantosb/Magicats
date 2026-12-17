@@ -115,14 +115,27 @@ export class RenderClock {
 // on the quick lane and send every command exactly once over reliable WebRTC.
 export class InputStream {
   recent = [];
+  critical = [];
   pending = [];
   constructor(quick, backup) {
     this.quick = quick;
     this.backup = backup;
   }
   push(rows) {
+    // Bridge short loss bursts without resending twelve movement ticks.
+    // Sparse copies carry the exact release aim, including the target seat.
+    const newest = rows.at(-1)?.[0];
     const payload = [...this.recent, ...rows];
     this.recent = payload.slice(-4);
+    this.critical = this.critical.filter(([t]) => newest - t <= 12);
+    for (const row of this.critical)
+      if (
+        [7, 12].includes(newest - row[0]) &&
+        payload.length < 16 &&
+        !payload.includes(row)
+      )
+        payload.unshift(row);
+    for (const row of rows) if (row[1][4]) this.critical.push(row);
     let sent = true;
     for (let k = 0; k < payload.length; k += 16)
       sent = this.quick(payload.slice(k, k + 16)) && sent;
@@ -190,11 +203,11 @@ export function facing(v) {
 // big turns, rolls and channelled beams always use this tick's input.
 export function sampleFacing(v, t, prev) {
   const next = facing(v);
-  if (next === v || !prev || prev[4] || prev.length !== 5 || t % 3 === 0)
+  if (next === v || !prev || prev[4] || prev.length !== 5 || t % 6 === 0)
     return next;
   const dx = next[2] - prev[2],
     dy = next[3] - prev[3];
-  if (dx * dx + dy * dy > 210 * 210) return next;
+  if (dx * dx + dy * dy > 155 * 155) return next;
   next[2] = prev[2];
   next[3] = prev[3];
   return next;
@@ -345,7 +358,7 @@ export class InputRecovery {
       if (
         !game.waiting &&
         !game.s.end &&
-        (game.s.t - from < 8 || !game.frames.get(from + 5)?.[i])
+        (game.s.t - from < 6 || !game.frames.get(from + 4)?.[i])
       )
         continue;
       const link = me === 0 ? links.find((l) => l.slot === i) : links[0];
@@ -379,6 +392,21 @@ export class InputRecovery {
       if (!row) break;
       inputs.push([t, row]);
     }
-    if (inputs.length) link.send({ round, i, inputs });
+    if (inputs.length) {
+      // The reliable lane may itself be waiting on an older retransmission.
+      const lane = link.fast;
+      if (
+        link.fastReady &&
+        lane?.readyState === "open" &&
+        lane.bufferedAmount <= 8192
+      ) {
+        try {
+          lane.send(JSON.stringify({ round, i, inputs: pack(inputs) }));
+        } catch {
+          /* the reliable copy below is unconditional */
+        }
+      }
+      link.send({ round, i, inputs });
+    }
   }
 }

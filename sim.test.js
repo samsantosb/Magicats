@@ -1416,7 +1416,7 @@ test("third fire M1 costs 51 extra ticks, recovery still allows a different spel
       c = s.cats[0];
     for (let t = 0; t <= 78; t++) fireSlot(s, 0, -6);
     assert.equal(c.chain, 3);
-    assert.equal(c.cd, 33);
+    assert.equal(c.cd, 27);
     assert.equal(c.slots[0].lock, 93);
     if (repeat) {
       for (let i = 0; i < 92; i++) fireSlot(s, 0, -6);
@@ -2594,7 +2594,7 @@ test("held M1 strings expose their real startup, recovery and impact in training
     assert.equal(c.chain, chainSize(id));
     const startup = { 5: 12, 7: 8, 9: 14 }[id] || 0;
     assert.equal(s.startup, startup);
-    assert.equal(s.recovery, [33, 33, 0, 8, 33, 30, 33, 23, 33, 28, 20, 8][id]);
+    assert.equal(s.recovery, [27, 27, 0, 8, 27, 26, 27, 23, 27, 24, 20, 8][id]);
     if (startup) {
       const n = t.hits;
       advanceDuel(s, startup - 1);
@@ -2630,7 +2630,7 @@ test("confirmed second fireball links into wall and back into ignition, miss pay
     advanceDuel(s, 19);
     assert.equal(!!c.linkUntil, confirmed);
     fireSlot(s, 2);
-    assert.equal(c.cd, confirmed ? 26 : 34);
+    assert.equal(c.cd, confirmed ? 19 : 27);
     assert.equal(c.linkUntil, 0);
     advanceDuel(s, 33);
     fireSlot(s, 0);
@@ -3619,4 +3619,51 @@ test("Two different melee attackers cannot extend ordinary hitstun by alternatin
   step(s, [idle, idle, [0, 0, -3, 0, kits[5][0].code], idle]);
   assert.equal(t.hits, 2);
   assert.equal(t.stun, 3);
+});
+test("Rebite heals once per damaging uppercut and never on a blocked swing", () => {
+  for (const scenario of ["miss", "guard", "dodge", "double", "cap", "kill"]) {
+    const s = teamFight(9),
+      [c, t, ally, other] = s.cats;
+    ally.y = 12;
+    t.x = 0;
+    other.x = 15;
+    for (let i = 0; i < 42; i++) playTeam(s, 1);
+    assert.equal(c.windup, 14);
+    assert.equal(c.hp, c.max - 40);
+    if (scenario === "miss") t.x = 15;
+    if (scenario === "dodge") t.dodge = 20;
+    if (scenario === "guard") {
+      t.guard = 60;
+      t.ward = 60;
+    }
+    if (scenario === "double") {
+      other.x = 0;
+      other.y = 1.8;
+    }
+    if (scenario === "kill") t.hp = 1;
+    if (scenario === "cap") c.hp = c.max - 1;
+    const before = c.hp;
+    playTeam(s, 0, 14);
+    if (scenario === "double") assert.ok(t.lift && other.lift);
+    const heal = ["double", "cap", "kill"].includes(scenario)
+      ? Math.round(0.05 * c.max)
+      : 0;
+    assert.equal(c.hp, Math.min(c.max, before + heal), scenario);
+  }
+});
+test("Only the final four startup frames of heavy melee strings have armor", () => {
+  for (const id of [5, 9]) {
+    const s = arenaDuel(id),
+      [c, t] = s.cats;
+    t.x = 0;
+    while (!c.windup && s.t < 60) fireSlot(s, 0);
+    advanceDuel(s, c.windup - 5);
+    assert.equal(castState(c), "Interrompível");
+    advanceDuel(s, 1);
+    assert.equal(castState(c), "Superarmadura");
+    c.stun = 12;
+    advanceDuel(s, 4);
+    assert.equal(t.hits, 3);
+    assert.ok(!c.stun && !castState(c));
+  }
 });

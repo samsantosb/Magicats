@@ -68,7 +68,18 @@ for (const improved of [false, true]) {
     waiting = 0,
     replayed = 0;
   const future = new Map(),
-    last = [];
+    last = [],
+    packets = [];
+  const streams = net.humans.map(
+    (i) =>
+      new InputStream(
+        (rows) => {
+          packets[i] = pack(rows);
+          return true;
+        },
+        () => {},
+      ),
+  );
   const schedule = (tick, i, rows) => {
     if (!future.has(tick)) future.set(tick, []);
     future.get(tick).push([i, rows]);
@@ -95,8 +106,9 @@ for (const improved of [false, true]) {
     step(ref, cmds);
     for (let i = 1; i < 6; i++) {
       const row = [t, cmds[i]];
-      last[i] = [...(last[i] || []), row].slice(improved ? -5 : -3);
-      const inputs = improved ? pack(last[i]) : last[i];
+      if (improved) streams[i].push([row]);
+      else last[i] = [...(last[i] || []), row].slice(-3);
+      const inputs = improved ? packets[i] : last[i];
       const data = JSON.stringify({ round: 1, i, inputs });
       bytes += data.length;
       if ((t + i * 13) % 67 >= 4)
@@ -112,6 +124,7 @@ for (const improved of [false, true]) {
     if (!net.advance()) waiting++;
   }
   for (let t = 1200; t < 1220; t++) receive(t);
+  for (const stream of streams) stream.flush();
   assert.deepEqual(net.s, ref);
   console.log({
     improved,

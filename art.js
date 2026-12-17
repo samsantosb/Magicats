@@ -144,7 +144,7 @@ function portraitMaterial(kind) {
       }
       if (kind === 3 && y < 0.14 - 1.45 * w + 0.035 * Math.sin(x * 13))
         c.copy(light);
-      if ([1, 4, 5, 11].includes(kind)) {
+      if ([1, 4, 11].includes(kind)) {
         if (y < -0.18 - w * 0.47 && z > 0) c.copy(light);
         if (
           (y > 0.19 && w < 0.012 + (y - 0.19) * 0.31) ||
@@ -171,7 +171,7 @@ function portraitMaterial(kind) {
       const hair =
         Math.sin(x * 153 + y * 91 + Math.sin(y * 85) * 1.5) *
         Math.sin(78 * y - 47 * x);
-      if (z > 0.2 && kind !== 2) {
+      if (z > 0.2 && kind !== 2 && kind !== 5) {
         const blush = Math.exp(-58 * ((w - 0.59) ** 2 + (y + 0.19) ** 2));
         c.lerp(rouge, blush * 0.1);
         if (y < 0.42)
@@ -311,13 +311,14 @@ function cat(g, id, kind = 0) {
   const [, bounce, lean, reach] = gaitProfiles[id];
   const breed = breeds[kind],
     coon = kind === 1,
+    plush = kind === 5,
     bare = kind === 2,
     orange = kind === 4;
   const [, coat, original] = classes[id],
     fur = kind ? breed.fur : original,
     muzzle = breed.bib || cream,
     stripe = kind ? breed.mark : coat,
-    tailWidth = coon ? 1.62 : bare ? 0.39 : orange ? 1.19 : 1,
+    tailWidth = plush ? 1.35 : coon ? 1.62 : bare ? 0.39 : orange ? 1.19 : 1,
     toe = bare ? fur : kind === 7 ? stripe : muzzle,
     gem = colors[affinity[id]],
     trim = [
@@ -381,8 +382,8 @@ function cat(g, id, kind = 0) {
     0,
     1.4,
     0,
-    bare ? 0.616 : orange ? 0.757 : coon ? 0.72 : 0.687,
-    orange ? 0.57 : 0.555,
+    plush ? 0.752 : bare ? 0.616 : orange ? 0.757 : coon ? 0.72 : 0.687,
+    plush ? 0.598 : orange ? 0.57 : 0.555,
     0.54,
   );
   if (kind) {
@@ -394,15 +395,17 @@ function cat(g, id, kind = 0) {
     ears.push(ear);
     const earFur =
       kind === 7 ? stripe : kind === 8 ? (i === 1 ? stripe : "#ed893e") : fur;
-    const h = bare
-      ? 1.08
-      : coon
-        ? 0.98
-        : orange
-          ? 0.58
-          : kind === 3 && i < 0
-            ? 0.49
-            : 0.665;
+    const h = plush
+      ? 0.54
+      : bare
+        ? 1.08
+        : coon
+          ? 0.98
+          : orange
+            ? 0.58
+            : kind === 3 && i < 0
+              ? 0.49
+              : 0.665;
     const w = bare ? 0.395 : coon ? 0.309 : 0.27;
     shape(
       ear,
@@ -419,7 +422,7 @@ function cat(g, id, kind = 0) {
     );
     shape(
       ear,
-      bare ? "#c57774" : "#ed9087",
+      plush ? "#a07e86" : bare ? "#c57774" : "#ed9087",
       0,
       0.035,
       0.142,
@@ -516,7 +519,7 @@ function cat(g, id, kind = 0) {
       i * 0.108,
       1.231,
       0.469,
-      orange || coon ? 0.199 : 0.165,
+      orange || coon || plush ? 0.199 : 0.165,
       coon ? 0.14 : 0.122,
       0.083,
     );
@@ -2106,7 +2109,7 @@ export function draw(s, time, sub = 0) {
       a.userData.run =
         (a.userData.run || 0) * (1 - blend) + Number(!!c.moving) * blend;
       const clock = s.showTick ?? s.t + sub;
-      const fell = (clock - c.fellAt) / 32;
+      const fell = (clock - c.fellAt) / 21;
       const winHop = clock - c.killAt;
       if (c.hp && winHop >= 0 && winHop < 22 && !c.rolling && !c.leap)
         a.position.y += 0.38 * Math.sin((Math.PI * winHop) / 22);
