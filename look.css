@@ -184,7 +184,7 @@ dialog::backdrop {
 }
 #hud {
   background: radial-gradient(ellipse, transparent 54%, #102d39aa);
-  cursor: crosshair;
+  cursor: url("/aim.svg") 26 26, crosshair;
 }
 footer,
 #clock {

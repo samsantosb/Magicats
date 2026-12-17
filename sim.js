@@ -985,7 +985,7 @@ export const ultimates = [
   [
     "Sol do deserto",
     34,
-    "Arma em 0,55 s e aguarda por 2 s. Prende o primeiro rival e Duna por 1,63 s. Duna tem superarmadura, mas pode morrer antes do arremesso. A esfera explode ao atingir o alvo.",
+    "Arma em 0,55 s e aguarda até 2 s. Prende Duna e os inimigos na área por 1,63 s. Duna ganha superarmadura. A explosão atinge todos os inimigos em 4,5 m, inclusive quem entrar depois.",
     "#ffcd87",
     0,
   ],
@@ -1399,23 +1399,30 @@ export const sandHeight = (c, sub = 0) =>
     ? Math.min(1, (c.sandSpan - c.sandHold + sub) / 15, c.sandHold / 6) * 2.3
     : 0;
 function releaseSand(s, c, e, land) {
-  for (const t of s.cats) {
-    if (!(e.victims & (1 << t.seat)) || t.sandOwner !== e.owner) continue;
+  const meteor = e.type === "sandMeteor";
+  const held = s.cats.filter(
+    (t) => e.victims & (1 << t.seat) && t.sandOwner === e.owner,
+  );
+  for (const t of held) {
     t.sandHold = 0;
     t.sandOwner = null;
-    if (land && t.hp) {
+  }
+  if (land) {
+    // Resolve the blast against the painted circle at impact, independently of the lock.
+    const targets = meteor ? zoneTargets(s, e) : held.filter((t) => t.hp);
+    for (const t of targets) {
       hit(c, t, {
         type: "sandBurst",
         ids: [14],
         slam: true,
-        damage:
-          e.type === "coffin"
-            ? 23
-            : (slamDamage * 0.8 * builds[5].power) / builds[14].power,
+        damage: meteor
+          ? (slamDamage * 0.8 * builds[5].power) / builds[14].power
+          : 23,
       });
-      effect(s, t, e, "sandBurst", e.type === "coffin" ? 3.1 : 5.4, 29);
-      c.slamAt = s.t;
+      if (!meteor) effect(s, t, e, "sandBurst", 3.1, 29);
     }
+    if (meteor) effect(s, e, e, "sandBurst", e.size, 29);
+    if (meteor || targets.length) c.slamAt = s.t;
   }
   if (e.lockAt || e.type === "coffin") c.sandCast = 0;
   e.life = 1;
@@ -1494,21 +1501,19 @@ function extraTick(s, e) {
     )
       return;
     for (const t of zoneTargets(s, e)) {
-      if (!grabbable(t) || t.sandHold) continue;
+      if (!grabbable(t)) continue;
       captureSand(c, t, e);
       e.lockAt = s.t;
-      if (big) {
-        c.sandCast = 98;
-        c.glide = c.push = 0;
-        c.pouncing = false;
-        c.angle = Math.atan2(t.x - c.x, t.y - c.y);
-        e.target = t.seat;
-        e.life = 100;
-        e.total = age + 100;
-        e.fromX = c.x;
-        e.fromY = c.y;
-        break;
-      }
+    }
+    if (big && e.lockAt) {
+      c.sandCast = 98;
+      c.glide = c.push = 0;
+      c.pouncing = false;
+      c.angle = Math.atan2(e.x - c.x, e.y - c.y);
+      e.life = 100;
+      e.total = age + 100;
+      e.fromX = c.x;
+      e.fromY = c.y;
     }
     if (!big && !e.lockAt) {
       c.sandCast = 0;
@@ -1516,7 +1521,7 @@ function extraTick(s, e) {
     }
   }
   if (!e.lockAt) return;
-  if (!s.cats.some((t) => t.hp && e.victims & (1 << t.seat)))
+  if (!big && !s.cats.some((t) => t.hp && e.victims & (1 << t.seat)))
     return releaseSand(s, c, e, false);
   if (s.t - e.lockAt >= (big ? 98 : 40)) releaseSand(s, c, e, true);
 }

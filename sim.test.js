@@ -4267,3 +4267,55 @@ test("Frenzy adds one contact over 72 frames and drains on the finisher", () => 
   );
   assert.ok(!c.form && !c.frenzy);
 });
+test("Desert Sun locks three enemies together, spares allies and explodes once at the marked centre", () => {
+  const s = equip(start(4, [14, 1, 2, 3, 4, 5]));
+  s.cats.forEach((c, i) =>
+    Object.assign(c, { x: [-3, 1, 3, 6, 4, 3][i], y: [0, 0, 0, 0, -2, 3][i] }),
+  );
+  const tick = (key = 0) =>
+    step(s, [[0, 0, 6, 0, key], idle, idle, idle, idle, idle]);
+  tick(10);
+  for (let i = 0; i < 33; i++) tick();
+  assert.deepEqual(
+    s.cats.map((c) => !!c.sandHold),
+    [false, true, false, true, false, true],
+  );
+  for (let i = 0; i < 98; i++) tick();
+  assert.deepEqual(
+    s.cats.map((c) => c.hits),
+    [0, 1, 0, 1, 0, 1],
+  );
+  assert.ok(s.cats.every((c) => !c.sandHold && !c.sandCast));
+  const bursts = s.effects.filter((e) => e.type === "sandBurst");
+  assert.equal(bursts.length, 1);
+  assert.equal(bursts[0].size, 4.5);
+  assert.ok(Math.hypot(bursts[0].x - 3, bursts[0].y) < 1e-8);
+});
+test("Desert Sun rechecks the impact circle even when the original victim dies", () => {
+  for (const [x, expected] of [
+    [6, 1],
+    [8.1, 0],
+  ]) {
+    const s = teamFight(14),
+      [a, b, ally, d] = s.cats;
+    playTeam(s, 10);
+    playTeam(s, 0, 40);
+    assert.ok(b.sandHold && !d.sandHold);
+    b.hp = 0;
+    d.x = x;
+    playTeam(s, 0, 93);
+    assert.equal(d.hits, expected);
+    assert.ok(!a.sandCast && !b.sandHold && !ally.hits);
+  }
+});
+test("Duna dying before launch releases the entire group", () => {
+  const s = teamFight(14),
+    [a, b, , d] = s.cats;
+  d.x = 6;
+  playTeam(s, 10);
+  playTeam(s, 0, 40);
+  assert.ok(b.sandHold && d.sandHold);
+  a.hp = 0;
+  playTeam(s, 0, 98);
+  assert.ok(!b.sandHold && !d.sandHold && !b.hits && !d.hits);
+});

@@ -642,16 +642,15 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
           }
       });
       if (k === "sandMeteor" && e.lockAt) {
-        const b = s.cats[e.target],
-          n = now - e.lockAt,
+        const n = now - e.lockAt,
           q = Math.min(1, Math.max(0, (n - 76) / 22)),
           size = 0.22 + 2.54 * Math.min(1, n / 67);
         const center = screen(
-          e.fromX + (b.x - e.fromX) * q,
-          e.fromY + (b.y - e.fromY) * q,
+          e.fromX + (e.x - e.fromX) * q,
+          e.fromY + (e.y - e.fromY) * q,
           5.9 - 4.9 * q + 2.3 * sin(PI * q),
         );
-        const ground = screen(b.x, b.y);
+        const ground = at;
         local(...ground, () => {
           simoom(r * (0.97 - 0.55 * q), n * 0.105, Math.min(1, 0.5 + n / 28));
           // Sand streams drawn into the sun above Duna's paws.

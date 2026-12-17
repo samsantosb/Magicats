@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="52" height="52" viewBox="0 0 52 52">
+  <g fill="none" stroke-linecap="round">
+    <circle cx="26" cy="26" r="15" stroke="#18132c" stroke-width="6"/>
+    <circle cx="26" cy="26" r="15" stroke="#fff9d8" stroke-width="3"/>
+    <path id="ticks" d="M26 4v11m0 22v11M4 26h11m22 0h11" stroke="#18132c" stroke-width="7"/>
+    <path d="M26 4v11m0 22v11M4 26h11m22 0h11" stroke="#ffce37" stroke-width="3.5"/>
+  </g>
+  <circle cx="26" cy="26" r="2.5" fill="#fffdcb" stroke="#18132c" stroke-width="1.5"/>
+</svg>
