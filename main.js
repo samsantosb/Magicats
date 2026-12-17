@@ -71,6 +71,7 @@ import {
   start,
   arenaSpell as spell,
   selectTarget,
+  snowballTarget,
   kits,
   skies,
   skyCode,
@@ -959,7 +960,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v51-" + code,
+  let id = "magicats-sam-v52-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1192,6 +1193,10 @@ function spellTarget() {
       }
     }
 
+  if (skill.type === "snowball") {
+    const t = snowballTarget(s, s.cats[me], point);
+    return t ? { x: t.x, y: t.y, id: t.seat } : point;
+  }
   if (mouse && skill.basic && point.id === undefined && !armed && !skyAiming())
     point = assistBasic(s, s.cats[me], ground);
   if (point.id !== undefined && skill.type !== "mark")
@@ -1794,7 +1799,12 @@ function hud(s, now) {
     if (!route.width || route.width !== 280) route.width = route.height = 280;
     const pen = route.getContext("2d");
     pen.clearRect(0, 0, 280, 280);
-    if (mouse && c.hp && (shape.line || shape.shot || shape.sphere)) {
+    if (
+      mouse &&
+      c.hp &&
+      focus.type !== "snowball" &&
+      (shape.line || shape.shot || shape.sphere)
+    ) {
       const target = spellTarget(),
         angle = Math.atan2(target.x - c.x, target.y - c.y);
       const d = clearDistance(

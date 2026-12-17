@@ -99,9 +99,9 @@ export function directedHit(shape, front, side, range) {
     bodyRadius
   );
 }
-export function firstContact(cats, team, p) {
+export function firstContact(cats, team, p, s) {
   const speed = Math.hypot(p.dx, p.dy);
-  if (!speed) return;
+  if (!speed && p.type !== "snowball") return;
   let distance = speed,
     contact;
   for (const t of cats) {
@@ -109,16 +109,27 @@ export function firstContact(cats, team, p) {
     const hit = entry(
       t.x - p.x + p.dx,
       t.y - p.y + p.dy,
-      p.dx / speed,
-      p.dy / speed,
-      bodyRadius + shotRadius(p.type),
+      speed ? p.dx / speed : 1,
+      speed ? p.dy / speed : 0,
+      bodyRadius + (p.size ?? shotRadius(p.type)),
     );
     if (hit <= distance) {
+      if (s && p.type === "snowball") {
+        const dx = t.x - p.x,
+          dy = t.y - p.y,
+          d = Math.hypot(dx, dy);
+        if (
+          clearDistance(s, { x: p.x, y: p.y, team }, Math.atan2(dx, dy), d) +
+            1e-6 <
+          d
+        )
+          continue;
+      }
       distance = hit;
       contact = {
         target: t,
-        x: p.x + p.dx * (hit / speed - 1),
-        y: p.y + p.dy * (hit / speed - 1),
+        x: p.x + p.dx * (hit / (speed || 1) - 1),
+        y: p.y + p.dy * (hit / (speed || 1) - 1),
       };
     }
   }
@@ -158,13 +169,18 @@ export function walkable(p) {
   return p;
 }
 // Follow the nearest tangent when a trunk cuts the direct route.
-export function steer(c, dx, dy, cats = [], effects = []) {
+export function steer(c, dx, dy, cats = [], effects = [], projectileTeam) {
   // Route click-to-move and bots toward the nearer end. A destination
   // inside the wall itself still stops at the near face.
   let closest = 1,
     waypoint;
   for (const w of effects) {
-    if (w.type !== "wall") continue;
+    if (projectileTeam != null && w.team === projectileTeam) continue;
+    if (
+      w.type !== "wall" &&
+      !(projectileTeam != null && w.type === "firewall" && w.hp)
+    )
+      continue;
     const t = wallEntry(w, c, dx, dy, bodyRadius - 0.001);
     if (t >= closest || wallOverlap(w, { x: c.x + dx, y: c.y + dy })) continue;
     closest = t;

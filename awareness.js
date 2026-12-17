@@ -116,7 +116,7 @@ export function incomingShot(s, me, p) {
     speed = Math.hypot(p.dx, p.dy);
   if (!speed) return false;
   const distance = (p.dx * dx + p.dy * dy) / speed,
-    r = shotRadius(p.type) + bodyRadius;
+    r = (p.size ?? shotRadius(p.type)) + bodyRadius;
   if (
     distance <= 0 ||
     distance >

@@ -734,7 +734,9 @@ export const grabFrames = 51;
 export const superArmor = (c) =>
   !!(
     c.hp &&
-    (c.hookAt || c.grabbing != null || (c.skin === 1 && c.channelEnd))
+    (c.hookAt ||
+      c.grabbing != null ||
+      ((c.skin === 1 || c.skin === 8) && c.channelEnd))
   );
 export const castState = (c) =>
   superArmor(c)
@@ -1625,14 +1627,14 @@ export const kits = [
       "Lanças de gelo",
       4.5,
       0,
-      "Canalize por 0,75 s para atingir um alvo com 5 lanças geladas. Resiste a dano comum. Controle forte ou rolagem interrompe.",
+      "Cinco lanças após 0,75 s. Dano e controle não interrompem a conjuração. Role para cancelar.",
     ],
     [
       -4,
       "Bola de neve",
       6,
       0,
-      "Avance atrás dela. Destrói projéteis, atordoa por 0,7 s, desacelera por 2,5 s e reduz a defesa em 30% por 4 s.",
+      "Persegue até acertar e dobra de tamanho em 6 s. Destrói projéteis, atordoa por 0,7 s, desacelera por 2,5 s e reduz a defesa em 30% por 4 s.",
     ],
   ],
   [
@@ -1749,7 +1751,14 @@ export function arenaSpell(id, code) {
         range: radius * 2,
         damage: ice ? 8 : 4,
       };
-    if (ice) return { ...p, type: "snowball", ids: [0], damage: 12, range: 26 };
+    if (ice)
+      return {
+        ...p,
+        type: "snowball",
+        ids: [0],
+        damage: 12,
+        range: radius * 2,
+      };
   }
   if (id === 3 && index === 0)
     return {
@@ -1847,6 +1856,48 @@ function bloodLanding(s, c, t) {
     return dest;
   }
 }
+// A roll avoids contact but never clears the snowball's lock.
+export function snowballTarget(s, c, point) {
+  let best = Infinity,
+    choice;
+  for (const t of s.cats) {
+    if (!t.hp || t.team === c.team) continue;
+    const d = Math.hypot(t.x - point.x, t.y - point.y);
+    if (d < best) {
+      best = d;
+      choice = t;
+    }
+  }
+  return choice;
+}
+
+function rollSnowball(s, p) {
+  const owner = s.cats[p.i];
+  let target = s.cats[p.target];
+  if (!target?.hp || target.team === owner.team) {
+    target = snowballTarget(s, owner, p);
+    p.target = target?.seat;
+  }
+  p.size = shotRadius(p.type) * (1 + Math.min(1, (s.t - p.born) / 360));
+  if (!target) {
+    p.dx = p.dy = 0;
+    return;
+  }
+  const [dx, dy] = steer(
+    p,
+    target.x - p.x,
+    target.y - p.y,
+    [],
+    s.effects,
+    owner.team,
+  );
+  const speed = missileSpeed(owner, p);
+  p.dx = dx * speed;
+  p.dy = dy * speed;
+  p.x += p.dx;
+  p.y += p.dy;
+}
+
 export function selectTarget(s, c, point, range, visible = () => true) {
   const valid = (t) => canMark(s, c, t, range) && visible(t);
   if (valid(s.cats[point.id])) return point;
@@ -2223,10 +2274,7 @@ function hit(c, t, p) {
   ) {
     c.linkUntil = c.tick + 48;
   }
-  // Ice resists ordinary hit reactions while channeling, but explicit CC
-  // still interrupts through the channel checks in step().
-  const iceChannel = t.skin === 8 && t.channelEnd;
-  if (dealt && t.fixed && !t.poise && !p.petals && !iceChannel) {
+  if (dealt && t.fixed && !t.poise && !p.petals) {
     t.stun = Math.max(
       t.stun || 0,
       p.line || p.guided ? 5 : p.finisher ? 12 : p.basic ? 8 : 9,
@@ -2234,7 +2282,7 @@ function hit(c, t, p) {
     t.poise = 43;
   }
   if (dealt && !superArmor(t)) {
-    if (t.channelEnd && !iceChannel) interruptLances(t);
+    if (t.channelEnd) interruptLances(t);
     if (t.windup) {
       t.windup = t.casting = 0;
       signal(t, "Interrompido");
@@ -3087,6 +3135,11 @@ function launch(s, c, i, p, ax, ay, release = false) {
     return;
   }
   if (shape.shot) {
+    if (p.type === "snowball") {
+      const target = snowballTarget(s, c, { x: c.x + ax, y: c.y + ay });
+      c.angle = target ? Math.atan2(target.x - c.x, target.y - c.y) : c.angle;
+      p = { ...p, target: target?.seat };
+    }
     const fan = p.type === "shards" || p.type === "tornado";
     for (const offset of fan ? fanAngles : [0]) {
       const speed = missileSpeed(c, p) * (p.stage === 2 ? 1.16 : 1);
@@ -3805,7 +3858,7 @@ export function step(s, inputs) {
       c.pouncing = false;
     }
     if (
-      c.skin !== 1 &&
+      !superArmor(c) &&
       c.channelEnd &&
       (c.freeze || c.stun || c.lift || c.push)
     )
@@ -4286,6 +4339,10 @@ export function step(s, inputs) {
   }
   for (const c of s.cats) if (!c.leap) resolveWalls(s, c);
   s.shots = s.shots.filter((p) => {
+    if (p.type === "snowball") {
+      rollSnowball(s, p);
+      return true;
+    }
     const speed = Math.hypot(p.dx, p.dy);
     if (p.type === "missile" || p.homingWind) {
       const target = s.cats[p.target];
@@ -4397,6 +4454,7 @@ export function step(s, inputs) {
     for (const b of flying.slice(i + 1)) {
       if (
         spent.has(b) ||
+        (a.type === "snowball" && b.type === "snowball") ||
         s.cats[a.i ?? a.owner].team === s.cats[b.i ?? b.owner].team
       )
         continue;
@@ -4461,7 +4519,7 @@ export function step(s, inputs) {
   s.shots = s.shots.filter((p) => {
     if (spent.has(p)) return false;
     const c = s.cats[p.i];
-    const contact = firstContact(s.cats, c.team, p);
+    const contact = firstContact(s.cats, c.team, p, s);
     // The roll's starting position is the silhouette the missile would have hit.
     for (const t of s.cats) {
       if (
@@ -4485,13 +4543,18 @@ export function step(s, inputs) {
       )
         perfect(t);
     }
-    if (!contact) return --p.life > 0 && Math.hypot(p.x, p.y) < radius + 1;
+    if (!contact)
+      return (
+        p.type === "snowball" ||
+        (--p.life > 0 && Math.hypot(p.x, p.y) < radius + 1)
+      );
     const { target } = contact;
     p.x = contact.x;
     p.y = contact.y;
     if (reflects(target, p)) {
       parry(s, target);
-      if (p.type === "missile" || p.homingWind) p.target = p.i;
+      if (p.type === "missile" || p.homingWind || p.type === "snowball")
+        p.target = p.i;
       p.i = target.seat;
       p.dx *= -1;
       p.dy *= -1;
@@ -4535,7 +4598,7 @@ export function step(s, inputs) {
         target.slow = Math.max(target.slow || 0, 150);
         target.brittle = 240;
         signal(target, "Defesa −30%");
-        effect(s, p, p, "iceburst", 2.7, 23);
+        effect(s, p, p, "iceburst", p.size + 1.48, 23);
       }
       if (p.type === "tornado" && target.hits > before && !target.lift) {
         target.lift = twisterTicks;

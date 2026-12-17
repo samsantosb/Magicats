@@ -1163,7 +1163,8 @@ export function projectile(ctx, p, u, time) {
     const t = time * (p.type === "orb" ? 15 : 11);
     glow(0, 0, u * 1.7, p.color);
     if (p.type === "snowball") {
-      const r = u * 1.22;
+      const r = u * (p.size ?? shotRadius(p.type));
+      g.globalAlpha *= 0.91;
       for (let j = 0; j < 6; j++) {
         const f = (time * 1.65 + j / 6) % 1;
         oval(

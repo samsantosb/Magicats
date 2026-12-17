@@ -455,7 +455,7 @@ function collisionArt(s) {
   }
   const gold = "#ffdc70";
   for (const p of s.shots)
-    disc(p, shotRadius(p.type), p.basic ? gold : "#ff9371");
+    disc(p, p.size ?? shotRadius(p.type), p.basic ? gold : "#ff9371");
   for (const e of s.effects) {
     const age = e.total - e.life;
     if (e.line && s.t - e.born < beamTicks) {
@@ -936,11 +936,14 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         ctx.stroke();
         star(px, py, 7, "#e6ffff");
         ctx.restore();
-      } else if (magic.type === "mark") {
+      } else if (magic.type === "mark" || magic.type === "snowball") {
         const target = s.cats[mouse.id];
         if (target) {
           const [px, py] = screen(target.x, target.y),
-            tone = canMark(s, c, target, magic.range) ? magic.color : "#ff765d";
+            tone =
+              magic.type === "snowball" || canMark(s, c, target, magic.range)
+                ? magic.color
+                : "#ff765d";
           ctx.save();
           ctx.strokeStyle = tone;
           ctx.lineWidth = 2.3;

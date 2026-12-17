@@ -1871,14 +1871,15 @@ test("Blood rush chains six contacts or misses entirely", () => {
     assert.ok(!c.form);
   }
 });
-test("Ice lances still break on hard control before release", () => {
+test("Ice lances share Fire super armor throughout the cast", () => {
   for (const control of ["stun", "freeze", "lift", "push"]) {
     const s = arenaDuel(8);
     fireSlot(s, 1);
     assert.ok(s.cats[0].channelEnd);
+    assert.equal(castState(s.cats[0]), "Superarmadura");
     s.cats[0][control] = 8;
     advanceDuel(s, 90);
-    assert.equal(s.cats[1].hits, 0, control);
+    assert.equal(s.cats[1].hits, 5, control);
     assert.equal(s.cats[0].channelEnd, 0);
   }
 });
@@ -3059,4 +3060,89 @@ test("Wind lightning leaves a longer escape window than Fire meteors", () => {
     advanceDuel(s, stun);
     assert.equal(s.cats[1].stun, 0);
   }
+});
+
+test("Three reset snowballs grow independently and each hits once", () => {
+  const s = arenaDuel(8),
+    [c, t] = s.cats;
+  c.x = -30;
+  t.x = 30;
+  for (let i = 0; i < 3; i++) {
+    if (i) advanceDuel(s, 36);
+    c.slots[2].lock = 0;
+    fireSlot(s, 2, 60);
+  }
+  assert.equal(s.shots.length, 3);
+  const [a, b, d] = s.shots;
+  assert.ok(a.size > b.size && b.size > d.size);
+  const initial = d.size;
+  advanceDuel(s, 290);
+  assert.equal(s.shots.length, 3);
+  assert.equal(a.size, 2 * initial);
+  advanceDuel(s, 140);
+  assert.equal(t.hits, 3);
+  assert.equal(s.shots.length, 0);
+});
+
+test("Snowball follows a moving rival beyond its old lifetime and survives dodge", () => {
+  const s = arenaDuel(8),
+    [c, t] = s.cats;
+  c.x = 0;
+  t.x = 24;
+  fireSlot(s, 2, 24);
+  for (let i = 0; i < 650; i++) {
+    t.x = 24 * Math.cos(i * 0.016);
+    t.y = 24 * Math.sin(i * 0.016);
+    step(s, [idle, idle]);
+  }
+  assert.equal(s.shots.length, 1);
+  const ball = s.shots[0];
+  t.x = ball.x;
+  t.y = ball.y;
+  step(s, [idle, [0, 1, 0, 1, rollCode]]);
+  assert.ok(t.dodge);
+  advanceDuel(s, 2);
+  assert.equal(s.shots.length, 1);
+  advanceDuel(s, 140);
+  assert.equal(t.hits, 1);
+  assert.equal(s.shots.length, 0);
+});
+
+test("Snowball navigates around a tree", () => {
+  const s = arenaDuel(8),
+    [c, t] = s.cats;
+  c.x = -6;
+  t.x = 6;
+  c.y = t.y = 16;
+  fireSlot(s, 2, 12);
+  advanceDuel(s, 36);
+  assert.ok(Math.abs(s.shots[0].y - 16) > 1);
+  advanceDuel(s, 80);
+  assert.equal(t.hits, 1);
+});
+test("Snowball locks by cursor then finds another enemy after a knockout", () => {
+  const s = equip(start(3, [8, 1, 2, 4]));
+  s.cats.forEach((c, i) => Object.assign(c, { x: [-10, 2, 8, 10][i], y: 0 }));
+  step(s, [[0, 0, 20, 0, -4], idle, idle, idle]);
+  assert.equal(s.shots[0].target, 3);
+  s.cats[3].hp = 0;
+  step(s, [idle, idle, idle, idle]);
+  assert.equal(s.shots[0].target, 1);
+});
+
+test("Metal reflects the growing ball back to Ice without resetting growth", () => {
+  const s = arenaDuel(8),
+    [c, t] = s.cats;
+  t.skin = 9;
+  t.mirror = 192;
+  fireSlot(s, 2);
+  const ball = s.shots[0],
+    initial = ball.size;
+  advanceDuel(s, 30);
+  assert.equal(ball.i, 1);
+  assert.equal(ball.target, 0);
+  assert.ok(ball.size > initial);
+  advanceDuel(s, 36);
+  assert.equal(c.hits, 1);
+  assert.equal(t.hits, 0);
 });
