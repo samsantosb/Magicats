@@ -11,6 +11,7 @@ import {
   grabHeight,
   grabFrames,
   hookPull,
+  throwPhase,
   leapHeight,
   seasonAt,
   seasonTicks,
@@ -2179,9 +2180,19 @@ export function draw(s, time, sub = 0) {
         body.rotation.z += 0.45 * Math.sin((Math.PI * c.lift) / twisterTicks);
       }
       if (c.tethered) {
-        const f = Math.min(1, (s.t + sub - c.grabStart) / hookPull);
-        body.rotation.x +=
-          (c.captive != null ? 0.85 : -0.48) * Math.sin(Math.PI * f);
+        const age = s.t + sub - c.grabStart,
+          f = Math.min(1, age / hookPull),
+          arc = throwPhase(age),
+          lift = Math.sin(arc * Math.PI);
+        if (c.captive != null) {
+          body.rotation.y = s.cats[c.captive].angle + Math.PI;
+          body.rotation.x = 0.7 * Math.sin(Math.PI * f) + Math.PI * 2 * arc;
+          body.rotation.z = 0.35 * lift;
+        } else {
+          body.rotation.x += 0.47 * Math.sin(Math.PI * f) - 0.91 * lift;
+          body.rotation.z -= 0.42 * lift;
+          body.rotation.y = c.angle + (c.throwBack ? Math.PI * arc * arc : 0);
+        }
       } else if (c.grabbing != null || c.captive != null) {
         const f = Math.min(1, (s.t + sub - c.grabStart) / grabFrames);
         const arc = Math.sin(Math.PI * f);

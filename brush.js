@@ -15,7 +15,7 @@ import {
   ultimates,
   meleeHalfAngle,
   mirrorTicks,
-  hookWidth,
+  throwPhase,
   hookPull,
   charms,
   areas,
@@ -1803,29 +1803,18 @@ export function paintMagic(ctx, s, e, u, sub) {
     const holder = s.cats[e.owner];
     if (!holder.hp || !holder.hookAt) return;
     const [ox, oy] = screen(holder.x, holder.y);
-    const d = clearDistance(s, holder, e.angle, e.size);
-    for (const side of [-1, 1]) {
-      const path = curve(18, (k) => {
-        const w = side * hookWidth * (1 - 0.35 * Math.pow(k, 5));
-        return screen(
-          holder.x + sin(e.angle) * k * d + cos(e.angle) * w,
-          holder.y + cos(e.angle) * k * d - sin(e.angle) * w,
-        );
-      });
-      stroke(path, u * 0.09, "#764238");
-      stroke(path, u * 0.046, "#ffdd88");
-      for (let j = 0; j < 5; j++) {
-        const k = Math.floor(
-          Math.max(0, Math.min(1, f * 1.6 - j * 0.13)) * (path.length - 1),
-        );
-        basalt(
-          ...path[k],
-          u * (0.23 + f * 0.12),
-          e.angle + side * j,
-          "#f5bd67",
-        );
-      }
-    }
+    const t = s.cats[holder.hookTarget];
+    if (!t?.hp) return;
+    const [tx, ty] = screen(t.x, t.y);
+    swirl(tx, ty, u * (1.45 - 0.48 * f), 0.68, 5 * f, 0.09 * u, "#ffc877", 5.7);
+    const path = curve(22, (k) => [
+      ox + (tx - ox) * k * f,
+      oy + (ty - oy) * k * f - u * (0.45 + 0.55 * sin(k * pi)),
+    ]);
+    stroke(path, 0.12 * u, "#905638");
+    stroke(path, 0.061 * u, "#ffe4a1");
+    for (let j = 2; j < path.length; j += 4)
+      basalt(...path[j], u * 0.23, f + j, "#f5bd67");
     glow(ox, oy - u, u * 1.6 * f, "#ffc673");
     return;
   }
@@ -2993,11 +2982,24 @@ export function accents(ctx, s, u, sub) {
     if (c.tethered && c.grabbing != null) {
       const target = s.cats[c.grabbing],
         progress = (s.t + sub - c.grabStart) / hookPull;
+      const phase = throwPhase(s.t + sub - c.grabStart);
+      if (phase > 0) {
+        const arc = curve(20, (k) => {
+          const a = pi * phase * k;
+          return screen(
+            c.x + 1.8 * cos(a) * sin(c.angle),
+            c.y + 1.8 * cos(a) * cos(c.angle),
+            0.8 + 2.85 * sin(a),
+          );
+        });
+        stroke(arc, u * 0.24, "#e9975088");
+        stroke(arc, u * 0.072, "#ffe7ae");
+      }
       const points = curve(20, (k) =>
         screen(
           c.x + (target.x - c.x) * k,
           c.y + (target.y - c.y) * k,
-          0.95 + 0.25 * sin(k * 7 + progress * 4),
+          0.95 + 0.25 * sin(k * 7 + progress * 4) + k * 2.85 * sin(pi * phase),
         ),
       );
       stroke(points, u * 0.17, "#8f5b37");

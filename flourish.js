@@ -21,7 +21,6 @@ import {
 import {
   classes,
   grabHeight,
-  hookWidth,
   leapPoint,
   liftHeight,
   leapHeight,
@@ -824,17 +823,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         scale = c.buff === 2 ? 1.25 : 1;
       const ratio = (screen(0, 1)[1] - screen(0, 0)[1]) / u;
       const shape = delivery(magic, scale);
-      if (magic.type === "hook") {
-        const d = clearDistance(s, c, angle, magic.range);
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(u, u * ratio);
-        ctx.rotate(Math.PI / 2 - angle);
-        ctx.strokeStyle = "#ffe9afaa";
-        ctx.lineWidth = 0.064;
-        ctx.strokeRect(0, -hookWidth, d, hookWidth * 2);
-        ctx.restore();
-      } else if (magic.type === "dash") {
+      if (magic.type === "dash") {
         const length = clearDistance(s, c, angle, airDistance);
         ctx.save();
         ctx.translate(x, y);

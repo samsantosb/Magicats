@@ -30,6 +30,7 @@ import {
   seasonTicks,
   sanctuaries,
   canMark,
+  grabbable,
   canAutoClaw,
   meleeCode,
   reachFor,
@@ -45,6 +46,7 @@ import {
   affinity,
   safeRadius,
   builds,
+  damagePercent,
   passives,
   techniques,
   routes,
@@ -72,7 +74,6 @@ import {
   start,
   arenaSpell as spell,
   selectTarget,
-  snowballTarget,
   kits,
   skies,
   skyCode,
@@ -546,7 +547,7 @@ stage.onlostpointercapture = () => {
   spin = null;
 };
 const ratings = (i) => [
-  builds[i].power,
+  Math.round((builds[i].power * damagePercent(i)) / 100),
   builds[i].hp,
   builds[i].def,
   builds[i].speed,
@@ -617,7 +618,7 @@ buttons("skins", classes, (i) => {
   const [move, tip] = techniques[i];
 
   $("stats").innerHTML = [
-    ["Dano", b.power, 120, "%", "#ff9572"],
+    ["Dano", ratings(i)[0], 120, "%", "#ff9572"],
     ["Vida", b.hp, 310, "", "#f36b82"],
     ["Defesa", b.def, 20, "%", "#8dcfff"],
     ["Movimento", b.speed, 120, "%", "#91edbc"],
@@ -725,6 +726,7 @@ function launch(skins, humans, index, training = false) {
   me = index;
   const opening = peer ? (parseInt(code, 36) + round - 1) % 4 : localSeason;
   if (!peer && !training) localSeason = (localSeason + 1) % 4;
+  renderedCats = null;
   game = new Rollback(
     equip(training ? practice(skin) : start(mode, skins, opening)),
     humans,
@@ -777,7 +779,7 @@ function launch(skins, humans, index, training = false) {
       : skin === 10
         ? "E · Roda encantada"
         : skin === 5
-          ? "E · Couraça · Shift+E → M1"
+          ? "M2 · Tombo · E · Couraça"
           : skin === 7
             ? "E · Caçada · Shift+E → M1"
             : aimedE(skin)
@@ -1096,7 +1098,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v55-" + code,
+  let id = "magicats-sam-v56-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1304,6 +1306,37 @@ function world() {
     dy = (mouse[1] - y) / (screen(0, 1)[1] - y);
   return { x: dx, y: dy };
 }
+let renderedCats;
+function cursorTarget(range, hook = false) {
+  const s = game.s,
+    c = s.cats[me];
+  if (!mouse) return world();
+  const visible = (t, p) =>
+    (!hook || grabbable(t)) &&
+    p.x >= 0 &&
+    p.x < innerWidth &&
+    p.y >= 0 &&
+    p.y < innerHeight;
+  const project = (t) => {
+    const v = renderedCats?.[t.seat] ?? t;
+    const h =
+      1.34 +
+      grabHeight(v) +
+      leapHeight(v.leap) +
+      (v.lift ? liftHeight(v.lift, v.twister) : 0);
+    const [x, y] = screen(v.x, v.y, h);
+    return { x, y };
+  };
+  const target = selectTarget(
+    s,
+    c,
+    { x: mouse[0], y: mouse[1] },
+    range,
+    visible,
+    project,
+  );
+  return target.id === undefined ? world() : target;
+}
 // A cursor over a visible model refers to its feet on the ground plane.
 function spellTarget() {
   const ground = world();
@@ -1312,6 +1345,8 @@ function spellTarget() {
   const s = game.s,
     u = screen(1, 0)[0] - screen(0, 0)[0];
   const skill = spell(skin, activeSkill().code);
+  if (skill.type === "mark") return cursorTarget(skill.range, skill.hook);
+  if (skill.type === "snowball") return cursorTarget();
   let best = 1,
     point = ground;
   if (mouse)
@@ -1331,24 +1366,9 @@ function spellTarget() {
       }
     }
 
-  if (skill.type === "snowball") {
-    const t = snowballTarget(s, s.cats[me], point);
-    return t ? { x: t.x, y: t.y, id: t.seat } : point;
-  }
   if (mouse && skill.basic && point.id === undefined && !armed && !skyAiming())
     point = assistBasic(s, s.cats[me], ground);
-  if (point.id !== undefined && skill.type !== "mark")
-    return aimedAt(s, point, skill);
-  return skill.type === "mark"
-    ? selectTarget(s, s.cats[me], point, skill.range, (t) => {
-        const [px, py] = screen(
-          t.x,
-          t.y,
-          1.34 + (t.lift ? liftHeight(t.lift, t.twister) : 0),
-        );
-        return px >= 0 && px < innerWidth && py >= 0 && py < innerHeight;
-      })
-    : point;
+  return point.id !== undefined ? aimedAt(s, point, skill) : point;
 }
 function aimedAt(s, point, skill) {
   const t = s.cats[point.id];
@@ -1376,7 +1396,12 @@ function requestSpell(index, automatic = false) {
   if (index === 3) {
     if (c.armor || c.form) return;
     cast = 10;
-    pendingAim = [8, 10, 11].includes(skin) ? world() : spellTarget();
+    pendingAim =
+      skin === 10
+        ? cursorTarget()
+        : [8, 11].includes(skin)
+          ? world()
+          : spellTarget();
     return;
   }
   const cmd = kits[skin][index].code;
@@ -1603,12 +1628,17 @@ function tick() {
       !c.stun &&
       (c.cd <= 1 || (skin === 7 && cast === kits[7][2].code && !c.form)) &&
       (!basic || ((!c.mirror || c.mirror <= 1) && c.slots[0].lock <= 1));
-    // Preserve the click position through recovery. Each auto-repeat
-    // already samples the live cursor when it requests its next shot.
+    // Homing casts sample the displayed bodies at release, including queued
+    // clicks and held M1 while another skill is selected.
+    const magic = fire && queuedSlot >= 0 ? spell(skin, cast) : null;
     const target = fire
-      ? basic && pendingAim?.id !== undefined
-        ? aimedAt(s, pendingAim, spell(skin, kits[skin][0].code))
-        : pendingAim
+      ? magic?.type === "mark"
+        ? cursorTarget(magic.range, magic.hook)
+        : magic?.type === "snowball" || (cast === 10 && skin === 10)
+          ? cursorTarget()
+          : basic && pendingAim?.id !== undefined
+            ? aimedAt(s, pendingAim, spell(skin, kits[skin][0].code))
+            : pendingAim
       : heldBasic && c.energy != null && selected === 0
         ? spellTarget()
         : world();
@@ -1621,7 +1651,6 @@ function tick() {
     } else if (c.rolling) v[4] = 0;
     if (fire) {
       noteUntil = -1;
-      const magic = queuedSlot >= 0 && spell(skin, cast);
       if (magic?.type === "mark") {
         if (canMark(s, c, s.cats[target.id], magic.range)) v.push(target.id);
         else {
@@ -2403,6 +2432,7 @@ function loop() {
     smoothing.face(view, me, dt);
   }
   if (game && !finished) {
+    renderedCats = view.cats;
     track(view);
     hud(view, now);
   }

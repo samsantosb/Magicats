@@ -2379,7 +2379,7 @@ test("late roll replays spinning cuts without duplicating bleed", () => {
   }
   assert.deepEqual(net.s, s);
 });
-test("Granite hook misses through cover and still costs cooldown", () => {
+test("Granite hook cannot lock through cover or waste cooldown", () => {
   const s = arenaDuel(5),
     t = s.cats[1];
   t.x = 1;
@@ -2398,10 +2398,10 @@ test("Granite hook misses through cover and still costs cooldown", () => {
   };
   s.effects.push(w);
   fireSlot(s, 1);
-  advanceDuel(s, 44);
+  advanceDuel(s, 54);
   assert.equal(t.hits, 0);
   assert.equal(w.hp, 40);
-  assert.ok(s.cats[0].slots[1].lock);
+  assert.equal(s.cats[0].slots[1].lock, 0);
 });
 
 test("Fire lances resist stun", () => {
@@ -2821,7 +2821,7 @@ test("contact poses distinguish the three melee attacks and periodic damage pres
   }
 });
 
-test("Granite hook commits its angle, absorbs CC and only pulls inside the lane", () => {
+test("Granite tracks a sidestep, throws over the shoulder with armor and misses a retreat", () => {
   for (const miss of [true, false]) {
     const s = arenaDuel(5),
       [c, t] = s.cats;
@@ -2829,13 +2829,21 @@ test("Granite hook commits its angle, absorbs CC and only pulls inside the lane"
     c.stun = 15;
     c.freeze = 10;
     assert.equal(castState(c), "Superarmadura");
-    if (miss) t.y = 2;
+    t.y = 2;
+    if (miss) t.x += 3;
     advanceDuel(s, 18);
     assert.equal(c.grabbing != null, !miss);
-    advanceDuel(s, 12);
+    advanceDuel(s, 20);
+    if (!miss) {
+      assert.ok(grabHeight(t) > 2.6);
+      assert.equal(grabHeight(c), 0);
+      assert.equal(t.hits, 0);
+      assert.equal(castState(c), "Superarmadura");
+    }
+    advanceDuel(s, 9);
     assert.equal(t.hits, miss ? 0 : 1);
     assert.ok(c.grabbing == null && t.captive == null);
-    if (!miss) assert.ok(t.stun && Math.abs(t.x - c.x) < 2);
+    if (!miss) assert.ok(t.stun && t.x < c.x && t.taken < 35);
   }
 });
 test("Matabi checks rear contact throughout the swing without double hitting", () => {
@@ -3039,11 +3047,11 @@ test("Ice can walk immediately behind snowball without passing it", () => {
   }
 });
 
-test("A late sidestep cancels the predicted hook and restores both seats", () => {
+test("A late retreat cancels the predicted hook and restores both seats", () => {
   const s = arenaDuel(5),
     net = new Rollback(arenaDuel(5), [0, 1]);
-  const cmd = [0, 0, 6, 0, 4],
-    walk = [0, 1, 0, 1, 0];
+  const cmd = [0, 0, 6, 0, 4, 1],
+    walk = [1, 0, 1, 0, 0];
   for (let frame = 0; frame < 26; frame++) {
     const a = frame === 0 ? cmd : idle,
       b = frame < 15 ? walk : idle;
@@ -3214,7 +3222,7 @@ test("Bard field reverses opponents, damages periodically and leaves allies alon
     [0, 8, 0, 0],
   );
 });
-test("Bard full jig stays within 1 HP of 80% of the slam across defenses", () => {
+test("Bard -5% and Mountain Drop +10% scale independently across defenses", () => {
   for (const opponent of classes.keys()) {
     const totals = [5, 10].map((id) => {
       const s = equip(start(0, [id, opponent])),
@@ -3227,7 +3235,7 @@ test("Bard full jig stays within 1 HP of 80% of the slam across defenses", () =>
       assert.equal(t.hits, id === 5 ? 1 : 18);
       return t.taken;
     });
-    assert.ok(Math.abs(totals[0] * 0.8 - totals[1]) < 1);
+    assert.ok(Math.abs((totals[0] / 1.1) * 0.8 * 0.95 - totals[1]) <= 1.3);
   }
 });
 test("Jig tracks through rolls while trees and barriers absorb its notes", () => {
@@ -3431,3 +3439,80 @@ for (const [id, name, run] of [
     run(s, ...s.cats);
     assert.ok(s.cats[0].routeAt > 0);
   });
+
+test("cursor distance beats prior aim assist, angle, caster proximity and seat order", () => {
+  for (const count of [6, 8]) {
+    const s = equip(start(4, Array(count).fill(3)));
+    s.cats.forEach((c, i) => Object.assign(c, { x: i, y: 0 }));
+    const c = s.cats[0],
+      project = (t) => ({ x: 100 + 30 * t.seat, y: 210 });
+    const pick = (x) =>
+      selectTarget(s, c, { x, y: 210, id: 1 }, 30, (_, p) => p.x < 300, project)
+        .id;
+    assert.equal(pick(251), 5);
+    assert.equal(pick(194), 3);
+    assert.equal(pick(129), 1);
+    s.cats[3].dodge = 1;
+    assert.equal(pick(193), 5);
+    s.cats[5].hp = 0;
+    assert.equal(pick(251), 1);
+  }
+});
+test("targeting uses rendered height and ignores allies, not floor distance", () => {
+  const s = equip(start(4, [11, 3, 0, 7, 8, 2]));
+  s.cats.forEach((c, i) => Object.assign(c, { x: i, y: 0 }));
+  const project = (t) => ({ x: 80, y: [0, 45, 100, 95, 0, 190][t.seat] });
+  const point = { x: 80, y: 100, id: 5 };
+  assert.equal(selectTarget(s, s.cats[0], point, 30, undefined, project).id, 3);
+  s.cats[3].dodge = 1;
+  assert.equal(selectTarget(s, s.cats[0], point, 30, undefined, project).id, 1);
+  assert.equal(
+    selectTarget(s, s.cats[0], point, null, undefined, project).id,
+    3,
+  );
+});
+test("Bento M2 locks a chosen seat through the crowd, E remains armor", () => {
+  const s = equip(start(4, [5, 0, 1, 7, 2, 3])),
+    [c, near, , chosen] = s.cats;
+  s.cats.forEach((t, i) =>
+    Object.assign(t, { x: [-2, 0, 3, 3, 1, 6][i], y: [0, 0, 2, 1, 3, -1][i] }),
+  );
+  const go = (slot) =>
+    step(s, [
+      [0, 0, 5, 1, slot == null ? 0 : kits[5][slot].code, 3],
+      ...Array(5).fill(idle),
+    ]);
+  go(2);
+  assert.equal(c.guard, 48);
+  for (let i = 0; i < 14; i++) go();
+  go(1);
+  assert.equal(c.hookTarget, 3);
+  for (let i = 0; i < 48; i++) go();
+  assert.equal(near.hits, 0);
+  assert.equal(chosen.hits, 1);
+  assert.ok(chosen.x < c.x);
+});
+test("Damage adjustments apply to the full volleys, including the charged missile", () => {
+  for (const [id, slot, before, scale] of [
+    [5, 3, 78, 1.1],
+    [10, 0, 20, 0.95],
+    [10, 2, 35, 0.95],
+    [10, 3, 62, 0.95],
+    [11, 0, 6, 0.85],
+    [11, 1, 30, 0.85],
+    [11, 3, 48, 0.85],
+    [11, 2, 5, 0.85],
+  ]) {
+    const s = arenaDuel(id),
+      [c, t] = s.cats;
+    c.x = -1;
+    t.x = 1;
+    step(s, [[0, 0, 2, 0, slot === 3 ? 10 : kits[id][slot].code, 1], idle]);
+    if (id === 11 && slot === 2) {
+      advanceDuel(s, 16);
+      fireSlot(s, 0, 2);
+    }
+    advanceDuel(s, 220);
+    assert.equal(t.taken, Math.round(before * scale), id + " slot " + slot);
+  }
+});

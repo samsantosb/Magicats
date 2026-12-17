@@ -725,7 +725,10 @@ export function aim(x, y, ax, ay, scale = 1) {
   const k = Math.max(1, Math.hypot(x, y) / radius);
   return { x: x / k, y: y / k };
 }
-const slamDamage = 82,
+export const damagePercent = (skin) =>
+  skin === 10 ? 95 : skin === 11 ? 85 : 100;
+const slamDamage = 82 * 1.1,
+  jigDamage = 82 * 0.8,
   jigNotes = 18;
 export const jigBeat = 10;
 export const ultimates = [
@@ -862,30 +865,26 @@ function resistControl(c) {
   c.stun = c.freeze = c.push = c.lift = c.snare = c.confuse = 0;
 }
 export const hookReach = 7,
-  hookWidth = 1.12,
+  hookDamage = 24,
   hookDelay = 18,
-  hookPull = 12;
+  hookPull = 12,
+  hookThrow = 17;
+export const throwPhase = (age) =>
+  Math.max(0, Math.min(1, (age - hookPull) / hookThrow));
+export const grabbable = (t) =>
+  !!t?.hp && !superArmor(t) && t.captive == null && !t.lift;
+
 function startGrab(s, c, ax, ay, hook = false) {
   let target,
     best = Infinity;
   for (const t of s.cats) {
     if (
       !canMark(s, c, t, hook ? hookReach : reachFor(5)) ||
-      superArmor(t) ||
-      t.captive != null ||
-      t.lift
+      !grabbable(t) ||
+      (hook && t.seat !== c.hookTarget)
     )
       continue;
-    const x = t.x - c.x,
-      y = t.y - c.y;
-    if (
-      hook &&
-      (x * ax + y * ay <= 0 ||
-        Math.abs(x * ay - y * ax) > hookWidth ||
-        intercept(s, c.team, c, x, y))
-    )
-      continue;
-    const score = hook ? Math.hypot(x, y) : Math.hypot(x - ax, y - ay);
+    const score = Math.hypot(t.x - c.x - ax, t.y - c.y - ay);
     if (score < best) {
       best = score;
       target = t;
@@ -911,6 +910,8 @@ function startGrab(s, c, ax, ay, hook = false) {
   c.grabDX = t.x - c.x;
   c.grabDY = t.y - c.y;
   if (hook) {
+    // Keep the throw on the near side if the landing behind Bento is blocked.
+    c.throwBack = clearDistance(s, c, c.angle + Math.PI, 2.6) >= 2.6;
     if (c.cuirassUntil >= s.t && c.guard) {
       c.slots[0].lock = 0;
       flourishHit(s, c, t);
@@ -931,24 +932,32 @@ function grips(s) {
     if (c.hp && t.hp) {
       const d = Math.hypot(c.grabDX, c.grabDY);
       if (c.tethered) {
-        const k =
-          1 -
-          Math.min(age / hookPull, 1) *
-            Math.max(0, 1 - 1.65 / Math.max(d, 0.01));
-        t.x = c.grabX + k * c.grabDX;
-        t.y = c.grabY + k * c.grabDY;
+        const phase = throwPhase(age);
+        const length = Math.max(0.001, d);
+        const close = Math.min(1.65, length);
+        const dist =
+          age < hookPull
+            ? length +
+              (close - length) * Math.sin(((age / hookPull) * Math.PI) / 2)
+            : c.throwBack
+              ? close + ((2 + close) * (Math.cos(phase * Math.PI) - 1)) / 2
+              : close * Math.cos(phase * Math.PI) ** 2;
+        t.x = c.grabX + (dist * c.grabDX) / length;
+        t.y = c.grabY + (dist * c.grabDY) / length;
         for (const tree of trunks) separate(t, tree);
         resolveWalls(s, t);
-        if (age < hookPull) continue;
+        if (phase < 1) continue;
         const impact = {
           type: "crush",
-          damage: 16,
+          damage: hookDamage,
           ids: [6],
           color: "#ffce79",
         };
         hit(c, t, impact);
         t.stun = Math.max(t.stun || 0, 21);
-        effect(s, t, impact, "tremorArt", 2.2, 18);
+        effect(s, t, impact, "tremorArt", 3.1, 22);
+        c.slamAt = s.t;
+        signal(t, "Tombo de Granito");
       } else {
         const k =
           Math.min(1, age / 10) * Math.max(0, 1 - 1.32 / Math.max(d, 0.01));
@@ -964,6 +973,7 @@ function grips(s) {
           type: "crush",
           ids: [6],
           damage: slamDamage,
+          slam: true,
           color: "#ffc461",
         };
         hit(c, t, slam);
@@ -983,7 +993,11 @@ export function grabHeight(c, sub = 0) {
   if (c.grabbing == null && c.captive == null) return 0;
   const age = c.tick + sub - c.grabStart;
   if (c.tethered)
-    return c.captive != null ? Math.sin((Math.PI * age) / hookPull) * 0.78 : 0;
+    return c.captive != null
+      ? age < hookPull
+        ? 0.68 * Math.sin((Math.PI * age) / hookPull)
+        : 2.85 * Math.sin(Math.PI * throwPhase(age))
+      : 0;
   const f = Math.min(1, Math.max(0, (age - 10) / (grabFrames - 10)));
   return (
     4.2 * 4 * f * (1 - f) +
@@ -1700,10 +1714,10 @@ export const kits = [
     ],
     [
       4,
-      "Laço de Granito",
+      "Tombo de Granito",
       8,
       6,
-      "Após 0,3 s, agarra em linha reta até 7 m e puxa o primeiro rival. Superarmadura durante o preparo e a puxada.",
+      "Puxa o inimigo mais próximo do cursor em até 7 m e o joga por cima do ombro. Superarmadura durante o golpe.",
     ],
     [
       -4,
@@ -1999,7 +2013,13 @@ export function arenaSpell(id, code) {
       damage: [11, 9, 12][index],
     };
   if (id === 5 && index === 1)
-    return { ...p, type: "hook", range: hookReach, damage: 16 };
+    return {
+      ...p,
+      type: "mark",
+      hook: true,
+      range: hookReach,
+      damage: hookDamage,
+    };
   if (id === 2) return { ...p, type: index === 1 ? "aurora" : "sun" };
   if (id === 6 && index === 2) return { ...p, type: "copse" };
   if (id === 3)
@@ -2109,20 +2129,30 @@ function rollSnowball(s, p) {
   p.y += p.dy;
 }
 
-export function selectTarget(s, c, point, range, visible = () => true) {
-  const valid = (t) => canMark(s, c, t, range) && visible(t);
-  if (valid(s.cats[point.id])) return point;
+// Rank in the caller's coordinate space, but send simulation coordinates and
+// the seat on the wire. Never let a prior aim-assist candidate override distance.
+export function selectTarget(
+  s,
+  c,
+  point,
+  range,
+  visible = () => true,
+  project = (t) => t,
+) {
   let best = Infinity,
-    choice = { x: point.x, y: point.y };
-  s.cats.forEach((t, id) => {
-    if (!valid(t)) return;
-    const d = Math.hypot(point.x - t.x, point.y - t.y);
+    choice;
+  for (const [id, t] of s.cats.entries()) {
+    if (!t.hp || t.team === c.team) continue;
+    const pos = project(t);
+    if (!visible(t, pos) || (range != null && !canMark(s, c, t, range)))
+      continue;
+    const d = (point.x - pos.x) ** 2 + (point.y - pos.y) ** 2;
     if (d < best) {
       best = d;
       choice = { x: t.x, y: t.y, id };
     }
-  });
-  return choice;
+  }
+  return choice ?? { x: point.x, y: point.y };
 }
 export function equip(state) {
   for (const c of state.cats) {
@@ -2272,7 +2302,7 @@ export const finishers = [
     "O 3º míssil recupera 0,3 s das Luas ao atingir um rival fora da forma demoníaca.",
   ],
   ["Vendaval", "O 3º disparo empurra o alvo e dá velocidade por 1 s."],
-  ["Esmagar", "O 3º golpe arremessa. Use Laço de Granito na saída."],
+  ["Esmagar", "O 3º golpe arremessa. Use Tombo de Granito na saída."],
   ["Cipó", "O 3º broto prende por 0,5 s. Plante o bosque na sequência."],
   ["Pressão", "Garras a cada 0,35 s ou 0,30 s com Caçada. Sem finalizador."],
   ["Cristal", "A 3ª esfera congela por até 0,5 s. Prepare as lanças."],
@@ -2327,9 +2357,10 @@ function hit(c, t, p) {
   let damage =
     p.damage * (c.boons & might ? 1.1 : 1) * (c.buff === 0 ? 1.3 : 1) +
     (c.skin === 1 && t.burn ? (c.fixed ? 1 : 3) : 0);
-  // Round the cumulative score to keep the melody close to 80% after defense.
+  // Round the cumulative melody instead of rounding each note separately.
   const melody = p.type === "jigNote";
-  if (!melody && !(c.skin === 7 && p.basic)) damage = Math.round(damage);
+  if (!melody && !p.slam && !(c.skin === 7 && p.basic))
+    damage = Math.round(damage);
   const scaled =
     (((damage *
       stab(c.skin, p.ids) *
@@ -2371,6 +2402,15 @@ function hit(c, t, p) {
                 ? "Vapor"
                 : null;
   damage += { Estilhaço: 14, Condução: 10, Labareda: 8 }[reaction] || 0;
+  // Carry hundredths per opponent so small notes and missiles get the
+  // same percentage cut as a heavy spell, even with integer HP.
+  if (c.fixed && (c.skin === 10 || c.skin === 11)) {
+    const carry = (c.damageCarry ??= {});
+    const total = damage * damagePercent(c.skin) + (carry[t.seat] ?? 0);
+    damage = Math.round(total / 100);
+    carry[t.seat] = total - damage * 100;
+    if (!damage) return;
+  }
   if (t.guard) {
     const blocked = Math.min(t.guard, damage);
     t.guard -= blocked;
@@ -3123,9 +3163,9 @@ function launch(s, c, i, p, ax, ay, release = false) {
     s.effects.at(-1).owner = i;
     return;
   }
-  if (p.type === "hook") {
+  if (p.hook) {
     c.hookAt = s.t + hookDelay;
-    c.hookAngle = c.angle;
+    c.hookTarget = p.target;
     c.glide = 0;
     effect(s, c, p, "hook", hookReach, hookDelay);
     s.effects.at(-1).owner = i;
@@ -3943,7 +3983,7 @@ function playNote(s, c, e, beat) {
     y: c.y,
     dx: speed * Math.sin(angle),
     dy: speed * Math.cos(angle),
-    damage: solo ? (slamDamage * 0.8) / jigNotes : 4,
+    damage: solo ? jigDamage / jigNotes : 4,
     basic: !solo,
     target: e.target,
     remaining: radius * 2,
@@ -4225,7 +4265,8 @@ export function step(s, inputs) {
         c.hookAt = 0;
         return;
       }
-      c.angle = c.hookAngle;
+      const marked = s.cats[c.hookTarget];
+      if (marked) c.angle = Math.atan2(marked.x - c.x, marked.y - c.y);
       if (s.t >= c.hookAt) {
         c.hookAt = 0;
         if (!startGrab(s, c, Math.sin(c.angle), Math.cos(c.angle), true))
@@ -4586,7 +4627,12 @@ export function step(s, inputs) {
         });
         return;
       }
-      if (
+      if (magic.hook) {
+        const t = s.cats[target];
+        if (!grabbable(t)) return;
+        c.angle = Math.atan2(t.x - c.x, t.y - c.y);
+        launch(s, c, i, { ...magic, type: "hook", target }, ax, ay);
+      } else if (
         ["note", "tempo", "reel", "chargeUp"].includes(magic.type) &&
         c.fixed
       ) {
@@ -4750,7 +4796,7 @@ export function step(s, inputs) {
             c.cd = c.recovery = Math.min(c.cd, 14);
         }
         if (magic.lances) c.cd = c.recovery = lanceWindup;
-        if (magic.type === "hook") c.recoil = hookDelay;
+        if (magic.hook) c.recoil = hookDelay;
         if (
           index > 0 &&
           c.linkUntil >= s.t &&
@@ -4780,7 +4826,7 @@ export function step(s, inputs) {
     const a = s.cats[i];
     if (!a.hp || a.dodge) continue;
     for (const b of s.cats.slice(i + 1)) {
-      if (!b.hp || b.dodge) continue;
+      if (!b.hp || b.dodge || a.captive != null || b.captive != null) continue;
       const dx = a.x - b.x,
         dy = a.y - b.y,
         d = Math.hypot(dx, dy);
@@ -5240,6 +5286,10 @@ export function bot(s, i) {
     d = dist(b) || 1;
   const command = (key = 0, move = movement) => {
     if (c.blind && d > 5) return [...move, 0, 0, 0];
+    if (c.fixed && c.skin === 5 && key === kits[5][1].code)
+      return grabbable(b) && canMark(s, c, b, hookReach)
+        ? [...move, x, y, key, b.seat]
+        : [...move, x, y, 0];
     if (
       c.fixed &&
       (([3, 4, 11].includes(c.skin) && key === kits[c.skin][0].code) ||
@@ -5631,6 +5681,7 @@ function snapshot(s) {
     shrines: s.shrines.map(copy),
     cats: s.cats.map((c) => ({
       ...c,
+      ...(c.damageCarry && { damageCarry: { ...c.damageCarry } }),
       ...(c.bleeds && { bleeds: { ...c.bleeds } }),
       resist: c.resist.slice(),
       slots: c.slots.map((slot) => ({ ...slot, uses: slot.uses.slice() })),
