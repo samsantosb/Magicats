@@ -173,7 +173,7 @@ export const builds = [
     role: "Tank",
     style: "Iniciador",
     difficulty: 2,
-    plan: "Mire o salto para desacelerar o grupo. Reflita os disparos na hora certa e entre no giro.",
+    plan: "Ative Reflexo, corte os disparos e erga o rival com o terceiro golpe antes de girar.",
     hp: 310,
     def: 20,
     speed: 101,
@@ -233,10 +233,7 @@ export const passives = [
     "Rouba 25% de vida. Garras ganham +3 de dano por 1,5 s após o básico de um aliado de outra classe.",
   ],
   ["Pelagem polar", "Frio e congelamento duram metade do tempo em você."],
-  [
-    "Fio real",
-    "A espada rebate projéteis e tsunamis. Com carga, o quarto golpe atordoa por até 0,7 s.",
-  ],
+  ["Fio real", "O terceiro golpe do espadão lança o inimigo ao ar por 0,5 s."],
   [
     "Ressonância",
     "Notas do básico reduzem a defesa em 20% por 3 s para todo o time. Novos acertos renovam o efeito.",
@@ -293,9 +290,9 @@ export const routes = [
     "O primeiro acerto direto da esfera no alvo fragilizado pela sua bola de neve forma um escudo.",
   ],
   [
-    "Revanche",
-    "M1 → E",
-    "Após refletir, salte em até 2 s. Um único acerto no pouso já concede Bastião.",
+    "Contrafio",
+    "E → M1",
+    "Corte o projétil com o espadão durante Reflexo para devolvê-lo.",
   ],
 ];
 export const techniques = [
@@ -334,7 +331,7 @@ export const techniques = [
   ],
   [
     "Contra-ataque",
-    "Reflita disparos em todas as direções. Salte e use R para manter inimigos no giro.",
+    "Ative E e corte o disparo na direção de onde ele vem. Encaixe o terceiro M1 para levantar o alvo.",
   ],
   [
     "Contratempo",
@@ -816,7 +813,7 @@ export const ultimates = [
   [
     "Valsa das lâminas",
     32,
-    "Gire por 4 s em um raio de 6 m. A lâmina rebate projéteis e tsunamis. Cada corte acumula sangramento até 8 vezes e renova a duração de 2 s.",
+    "Gire por 4 s em um raio de 6 m. Cada corte acumula sangramento até 8 vezes e renova a duração de 2 s.",
     "#acdfff",
     240,
   ],
@@ -1285,7 +1282,7 @@ export function canAutoClaw(s, c, ax, ay) {
 }
 function pounce(s, c, i, ax, ay) {
   // Let a deliberate sword cut intercept incoming fire instead of lunging into it.
-  if (c.skin === 9) {
+  if (c.skin === 9 && c.reflect) {
     const incoming = (p) => {
       const x = p.x - c.x,
         y = p.y - c.y;
@@ -1837,21 +1834,21 @@ export const kits = [
       "Corte real",
       0.35,
       10,
-      "Rebata projéteis e tsunamis com a lâmina. O 4º corte afasta e desacelera. Com carga, também atordoa.",
+      "Três espadadas. A última lança o alvo ao ar por 0,5 s, sem empurrá-lo.",
     ],
     [
       2,
       "Égide Real",
       10,
       10,
-      "Escudo de 36 por 3,2 s. Absorver dano gera até 3 cargas. Cada carga soma 1 de dano por corte até o fim do combo.",
+      "Absorve até 36 de dano por 3,2 s. Você pode continuar atacando.",
     ],
     [
       3,
-      "Salto heroico",
+      "Reflexo",
       7,
       10,
-      "Salta até 15 m e desacelera por 1,8 s num raio de 3,6 m. Acertar dois rivais dá 18 de escudo.",
+      "Por 3 s, corte projéteis e tsunamis com M1 para devolvê-los. Feixes, áreas e golpes do céu atravessam.",
     ],
   ],
   [
@@ -1929,7 +1926,7 @@ export const skies = [
   ["copse", "Bosque vivo", "Guardiões lançam espinhos", 6],
   ["carmine", "Lua rubra", "Gotas drenam vida em um anel que se fecha", 7],
   ["blizzard", "Granizo", "Cristais resfriam numa estrela de gelo", 7],
-  ["leap", "Salto heroico", "Mire o pouso e confirme com M1", 7],
+  ["reflect", "Reflexo", "M1 devolve projéteis por 3 s", 7],
   ["reel", "Roda encantada", "Dano contínuo e desorientação", 8],
   ["chargeUp", "Sobrecarga", "Acelera Faísca por 3,5 s", 10],
 ].map(([type, name, description, seconds], i) => ({
@@ -1976,9 +1973,9 @@ export function arenaSpell(id, code) {
   if (id === 9)
     return {
       ...p,
-      type: ["sword", "aegis", "leap"][index],
+      type: ["sword", "aegis", "reflect"][index],
       basic: index === 0,
-      range: [reachFor(id), 2, leapRange][index],
+      range: [reachFor(id), 2, 0][index],
       damage: 10,
     };
   if (id === 0) {
@@ -2341,11 +2338,11 @@ export const finishers = [
   ["Cipó", "O 3º broto prende por 0,5 s. Plante o bosque na sequência."],
   ["Pressão", "Garras a cada 0,35 s ou 0,30 s com Caçada. Sem finalizador."],
   ["Cristal", "A 3ª esfera congela por até 0,5 s. Prepare as lanças."],
-  ["Varrida", "O 4º corte afasta e desacelera. Use o salto para perseguir."],
+  ["Ascensão", "O terceiro corte lança o alvo ao ar por 0,5 s."],
   ["Trinado", "A rajada segue a direção inicial. Alinhe antes de tocar."],
   ["Retorno", "A terceira faísca acelera o próximo E."],
 ];
-export const chainSize = (id) => (id === 9 ? 4 : 3);
+export const chainSize = () => 3;
 function advanceChain(c, t) {
   c.chain = (c.chain || 0) + 1;
   c.linkUntil = 0;
@@ -2451,11 +2448,6 @@ function hit(c, t, p) {
   if (t.guard) {
     const blocked = Math.min(t.guard, damage);
     t.guard -= blocked;
-    if (t.skin === 9 && t.aegis > 0) {
-      t.storedSteel = Math.min(36, (t.storedSteel || 0) + blocked);
-      t.chargedAt = t.tick;
-      if (!t.guard) t.aegis = 0;
-    }
     c.absorbed += blocked;
     t.blocked += blocked;
     impact(t, "shield", blocked, c);
@@ -2591,6 +2583,7 @@ function hit(c, t, p) {
     c.linkUntil = c.tick + 48;
   }
   const soft =
+    (p.type === "sword" && p.swing === 3) ||
     snowball ||
     ["note", "jigNote", "reel", "thor"].includes(p.type) ||
     p.charged;
@@ -2782,15 +2775,6 @@ export function beamContact(s, ray, target) {
       Math.hypot(x, y)
   );
 }
-export function steelLevel(c) {
-  return Math.max(
-    Math.ceil((c.storedSteel || 0) / 12),
-    c.chain &&
-      (c.chain < 4 || c.windup || (c.cutIndex === 4 && c.tick - c.cutAt < 9))
-      ? c.comboSteel || 0
-      : 0,
-  );
-}
 // Collision and art sample the same swept edge, including the forward thrust.
 export function bladePose(c, time) {
   if (
@@ -2826,7 +2810,7 @@ function deflect(s, p, wave = false) {
   if (p.reflected) return false;
   const owner = s.cats[wave ? p.owner : p.i];
   for (const c of s.cats) {
-    if (c.skin !== 9 || c.team === owner.team) continue;
+    if (c.skin !== 9 || !c.reflect || c.form || c.team === owner.team) continue;
     const pose = bladePose(c, s.t);
     if (!pose) continue;
     const { angle, reach } = pose,
@@ -2880,7 +2864,7 @@ function deflect(s, p, wave = false) {
       p.life = Math.ceil(p.remaining / speed);
     }
     p.reflected = true;
-    c.parryAt = s.t;
+    c.routeAt = c.parryAt = s.t;
     signal(c, "Refletido");
     effect(s, point, { ids: [10], color: "#97efff" }, "parry", 1.65, 15);
     return true;
@@ -2921,8 +2905,7 @@ export function leapPoint(c, x, y, s) {
   return { x: c.x, y: c.y };
 }
 export const mobilityE = (skin, code) =>
-  (skin === 9 && code === skyCode) ||
-  ([4, 9].includes(skin) && code === kits[skin][2].code);
+  skin === 4 && code === kits[skin][2].code;
 
 // [ticks to next M1 (including recovery), base damage, stun, displacement, follow step]
 const claw = [kits[7][0].ticks, arenaSpell(7, 1).damage, 0, 0, 1.1];
@@ -2935,8 +2918,7 @@ const strings = {
   9: [
     [21, 8, 7, 0.2, 1],
     [20, 9, 7, 0.25, 1.1],
-    [26, 10, 9, 0.44, 1.45],
-    [94, 19, 16, 2.65, 0],
+    [84, 19, 0, 0, 0],
   ],
 };
 function displace(c, t, stun, distance) {
@@ -2952,8 +2934,7 @@ function displace(c, t, stun, distance) {
   t.vy = ((dy / d) * distance) / t.push;
   t.glide = 0;
 }
-function metalArea(s, c, r, damage, slow) {
-  let contacts = 0;
+function metalArea(s, c, r, damage) {
   for (const t of s.cats) {
     if (!t.hp || t.team === c.team || t.dodge) continue;
     const dx = t.x - c.x,
@@ -2966,7 +2947,7 @@ function metalArea(s, c, r, damage, slow) {
       continue;
     const before = t.hits;
     hit(c, t, { ids: [10], damage });
-    if (!slow && t.hits > before && t.hp) {
+    if (t.hits > before && t.hp) {
       // Refresh expiry without postponing the next damage tick.
       t.bleeds ??= {};
       const old = t.bleeds[c.seat];
@@ -2978,25 +2959,6 @@ function metalArea(s, c, r, damage, slow) {
       };
       t.bleed = (t.bleed || 0) + stacks - (old?.stacks || 0);
     }
-    if (slow && t.hits > before) {
-      contacts++;
-      t.slow = Math.max(t.slow, slow);
-      displace(c, t, 12, 0.55);
-    }
-  }
-  const riposte = slow && contacts > 0 && c.riposte;
-  if (slow) c.riposte = false;
-  if ((contacts >= 2 || riposte) && c.guard < 18) {
-    Object.assign(c, {
-      guard: 18,
-      guardCap: 18,
-      ward: 120,
-      resist: [],
-      wardColor: colors[10],
-      waterVeil: false,
-    });
-    if (riposte) flourishHit(s, c, c);
-    else signal(c, "Bastião");
   }
 }
 function bloodRush(s, c) {
@@ -3071,18 +3033,6 @@ function bloodRush(s, c) {
       c.cd = c.recovery = 14;
     }
   }
-}
-function flyKnight(s, c) {
-  c.leap--;
-  const f = 1 - c.leap / leapTicks;
-  c.x = c.jumpX + (c.landX - c.jumpX) * f;
-  c.y = c.jumpY + (c.landY - c.jumpY) * f;
-  c.dodge = c.leap;
-  if (c.leap) return;
-  for (const tree of trunks) separate(c, tree);
-  resolveWalls(s, c);
-  metalArea(s, c, 3.6, 17, 108);
-  effect(s, c, { ids: [10], color: colors[10] }, "landing", 3.6, 22);
 }
 function traceBeam(s, e) {
   const caster = s.cats[e.owner];
@@ -3206,7 +3156,7 @@ function meleeContact(s, c, p, e) {
     )
       continue;
     const before = t.hits;
-    const damage = move ? move[1] + (p.steel || 0) : p.damage;
+    const damage = move ? move[1] : p.damage;
     hit(c, t, {
       ...p,
       swing,
@@ -3227,20 +3177,19 @@ function meleeContact(s, c, p, e) {
     if (sequence && swing === sequence.length - 1) c.meleeLink = s.t;
     // Rapid claws use ordinary hitstun and its immunity window. A tiny push
     // on every claw used to cancel enemy movement even during that window.
-    if (!rapid) displace(c, t, move[2], move[3]);
-    if (c.skin === 9 && swing === 4) {
-      t.slow = Math.max(t.slow, 48);
-      if (p.steel && !superArmor(t)) {
-        t.stun = Math.max(t.stun || 0, 24 + 6 * p.steel);
-        effect(s, t, p, "parry", 2.4, 19);
-        signal(t, "Choque de aço");
+    if (c.skin === 9 && swing === 3) {
+      if (t.hp && !superArmor(t) && !t.lift && t.captive == null) {
+        t.lift = uppercutTicks;
+        t.uppercut = true;
+        t.twister = false;
+        t.push = t.glide = 0;
       }
-    }
+    } else if (!rapid) displace(c, t, move[2], move[3]);
     if (e.total === e.life && x * dx + y * dy > d * 0.75)
       nearest = Math.min(nearest, d);
     if (sequence && swing === sequence.length) {
       effect(s, t, p, "spark", 1.55, 12);
-      signal(c, c.skin === 5 ? "Esmagar" : "Varrida");
+      signal(c, c.skin === 5 ? "Esmagar" : "Ascensão");
     }
   }
   if (
@@ -3258,6 +3207,12 @@ function meleeContact(s, c, p, e) {
       c.glideY = (dy * stride) / c.glide;
     }
   }
+}
+function activateReflect(s, c, p) {
+  c.reflect = 180;
+  signal(c, "Reflexo");
+  effect(s, c, p, "reflect", 1.7, 18);
+  Object.assign(s.effects.at(-1), { owner: c.seat, sky: p.code === skyCode });
 }
 function launch(s, c, i, p, ax, ay, release = false) {
   const dx = Math.sin(c.angle),
@@ -3311,19 +3266,8 @@ function launch(s, c, i, p, ax, ay, release = false) {
     signal(c, "Égide Real");
     return;
   }
-  if (p.type === "leap") {
-    const dest = leapPoint(c, ax, ay, s);
-    c.glide = 0;
-    c.riposte =
-      c.parryAt > 0 && s.t - c.parryAt <= 120 && c.parrySpent !== c.parryAt;
-    c.parrySpent = c.parryAt;
-    c.jumpX = c.x;
-    c.jumpY = c.y;
-    c.landX = dest.x;
-    c.landY = dest.y;
-    c.leap = c.dodge = leapTicks;
-    effect(s, dest, p, "leap", 3.6, leapTicks + 1);
-    s.effects.at(-1).sky = p.code === skyCode;
+  if (p.type === "reflect") {
+    activateReflect(s, c, p);
     return;
   }
   if (p.type === "crush" || p.type === "claw" || p.type === "sword") {
@@ -3347,12 +3291,6 @@ function launch(s, c, i, p, ax, ay, release = false) {
       c.cutIndex = swing;
       c.cutAt = s.t;
       c.cutAngle = c.angle;
-      c.comboSteel = Math.max(
-        swing === 1 ? 0 : c.comboSteel || 0,
-        Math.ceil((c.storedSteel || 0) / 12),
-      );
-      c.storedSteel = 0;
-      p = { ...p, steel: c.comboSteel };
     }
     const spin = c.fixed && c.skin === 5;
     const duration = spin ? [16, 18, 20][swing - 1] : rapid ? 12 : 20;
@@ -3952,9 +3890,15 @@ function contactMove(s, c) {
   }
 }
 export const twisterTicks = 60;
-export const liftHeight = (t, twister = false) =>
-  (twister ? 2.45 : 1.7) *
-  Math.max(0, Math.min(1, t / 10, ((twister ? twisterTicks : 91) - t) / 10));
+export const uppercutTicks = 30;
+export const liftHeight = (t, twister = false, uppercut = false) =>
+  uppercut
+    ? 2.36 * Math.sin(Math.PI * Math.max(0, Math.min(1, t / uppercutTicks)))
+    : (twister ? 2.45 : 1.7) *
+      Math.max(
+        0,
+        Math.min(1, t / 10, ((twister ? twisterTicks : 91) - t) / 10),
+      );
 export const lanceWindup = 45,
   lanceGap = 7,
   bubbleWarning = 36,
@@ -4014,6 +3958,7 @@ function elementalTick(s, e) {
         if (t.team === c.team) restore(t, 4, c);
       } else if (t.team !== c.team && !t.dodge) {
         hit(c, t, e);
+        t.uppercut = false;
         t.twister = false;
         t.lift = 91;
         t.bubbleOwner = e.owner;
@@ -4352,6 +4297,7 @@ export function step(s, inputs) {
       "recoil",
       "fury",
       "aegis",
+      "reflect",
       "brittle",
       "lift",
       "scent",
@@ -4396,6 +4342,7 @@ export function step(s, inputs) {
       restore(c, c.auroraHeal, s.cats[c.auroraOwner]);
     if (!c.ward) c.guard = 0;
     if (!c.guard) c.aegis = 0;
+    if (!c.lift && c.uppercut) c.uppercut = false;
     if (c.burn && c.burn % 22 === 0) hurt(c, 1, s.cats[c.burnOwner]);
     c.casting = Math.max(0, (c.casting || 0) - 1);
     c.moving = false;
@@ -4454,29 +4401,30 @@ export function step(s, inputs) {
         return;
       }
     }
-    if (c.leap) {
-      flyKnight(s, c);
-      return;
-    }
     // Apply the impulse during hitstun, with normal terrain constraints.
     if (!c.hp || c.freeze || c.lift || (c.stun && !c.push)) return;
     const [x, y, aimX, aimY, input] = inputs[i];
-    // Blood can weave the self-buff into recovery without cancelling the attack.
+    // Self buffs may be woven into recovery without cancelling the active swing.
     const weave =
       c.fixed &&
-      c.skin === 7 &&
-      input === kits[7][2].code &&
+      (c.skin === 7 || (c.skin === 9 && !c.form)) &&
+      input === kits[c.skin][2].code &&
       c.cd &&
       !c.rolling &&
       !c.stun &&
       !c.slots[2].lock;
     if (weave) {
-      c.fury = 360;
+      if (c.skin === 9) activateReflect(s, c, arenaSpell(9, input));
+      else {
+        c.fury = 360;
+        signal(c, "Caçada");
+      }
       c.slots[2].lock = c.slots[2].total = Math.ceil(
-        kits[7][2].ticks * (c.buff === 1 ? 0.7 : 1),
+        kits[c.skin][2].ticks *
+          (c.buff === 1 ? 0.7 : 1) *
+          (c.skin === 9 && c.stormDrag ? 1.25 : 1),
       );
       c.skyCast = false;
-      signal(c, "Caçada");
     }
     const command =
         c.pouncing && input !== rollCode
@@ -4502,7 +4450,7 @@ export function step(s, inputs) {
       !c.dodge &&
       c.form % 15 === 14
     )
-      metalArea(s, c, spinRadius, 7, 0);
+      metalArea(s, c, spinRadius, 7);
     if (
       !c.recoil &&
       cast === rollCode &&
@@ -4918,6 +4866,7 @@ export function step(s, inputs) {
           } else c.cd = c.recovery = Math.max(c.cd, transformed(c) ? 24 : 34);
         }
         if (
+          magic.type === "reflect" ||
           magic.type === "chargeUp" ||
           magic.type === "tempo" ||
           magic.type === "fury" ||
@@ -5317,6 +5266,7 @@ export function step(s, inputs) {
       }
       if (p.type === "tornado" && target.hits > before && !target.lift) {
         target.lift = twisterTicks;
+        target.uppercut = false;
         target.twister = true;
         target.push = target.glide = 0;
         signal(target, "Redemoinho");
@@ -5467,7 +5417,7 @@ export function bot(s, i) {
     !c.form &&
     ((b.skin === 9 && b.form) ||
       (c.hp < c.max * 0.31 && c.hp < b.hp) ||
-      (c.chain === (c.skin === 9 ? 4 : 3) && c.slots[0].lock > 25));
+      (c.chain === chainSize(c.skin) && c.slots[0].lock > 25));
   const engage =
     c.form ||
     c.fury ||
@@ -5684,17 +5634,31 @@ export function bot(s, i) {
   if (c.skin === 7 && c.fixed && c.form) return command();
   if (c.skin === 9 && c.fixed) {
     if (c.form) return command();
+    const incoming =
+      s.shots.find(
+        (p) =>
+          s.cats[p.i].team !== c.team &&
+          !p.reflected &&
+          dist(p) < 11 &&
+          (p.x - c.x) * p.dx + (p.y - c.y) * p.dy < 0,
+      ) ||
+      s.effects.find(
+        (e) =>
+          e.type === "tsunami" &&
+          e.team !== c.team &&
+          !e.reflected &&
+          dist(e) < 11,
+      );
+    if (incoming && !c.reflect && !c.slots[2].lock) return command(3);
+    if (incoming && c.reflect && !c.slots[0].lock)
+      return [...movement, incoming.x - c.x, incoming.y - c.y, 1];
     if (
       !c.slots[1].lock &&
       (b.channelEnd ||
-        s.shots.some((p) => s.cats[p.i].team !== c.team && dist(p) < 6))
+        (incoming && !c.reflect) ||
+        (d < 4 && c.hp < c.max * 0.65))
     )
       return command(2);
-    if (s.t - c.parryAt < 90 && !c.slots[2].lock && d < leapRange)
-      return command(3);
-
-    if (!retreat && !c.slots[2].lock && d > 4 && d <= leapRange)
-      return command(3);
     return command(d < (retreat ? 4 : 8) && !blockedLane ? 1 : 0);
   }
   if (

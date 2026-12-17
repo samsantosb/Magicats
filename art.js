@@ -6,7 +6,6 @@ import * as T from "three";
 import {
   affinity,
   bladePose,
-  steelLevel,
   rollTicks,
   liftHeight,
   twisterTicks,
@@ -1117,20 +1116,6 @@ function cat(g, id, kind = 0) {
         0.57,
         0.018,
       ).rotation.z = side * 0.04;
-    const runes = Array.from({ length: 3 }, (_, i) =>
-      shape(
-        blade,
-        "!#fff6c7",
-        0,
-        0.34 + i * 0.29,
-        0.079,
-        0.055,
-        0.085,
-        0.035,
-        "rock",
-      ),
-    );
-    g.userData.runes = runes;
     const shimmer = shape(
       blade,
       "!#fff7b2",
@@ -1148,43 +1133,79 @@ function cat(g, id, kind = 0) {
     g.userData.shimmer = shimmer;
     g.userData.knight = (c, time) => {
       const edge = bladePose(c, time),
-        level = steelLevel(c),
         flash = time - c.parryAt < 14;
       shimmer.visible = flash;
-      runes.forEach((r, i) => (r.visible = flash || i < level));
       rod.position.set(-0.4, 0.69, 0.72);
       rod.rotation.z = 0.48;
       blade.scale.set(1.65, 1.72, 1.5);
-      if (edge) {
-        const tilt = edge.spin
-          ? 0.11 * Math.sin(edge.angle * 2)
-          : 0.19 * Math.cos((time - c.cutAt) * 0.42);
-        g.rotation.y = edge.angle;
-        g.rotation.x = 0;
-        g.rotation.z = 0;
+      hat.rotation.y = 0;
+      rod.rotation.order = "YXZ";
+      rod.rotation.y = 0;
+      if (edge?.spin) {
+        g.rotation.set(0, edge.angle, 0);
         rod.position.set(0, 0.92, 0.55);
-        rod.rotation.set(Math.PI / 2 - tilt, 0, 0);
-        blade.scale.set(
-          edge.spin ? 2.6 : 2,
-          (edge.reach / g.scale.x - 0.86) / 1.51,
-          1.65,
-        );
-        g.position.y += edge.spin
-          ? 0.055 * Math.sin(edge.angle * 2)
-          : -0.13 * Math.sin((Math.PI * (time - c.cutAt)) / 9);
-      } else if (c.action === "sword" && time - c.cutAt < 19) {
-        const k = Math.max(0, (19 - time + c.cutAt) / 10);
-        const end =
-          c.cutAngle + (c.cutIndex === 3 ? 0 : (c.cutIndex % 2 ? 1 : -1) * 1.1);
-        g.rotation.y +=
-          Math.atan2(
-            Math.sin(end - g.rotation.y),
-            Math.cos(end - g.rotation.y),
-          ) * k;
-        rod.rotation.set(0.08 + k * 1.48, 0, 0.48 * (1 - k));
-        rod.position.x = -0.4 * (1 - k);
-        blade.scale.y += 1.25 * k;
+        rod.rotation.set(Math.PI / 2 - 0.11 * Math.sin(edge.angle * 2), 0, 0);
+        blade.scale.set(2.6, (edge.reach / g.scale.x - 0.86) / 1.51, 1.65);
+        g.position.y += 0.055 * Math.sin(edge.angle * 2);
+        return;
       }
+      if (c.windup && c.action === "prepare") {
+        const ready = Math.min(
+          1,
+          (c.prepare - c.windup + time - c.tick) / c.prepare,
+        );
+        const coil = ready * ready * (3 - 2 * ready);
+        rod.rotation.set(0.13 + 1.62 * coil, -0.24 * coil, 0.48 * (1 - coil));
+        rod.position.x = -0.4 * (1 - coil);
+        rod.position.y += 0.23 * coil;
+        blade.scale.y -= 0.38 * coil;
+        head.rotation.y -= coil * 0.21;
+        return;
+      }
+      const age = time - c.cutAt;
+      if (!(age >= 0 && age < 19) || c.action !== "sword") return;
+      const pose = edge || bladePose(c, c.cutAt + 8);
+      if (!pose) return;
+      const settle = Math.max(0, (age - 8) / 11);
+      const k = 1 - settle * settle * (3 - 2 * settle);
+      const drive = Math.sin(Math.PI * Math.min(1, age / 8));
+      const finish = c.cutIndex === 3;
+      const delta = pose.angle - c.cutAngle;
+      // Turn the shoulders first. The helmet tracks the target while the
+      // sword follows through and the grip eases back into the idle pose.
+      const yaw = c.cutAngle + delta * 0.61;
+      g.rotation.y +=
+        Math.atan2(Math.sin(yaw - g.rotation.y), Math.cos(yaw - g.rotation.y)) *
+        k;
+      head.rotation.y -= delta * 0.38 * k;
+      hat.rotation.y = -delta * 0.38 * k;
+      g.rotation.x *= 1 - k;
+      g.rotation.z *= 1 - k;
+      g.position.y +=
+        k *
+        (finish
+          ? -0.18 + 0.44 * drive
+          : c.cutIndex === 2
+            ? 0.12 * drive
+            : -0.1 * drive);
+      const wrist = finish ? 0.56 + 0.48 * drive : 0.62 + 0.13 * drive;
+      const dy = (cutHeight(c.cutIndex, age) - g.position.y) / g.scale.y - 0.93;
+      const dz = pose.reach / g.scale.x - wrist;
+      rod.position.set(
+        -0.4 * (1 - k) + wrist * Math.sin(delta * 0.39) * k,
+        0.69 + 0.24 * k,
+        0.72 + (wrist * Math.cos(delta * 0.39) - 0.72) * k,
+      );
+      rod.rotation.set(
+        0.08 + (Math.atan2(dz, dy) - 0.08) * k,
+        delta * 0.39 * k,
+        0.48 * (1 - k),
+      );
+      blade.scale.set(
+        1.65 + (finish ? 0.73 : 0.35) * k,
+        1.72 + ((Math.hypot(dy, dz) - 0.31) / 1.51 - 1.72) * k,
+        1.5 + 0.2 * k,
+      );
     };
   }
   if (id === 5) g.userData.staff = rod;
@@ -1248,7 +1269,6 @@ function cat(g, id, kind = 0) {
     batchDetails(
       g,
       new Set([
-        ...(g.userData.runes || []),
         g.userData.shimmer,
         ...eyes,
         ...feet,
@@ -1952,6 +1972,12 @@ export function arena(s, me, looks) {
   });
 }
 const projected = new T.Vector3();
+// Elevation only. Reflection uses the unmodified horizontal sweep in bladePose.
+export function cutHeight(index, age) {
+  const f = Math.min(1, Math.max(0, age / 8));
+  if (index === 3) return 0.28 + 2.63 * (f * f * (3 - 2 * f));
+  return index === 2 ? 0.42 + 1.6 * f : 1.82 - 1.42 * f;
+}
 export function screen(x, y, h = 0) {
   const a = projected.set(x, h, y).project(camera);
   return [((a.x + 1) * innerWidth) / 2, ((1 - a.y) * innerHeight) / 2];
@@ -2018,7 +2044,7 @@ export function draw(s, time, sub = 0) {
         const height =
           grabHeight(c, sub) +
           leapHeight(c.leap) +
-          (c.lift ? liftHeight(c.lift, c.twister) : 0);
+          (c.lift ? liftHeight(c.lift, c.twister, c.uppercut) : 0);
         const dy =
           (c.y - g.parent.position.z - g.position.z) * 0.79 -
           (height - g.position.y) * 0.613;
@@ -2051,7 +2077,8 @@ export function draw(s, time, sub = 0) {
         (a.children[0].userData.stride || 0) + travel * gaitProfiles[c.skin][0];
       a.position.set(
         c.x,
-        grabHeight(c, sub) + (c.lift ? liftHeight(c.lift, c.twister) : 0),
+        grabHeight(c, sub) +
+          (c.lift ? liftHeight(c.lift, c.twister, c.uppercut) : 0),
         c.y,
       );
       a.userData.run =
@@ -2225,7 +2252,7 @@ export function draw(s, time, sub = 0) {
         if (c.windup) {
           const coil = Math.sin(((1 - c.windup / c.prepare) * Math.PI) / 2);
           body.rotation.y +=
-            (c.skin === 9 ? 0.88 : c.skin === 7 ? -0.52 : 0) * coil;
+            (c.skin === 9 ? 0.24 : c.skin === 7 ? -0.52 : 0) * coil;
           body.rotation.x -= coil * (c.skin === 5 ? 0.44 : 0.18);
           body.position.y -= coil * 0.14;
         }
@@ -2319,6 +2346,8 @@ export function draw(s, time, sub = 0) {
           }
         } else body.position.x = body.position.z = 0;
       }
+      if (c.uppercut && c.lift)
+        body.rotation.x -= (0.51 * liftHeight(c.lift, false, true)) / 2.36;
       if (c.twister && c.lift) {
         body.rotation.y +=
           ((twisterTicks - c.lift) * Math.PI * 4) / twisterTicks;

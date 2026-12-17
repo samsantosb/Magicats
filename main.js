@@ -38,7 +38,6 @@ import {
   reachFor,
   leapHeight,
   grabHeight,
-  steelLevel,
   matchMvp,
   castState,
   liftHeight,
@@ -325,11 +324,14 @@ function results(s) {
   const curtain = $("result");
   curtain.inert = matchMedia("(prefers-reduced-motion: no-preference)").matches;
   const stamp = endAt;
-  setTimeout(() => {
-    if (stamp !== endAt || curtain.hidden) return;
-    curtain.inert = false;
-    $("again").focus();
-  }, curtain.inert ? 1500 : 0);
+  setTimeout(
+    () => {
+      if (stamp !== endAt || curtain.hidden) return;
+      curtain.inert = false;
+      $("again").focus();
+    },
+    curtain.inert ? 1500 : 0,
+  );
 }
 
 function buttons(id, data, select) {
@@ -405,7 +407,7 @@ const signs = {
     "M20 35C15 29 4 23 4 13Q6 3 15 7L20 12L25 7Q34 3 36 13C36 23 25 29 20 35ZM4 20H13L17 13L22 26L26 20H36",
   tree: "M20 3L8 16H13L4 28H17V36H23V28H36L27 16H32Z",
   orbBlood: "M20 3Q-6 32 20 36Q46 32 20 3ZM13 24Q12 29 19 30",
-  leap: "M5 29Q14 -12 32 22L35 13M32 22L23 19M4 33H36",
+  reflect: "M5 6L25 26M4 16L15 5M22 28L34 34L28 22ZM19 6H34V21M34 6L22 18",
 
   lamp: "M7 12L20 4L33 12ZM9 15Q5 21 11 29H29Q35 21 31 15ZM20 16L24 22L20 27L16 22ZM15 32H25M20 33V37",
   returning:
@@ -462,7 +464,7 @@ const signsByMage = [
   "mark tree",
   "fang frenzy",
   "lances snowball",
-  "shield leap",
+  "shield reflect",
   "tempo song",
   "strikes volts",
 ].map((row) => row.split(" "));
@@ -809,7 +811,7 @@ function launch(skins, humans, index, training = false) {
   primary.insertAdjacentHTML(
     "beforeend",
     '<span class="rhythm" aria-hidden="true">' +
-      "<i></i>".repeat([7, 10].includes(skin) ? 0 : skin === 9 ? 4 : 3) +
+      "<i></i>".repeat([7, 10].includes(skin) ? 0 : chainSize(skin)) +
       "</span>",
   );
 
@@ -823,9 +825,11 @@ function launch(skins, humans, index, training = false) {
           ? "M2 · Tombo · E · Couraça"
           : skin === 7
             ? "E · Caçada · Shift+E → M1"
-            : aimedE(skin)
-              ? "E → M1" + (skin === 9 ? "" : " · Shift+E → M1")
-              : "Segure E · Área";
+            : skin === 9
+              ? "E · Reflexo · Corte com M1"
+              : aimedE(skin)
+                ? "E → M1" + (skin === 9 ? "" : " · Shift+E → M1")
+                : "Segure E · Área";
   if (aimedE(skin))
     $("keys").lastElementChild.title += " · E e M1 para confirmar";
   if (skin !== 9)
@@ -1142,7 +1146,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v61-" + code,
+  let id = "magicats-sam-v62-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   p.on("error", () => {
     if (peer === p)
@@ -1269,7 +1273,7 @@ onkeydown = (e) => {
     cancelBasic();
     if (!cast) {
       selected = 2;
-      if ([5, 7].includes(skin) && !e.shiftKey) {
+      if (skin === 9 || ([5, 7].includes(skin) && !e.shiftKey)) {
         castAbility(2, null);
         selected = 0;
       } else if ([5, 7].includes(skin) || aimedE(skin)) {
@@ -1367,7 +1371,7 @@ function cursorTarget(range, hook = false) {
       1.34 +
       grabHeight(v) +
       leapHeight(v.leap) +
-      (v.lift ? liftHeight(v.lift, v.twister) : 0);
+      (v.lift ? liftHeight(v.lift, v.twister, v.uppercut) : 0);
     const [x, y] = screen(v.x, v.y, h);
     return { x, y };
   };
@@ -1447,6 +1451,7 @@ function requestSpell(index, automatic = false) {
           : spellTarget();
     return;
   }
+  if (skin === 9 && index === 2 && c.form) return;
   const cmd = kits[skin][index].code;
   const magic = spell(skin, cmd);
   if (
@@ -1548,7 +1553,7 @@ $("hud").onmousedown = (e) => {
     if (e.button === 0 && (rune || e.target.closest("#special"))) {
       const i = rune ? [...$("keys").children].indexOf(rune) : 3;
       cancelBasic();
-      if ([5, 7].includes(skin) && i === 2) {
+      if ([5, 7, 9].includes(skin) && i === 2) {
         castAbility(2, null);
         selected = 0;
         return;
@@ -1669,7 +1674,8 @@ function tick() {
       !c.freeze &&
       !c.lift &&
       !c.stun &&
-      (c.cd <= 1 || (skin === 7 && cast === kits[7][2].code && !c.form)) &&
+      (c.cd <= 1 ||
+        ([7, 9].includes(skin) && cast === kits[skin][2].code && !c.form)) &&
       (!basic || c.slots[0].lock <= 1);
     // Homing casts sample the displayed bodies at release, including queued
     // clicks and held M1 while another skill is selected.
@@ -1974,7 +1980,9 @@ function hud(s, now, aimPoint) {
         "M2 / E        " + hero.slots[1].lock + " / " + hero.slots[2].lock,
         "Trava geral   " + hero.cd,
         "Rolagem       " + rollWait(hero),
-        "Stun do alvo  " + (dummy.stun || 0),
+        dummy.lift
+          ? "Alvo no ar    " + dummy.lift
+          : "Stun do alvo  " + (dummy.stun || 0),
         "Gelo do alvo  " + (dummy.freeze || 0),
         "¹ Último stun registrado",
         "Azul · corpo   Ouro · M1",
@@ -2085,7 +2093,7 @@ function hud(s, now, aimPoint) {
           : c.cd && !locked(c, skill.code)
             ? "Recuperando · " + (Math.ceil(c.cd / 6) / 10).toFixed(1) + "s"
             : locked(c, skill.code)
-              ? (!selected && c.chain === (c.skin === 9 ? 4 : 3)
+              ? (!selected && c.chain === chainSize(c.skin)
                   ? "Fôlego · "
                   : "Recarga · ") +
                 (Math.ceil(c.slots[selected].lock / 6) / 10).toFixed(1) +
@@ -2146,8 +2154,9 @@ function hud(s, now, aimPoint) {
       " · " +
       tag;
   }
-  if (c.skin === 9 && steelLevel(c) && !cast && armed === null && !c.form)
-    $("combo").textContent = "Espada carregada · " + steelLevel(c) + "/3";
+  if (c.reflect && !c.form)
+    $("quick").textContent =
+      "Reflexo · M1 rebate · " + (c.reflect / 60).toFixed(1) + "s";
   if (castState(c)) $("combo").textContent = castState(c);
   if (armed === skyCode || (armed === 2 && aimedE(skin))) {
     $("combo").textContent = "M1 confirma · M2 ou C cancela";
@@ -2194,7 +2203,7 @@ function hud(s, now, aimPoint) {
       3.19 +
         grabHeight(b) +
         leapHeight(b.leap) +
-        (b.lift ? liftHeight(b.lift, b.twister) : 0),
+        (b.lift ? liftHeight(b.lift, b.twister, b.uppercut) : 0),
     );
     if (
       pos[0] < -30 ||
@@ -2214,7 +2223,7 @@ function hud(s, now, aimPoint) {
       1.45 +
         grabHeight(cat) +
         leapHeight(cat.leap) +
-        (cat.lift ? liftHeight(cat.lift, cat.twister) : 0),
+        (cat.lift ? liftHeight(cat.lift, cat.twister, cat.uppercut) : 0),
     );
   });
   const w = innerWidth,
@@ -2231,7 +2240,7 @@ function hud(s, now, aimPoint) {
   $("hud").classList.toggle(
     "cue",
     !!(
-      (c.skin === 9 && steelLevel(c)) ||
+      c.reflect ||
       feedback ||
       comboCue ||
       armed !== null ||
@@ -2316,6 +2325,9 @@ function hud(s, now, aimPoint) {
     if (b.blind) timers.unshift("Cegueira");
     if (b.resonance && !b.brittle) timers.push("DEF −20%");
     if (b.brittle) timers.push("DEF −30%");
+    if (b.reflect && !b.form)
+      timers.push("Reflexo " + (b.reflect / 60).toFixed(1) + "s");
+    if (b.uppercut && b.lift) timers.unshift("No ar");
     if (b.aegis && b.guard)
       timers.push("Égide " + (b.aegis / 60).toFixed(1) + "s");
     if (b.fury) timers.push("Caçada " + (b.fury / 60).toFixed(1) + "s");
@@ -2504,7 +2516,11 @@ function loop() {
       : fraction;
   const view =
     finished && game
-      ? { ...game.s, showTick: game.s.t + Math.max(0, now - endAt) * 0.06, mvp: mvp?.seat }
+      ? {
+          ...game.s,
+          showTick: game.s.t + Math.max(0, now - endAt) * 0.06,
+          mvp: mvp?.seat,
+        }
       : labPaused && game
         ? game.s
         : game && interpolate(game, alpha);

@@ -1,7 +1,7 @@
 import { wallPoint, shotRadius, clearDistance } from "./geometry.js";
 import { zones } from "./patterns.js";
 // Closed, tapered brush strokes in screen space. Position and phase come from simulation ticks.
-import { screen } from "./art";
+import { screen, cutHeight } from "./art";
 import {
   thorStart,
   thorGap,
@@ -18,7 +18,6 @@ import {
   ultimates,
   meleeHalfAngle,
   bladePose,
-  steelLevel,
   throwPhase,
   hookPull,
   charms,
@@ -3204,23 +3203,142 @@ function moonPrint(c, u, t, echo) {
   }
   g.restore();
 }
+// Keep the tip on the reflection arc, then let the paint disperse for six
+// frames after the active swing. The rising finisher leaves two tapered pressure lines.
+function royalCut(c, time, u, reflecting, shine) {
+  const age = time - c.cutAt,
+    stage = c.cutIndex;
+  if (!(age >= 0 && age < 15) || c.action !== "sword") return;
+  const last = Math.min(age, 8),
+    finish = stage === 3;
+  const edge = bladePose(c, c.cutAt + last);
+  if (!edge || edge.spin) return;
+  const color =
+    reflecting || shine ? "#ffc557" : finish ? "#ffaf72" : "#69daf3";
+  const ink = reflecting || finish ? "#d36847" : "#3372a5";
+  const point = (frame, k) => {
+    const pose = bladePose(c, c.cutAt + frame);
+    const d = k * pose.reach;
+    return screen(
+      c.x + sin(pose.angle) * d,
+      c.y + cos(pose.angle) * d,
+      1 + (cutHeight(stage, frame) - 1) * k,
+    );
+  };
+  const tip = point(last, 1),
+    base = point(last, 0.18);
+  const angle = Math.atan2(tip[1] - base[1], tip[0] - base[0]);
+  const fade = Math.min(1, (15 - age) / 7);
+  g.save();
+  g.globalAlpha *= fade;
+  if (stage === 3) {
+    const span = point(Math.min(last, 4), 1);
+    const len = Math.hypot(span[0] - base[0], span[1] - base[1]);
+    local(...base, angle, () => {
+      const surge = Math.min(1, (age + 1) / 5);
+      for (const side of [-1, 1]) {
+        const path = curve(16, (k) => [
+          len * k,
+          side * u * (0.21 + 0.46 * sin(pi * k)) * (1 - k * 0.7),
+        ]);
+        stroke(path, 0.127 * u, color);
+        stroke(path, 0.059 * u, paper);
+      }
+      swirl(len * 0.57, 0, u * 0.76 * surge, 0.33, 0, u * 0.065, color, tau);
+      gleam(len, 0, u * 0.65 * surge, pi / 2, ink);
+    });
+  } else if (last > 0) {
+    const start = Math.max(0, age - (finish ? 10 : 7.5));
+    const sample = (k) => start + (last - start) * k;
+    // A crescent with two fine edges, split at the tail like a brush stroke.
+    const outer = curve(28, (k) => point(sample(k), 1 - 0.12 * (1 - k) ** 2));
+    const inner = curve(28, (k) =>
+      point(
+        sample(k),
+        1 -
+          0.12 * (1 - k) ** 2 -
+          (finish ? 0.39 : 0.27) *
+            Math.sin(k * pi * 0.76) *
+            Math.min(1, last / 4),
+      ),
+    );
+    const wash = g.createLinearGradient(...outer[0], ...tip);
+    wash.addColorStop(0, color + "00");
+    wash.addColorStop(0.45, color + "83");
+    wash.addColorStop(0.85, color + "c4");
+    wash.addColorStop(1, "#fffddd80");
+    g.beginPath();
+    for (const xy of [...outer, ...inner.slice().reverse()]) g.lineTo(...xy);
+    g.closePath();
+    g.fillStyle = wash;
+    g.fill();
+    const width = u * Math.min(1, last / 3) * (finish ? 0.18 : 0.12);
+    stroke(outer, width, ink);
+    stroke(outer, width * 0.76, color);
+    stroke(outer, width * 0.43, "#ffffef");
+    stroke(inner, width * 0.28, paper);
+    const filament = curve(18, (k) =>
+      point(sample(k * 0.81), 1.02 - 0.065 * (1 - k)),
+    );
+    stroke(filament, width * 0.27, paper);
+    for (let j = 0; j < (finish ? 7 : 4); j++) {
+      const k = (j + 0.42) / (finish ? 7 : 4);
+      const [x, y] = point(sample(k), 0.82 + 0.16 * cos(j * 2.7));
+      const glint = Math.sin(pi * k) * Math.min(1, last / 5);
+      gleam(
+        x,
+        y - u * (1 - fade) * 0.7,
+        u * glint * (0.19 + 0.09 * sin(time * 0.4 + j)),
+        0.32 * j,
+        ink,
+      );
+    }
+  }
+  if (age < 9) {
+    // A luminous fuller and a swept gold guard on the two-handed blade.
+    const length = Math.hypot(tip[0] - base[0], tip[1] - base[1]);
+    local(...base, angle, () => {
+      const w = u * (finish ? 0.34 : 0.27);
+      g.scale(length / 100, w / 10);
+      wash(
+        "M0 0L8 -9L77 -6L100 0L77 6L8 9Z",
+        reflecting ? "#ffe395" : "#d4f5ff",
+        ink,
+        1.1,
+      );
+      wash("M5 0L100 0L77 6L8 9Z", reflecting ? "#ec9b42" : "#72b2df");
+      wash("M9 -2L93 0L9 2L17 0Z", "#fffdf1");
+      wash("M4 0L13 -5L23 0L13 5Z", ink);
+      wash("M9 0L13 -3L18 0L13 3Z", "#fff5af");
+    });
+    glow(...tip, u * (0.58 + shine), color);
+    gleam(
+      ...tip,
+      u * (0.37 + 0.18 * finish + 0.25 * shine),
+      angle + pi / 2,
+      ink,
+    );
+  }
+  g.restore();
+}
 function swordLight(c, time, u) {
   const edge = bladePose(c, time),
-    level = steelLevel(c),
+    reflecting = !!c.reflect && !c.form,
     shine = Math.max(0, 1 - (time - (c.parryAt ?? -99)) / 17);
-  const tint = shine ? "#fff9cb" : level ? "#ffcd61" : "#89e9ff";
+  const tint = shine ? "#fff9cb" : "#89e9ff";
   g.save();
-  if (edge) {
-    const age = time - (edge.spin ? c.spinStart : c.cutAt);
-    const tail = Math.min(age, edge.spin ? 6.8 : 5);
+  if (!edge?.spin) royalCut(c, time, u, reflecting, shine);
+  else {
+    const age = time - c.spinStart;
+    const tail = Math.min(age, 6.8);
     const at = (pose, k) =>
       screen(
         c.x + sin(pose.angle) * pose.reach * k,
         c.y + cos(pose.angle) * pose.reach * k,
-        1 + 0.56 * k * (edge.spin ? sin(pose.angle * 2) : cos(age * 0.42)),
+        1 + 0.56 * k * sin(pose.angle * 2),
       );
     const tip = at(edge, 1);
-    if (tail > 0 && !(c.cutIndex === 3 && !edge.spin)) {
+    if (tail > 0) {
       const rim = curve(30, (k) =>
         at(bladePose(c, time - tail * (1 - k)) ?? edge, k * 0.1 + 0.9),
       );
@@ -3242,15 +3360,27 @@ function swordLight(c, time, u) {
         starBloom(...rim[i], u * (0.06 + 0.09 * sin(i + time * 0.4) ** 2));
     }
     const blade = curve(12, (k) => at(edge, 0.19 + 0.81 * k));
-    stroke(blade, u * (0.12 + 0.04 * level + shine * 0.16), tint + "a2");
+    stroke(blade, u * (0.12 + shine * 0.16), tint + "a2");
     stroke(blade, u * 0.054, paper);
     glow(...tip, u * (0.72 + shine), tint);
     starBloom(...tip, u * (0.22 + 0.34 * shine));
   }
-  if (level || shine) {
+  if (reflecting || shine) {
     const [x, y] = screen(c.x, c.y, 1.3);
-    for (let j = 0; j < level; j++)
-      starBloom(x + (j - (level - 1) / 2) * u * 0.39, y + u * 0.94, 0.17 * u);
+    if (reflecting) {
+      const [px, py] = screen(c.x, c.y, 0.12);
+      for (const side of [-1, 1]) {
+        const a = time * 0.049 + side * pi * 0.5;
+        swirl(px, py, u * 1.15, 0.79, a, 0.08 * u, "#ffda74", 2.4);
+        gleam(
+          px + u * 1.15 * cos(a),
+          py + u * 0.91 * sin(a),
+          u * 0.24,
+          a,
+          "#bc7947",
+        );
+      }
+    }
     if (shine) {
       g.globalAlpha = shine;
       glow(x, y, 2 * u, "#b5ffff");
@@ -3531,9 +3661,19 @@ export function accents(ctx, s, u, sub) {
           "#c5ee99",
         );
       }
+    } else if (c.lift && c.uppercut) {
+      const [px, py] = screen(c.x, c.y);
+      const h = u * liftHeight(c.lift, false, true);
+      for (const side of [-1, 1]) {
+        const line = curve(12, (k) => [
+          px + side * u * (0.8 + 0.26 * sin(pi * k)),
+          py - h * k - u * 0.36,
+        ]);
+        stroke(line, 0.078 * u, "#ffe4a5");
+      }
     } else if (c.lift) {
       const a = s.t + sub,
-        h = y - u * liftHeight(c.lift, c.twister);
+        h = y - u * liftHeight(c.lift, c.twister, c.uppercut);
       const squash =
         1 +
         0.16 *

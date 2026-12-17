@@ -20,7 +20,7 @@ Em todos os modos locais, cada bot sorteia seu próprio mago a cada partida. Ali
 
 - DPS · Red incendeia áreas, Dark concentra dano no vórtice, Wind separa a equipe adversária e Blood finaliza alvos marcados pelos básicos dos aliados.
 - Support · Blue empurra e cura na mesma linha, White sustenta com raio e escudo e Forest controla o espaço e cura no bosque.
-- Tank · Terra protege o time com a Couraça, Metal inicia com o salto e Ice divide a arena com controle de terreno.
+- Tank · Terra protege o time com a Couraça, Metal rebate disparos durante Reflexo e Ice divide a arena com controle de terreno.
 
 Rode `node trios.mjs` para comparar 36 composições em 1.260 partidas espelhando os lados. A simulação usa bots e não mede latência de rede.
 
@@ -39,9 +39,9 @@ Segure Tab para ver recargas dos outros gatos, estatísticas e detalhes das habi
 | Forest | Broto | Laço | Bosque vivo | Tempestade de cerejeiras |
 | Blood | Garra | Passo rubro | Caçada | Frenesi carmesim |
 | Ice | Bola de gelo | Lanças de gelo | Barreira de gelo | Nevasca |
-| Metal | Corte real | Escudo espelhado | Salto heroico | Valsa das lâminas |
+| Metal | Corte real | Égide Real | Reflexo | Valsa das lâminas |
 
-Com Metal e Vento, aperte E, mire e confirme com M1. M2 ou C cancela. Em Terra, E concede 48 de escudo e +30% de velocidade por 3 s. Aliados a até 16 m recebem 18 de escudo por 2,5 s. Chuva de pedras prepara por 0,75 s e solta cinco pedras. O primeiro dano à vida atordoa por 2 s. Em Sangue, E ativa Caçada imediatamente por 6 s (+20% de movimento, +25% de velocidade de ataque e 45% de roubo de vida). Para Abalo, Lua rubra ou Ciclone use Shift+E e confirme com M1. Nos demais gatos, toque E para a técnica ou segure por 0,22 s e solte para a área.
+Com Vento, aperte E, mire e confirme com M1. M2 ou C cancela. Em Terra, E concede 48 de escudo e +30% de velocidade por 3 s. Aliados a até 16 m recebem 18 de escudo por 2,5 s. Chuva de pedras prepara por 0,75 s e solta cinco pedras. O primeiro dano à vida atordoa por 2 s. Em Sangue, E ativa Caçada imediatamente por 6 s (+20% de movimento, +25% de velocidade de ataque e 45% de roubo de vida). Para Abalo, Lua rubra ou Ciclone use Shift+E e confirme com M1. Nos demais gatos, toque E para a técnica ou segure por 0,22 s e solte para a área.
 
 As habilidades de área alternativas são as seguintes.
 
@@ -59,7 +59,7 @@ Segure M1 e acompanhe o adversário com WASD. Os primeiros golpes que acertam à
 | Mago | Sequência | Preparação final | Empurrão final em campo aberto |
 | --- | --- | --- | --- |
 | Terra | Avanço, retorno e pancada vertical | 0,20 s | 3,6 m |
-| Metal | Dois cortes, estocada e varrida | 0,23 s | 2,65 m |
+| Metal | Dois cortes e um golpe ascendente | 0,23 s | 0 m |
 | Sangue | Garras contínuas de 8 de dano base, 4 por segundo ou 5 com Caçada | Sem finalizador | — |
 
 A recuperação do último golpe vale mesmo quando ele erra. Escudos que absorvem todo o dano do básico também evitam o empurrão. O espantalho fica parado para medir o dano.
@@ -75,7 +75,7 @@ A recuperação do último golpe vale mesmo quando ele erra. Escudos que absorve
 - **Forest** · Broto marca o alvo dos guardiões e cria uma flor curativa ao cruzar o bosque. Tempestade de cerejeiras — Por 7 s as cerejeiras florescem no mapa. Pétalas ferem rivais e curam aliados a cada segundo.
 - **Blood** · Passo rubro teleporta para as costas do rival a até 12 m e desacelera por 1,5 s. Frenesi carmesim busca em 360° até 13 m e drena vida em seis garradas. A rolagem quebra a perseguição.
 - **Ice** · Cerque o rival com a barreira. Três pulsos da mesma Nevasca congelam por 1,5 s. Nevasca — Tempestade de 10 m de raio na mira por 5 s. Cada terceiro pulso acertado congela por 1,5 s.
-- **Metal** · O escudo reflete em 360° por 2,4 s e recarrega em 10 s. Salte e use R para manter inimigos no giro. Valsa das lâminas — Espada encantada por 4 s. Cada corte que tira vida acumula sangramento até 8 vezes por atacante. Cada acúmulo causa 1 de dano por segundo. O efeito acaba 2 s após o último corte.
+- **Metal** · O terceiro M1 lança o alvo ao ar por 0,5 s. M2 absorve 36 de dano por até 3,2 s. E ativa Reflexo por 3 s e recarrega em 7 s. Só o M1 durante Reflexo rebate projéteis e tsunamis. R gira por 4 s. Cada corte que tira vida acumula sangramento até 8 vezes por atacante. Cada acúmulo causa 1 de dano por segundo. O efeito acaba 2 s após o último corte.
 
 ### Nona Vida
 

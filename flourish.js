@@ -257,7 +257,7 @@ function contactArt(cat, x, y, u, t, me) {
     }
     ctx.translate(cx, cy);
     ctx.globalAlpha = (1 - f) ** 0.72;
-    if (own) {
+    if (own && cat.impactKind !== "slash") {
       ctx.save();
       ctx.rotate(Math.PI / 4);
       for (let k = 0; k < 4; k++) {
@@ -280,7 +280,7 @@ function contactArt(cat, x, y, u, t, me) {
     const blade = cat.impactKind === "slash",
       claws = cat.impactKind === "claw",
       stone = cat.impactKind === "stone";
-    if (stone || cat.impactHeavy || cat.impactKind === "beam") {
+    if (stone || (cat.impactHeavy && !blade) || cat.impactKind === "beam") {
       ctx.beginPath();
       ctx.arc(0, 0, r * (0.28 + ease), 0, tau);
       ctx.strokeStyle = tone;
@@ -290,7 +290,11 @@ function contactArt(cat, x, y, u, t, me) {
       ctx.lineWidth = 2;
       ctx.stroke();
     }
-    for (let j = 0; j < (shock ? 4 : cat.impactHeavy ? 13 : 8); j++) {
+    for (
+      let j = 0;
+      j < (blade ? 5 : shock ? 4 : cat.impactHeavy ? 13 : 8);
+      j++
+    ) {
       const d = r * (0.28 + ease * (0.78 + (j % 3) * 0.24));
       ctx.save();
       ctx.rotate(j * 2.4 + 0.24 * f);
@@ -348,21 +352,44 @@ function contactArt(cat, x, y, u, t, me) {
       ctx.fill();
       ctx.restore();
     }
-    if (blade || claws) {
+    if (blade) {
+      ctx.save();
+      ctx.rotate(
+        cat.impactSwing === 3
+          ? -Math.PI / 2 - angle
+          : cat.impactSwing === 2
+            ? -0.84
+            : 0.84,
+      );
+      const span = r * (0.42 + 0.58 * ease);
+      ctx.scale(span, span);
+      ctx.beginPath();
+      ctx.moveTo(-1, 0);
+      ctx.lineTo(-0.03, -0.066);
+      ctx.lineTo(0.12, -0.32);
+      ctx.lineTo(0.19, -0.061);
+      ctx.lineTo(1.18, 0);
+      ctx.lineTo(0.19, 0.061);
+      ctx.lineTo(0.12, 0.32);
+      ctx.lineTo(-0.03, 0.066);
+      ctx.closePath();
+      ctx.fillStyle = "#fffbed";
+      ctx.strokeStyle = cat.impactSwing === 3 ? "#ec9d48" : "#5495b7";
+      ctx.lineWidth = 0.045;
+      ctx.stroke();
+      ctx.fill();
+      ctx.restore();
+    }
+    if (claws) {
       ctx.save();
       ctx.rotate((cat.impactSwing % 2 ? 1 : -1) * (0.7 + ease * 0.38));
       const span = r * (0.7 + ease * 0.87);
-      for (let j = claws ? -1 : 0; j <= (claws ? 1 : 0); j++) {
+      for (let j = -1; j <= 1; j++) {
         const h = j * r * 0.34 + (ease - 0.5) * r * 0.54;
         ctx.beginPath();
         ctx.moveTo(-span, h + r * 0.38);
         ctx.quadraticCurveTo(0, h - r * 0.76, span, h + 0.12 * r);
-        ctx.quadraticCurveTo(
-          0,
-          h - r * (claws ? 0.32 : 0.06),
-          -span,
-          h + r * 0.38,
-        );
+        ctx.quadraticCurveTo(0, h - r * 0.32, -span, h + r * 0.38);
         ctx.strokeStyle = ink;
         ctx.lineWidth = 6;
         ctx.stroke();
@@ -374,7 +401,7 @@ function contactArt(cat, x, y, u, t, me) {
       }
       ctx.restore();
     }
-    star(0, 0, r * 0.64 * (1 - f), "#fffff4");
+    if (!blade) star(0, 0, r * 0.64 * (1 - f), "#fffff4");
     ctx.restore();
     if (own) {
       ctx.save();
@@ -902,7 +929,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         1 +
           grabHeight(cat, sub) +
           leapHeight(cat.leap) +
-          (cat.lift ? liftHeight(cat.lift, cat.twister) : 0),
+          (cat.lift ? liftHeight(cat.lift, cat.twister, cat.uppercut) : 0),
       );
       contactArt(cat, x, y, u, s.showTick ?? s.t + sub, me);
       if (!cat.hp) continue;
@@ -998,7 +1025,9 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         ctx.lineTo(length - 0.56, 0.36);
         ctx.stroke();
         ctx.restore();
-      } else if (["leap", "aegis", "windride"].includes(magic.type)) {
+      } else if (
+        ["leap", "aegis", "windride", "reflect"].includes(magic.type)
+      ) {
         const dest = magic.type === "leap" ? leapPoint(c, ax, ay, s) : c;
         const [px, py] = screen(dest.x, dest.y);
         ctx.save();
