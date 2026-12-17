@@ -1197,7 +1197,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v72-" + code,
+  let id = "magicats-sam-v73-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   // Signalling is needed for new seats only. Keep established P2P matches
   // alive and never re-initialize the roster on a second server "open".
@@ -1951,7 +1951,7 @@ function hud(s, now, aimPoint) {
         "Seis ondas · Desvie dos raios",
         "Queda da Montanha",
         "Cerejeiras · Recarga +33% · Plantas 13 m",
-        "Frenesi · Seis cortes com dreno",
+        "Frenesi · Sete cortes com dreno",
         "Três acertos congelam por 1,5 s",
         "Constelação · Cinco cortes",
         "18 notas · Busque cobertura",
@@ -2726,7 +2726,7 @@ function loop() {
   let aimPoint;
   if (game && !finished) {
     renderedCats = view.cats;
-    track(view);
+    track(view, alpha);
     aimPoint = spellTarget();
     hud(view, now, aimPoint);
   }

@@ -13,6 +13,7 @@ import {
   twisterTicks,
   grabHeight,
   skyCuts,
+  staffPass,
   grabFrames,
   hookPull,
   throwPhase,
@@ -1887,23 +1888,34 @@ function setCity(active) {
     else tree(x, y + 0.18, size * 3.92, size !== 1.55, town);
   }
 }
-export function track(s) {
+export function track(s, sub = 0) {
   const c =
     s.mvp != null
       ? s.cats[s.mvp]
       : s.cats[follow].hp
         ? s.cats[follow]
         : s.cats.find((t) => t.hp) || s.cats[follow];
+  // Follow the apex only for the two participants, easing back before impact.
+  const bento = c.captive != null ? s.cats[c.captive] : c;
+  const phase =
+    bento.skin === 5 && bento.grabbing != null && !bento.tethered
+      ? T.MathUtils.clamp(
+          (s.t + sub - bento.grabStart - 6) / (grabFrames - 6),
+          0,
+          1,
+        )
+      : 0;
+  const pan = Math.sin(Math.PI * phase) ** 2 * 3.6;
   if (inTown) {
     camera.position.x = c.x * 0.97;
-    camera.position.z = 15 + c.y * 0.97;
+    camera.position.z = 15 + c.y * 0.97 - pan;
     camera.updateMatrixWorld();
     return;
   }
   const clamp = (x, k) => Math.max(-k, Math.min(x, k));
   camera.position.x = clamp(c.x * 0.94, Math.max(0, 43.95 - camera.right));
   camera.position.z =
-    15 + clamp(c.y * 0.94, Math.max(0, 43.45 - scale * 1.274));
+    15 + clamp(c.y * 0.94 - pan, Math.max(0, 43.45 - scale * 1.274));
   camera.updateMatrixWorld();
 }
 const actors = group(stage),
@@ -2625,6 +2637,14 @@ export function draw(s, time, sub = 0) {
           ((twisterTicks - c.lift) * Math.PI * 4) / twisterTicks;
         body.rotation.z += 0.45 * Math.sin((Math.PI * c.lift) / twisterTicks);
       }
+      if (c.staffAir && c.grabbing != null) {
+        const age = s.t + sub - c.grabStart;
+        const d = staffPass(c, s.cats[c.grabbing], age);
+        body.position.x = d.x;
+        body.position.z = d.z;
+        body.position.y += d.h;
+        body.rotation.z += 0.45 * d.sweep;
+      }
       if (c.aerial) {
         if (c.captive != null) {
           const owner = s.cats[c.captive];
@@ -2655,18 +2675,21 @@ export function draw(s, time, sub = 0) {
         const f = T.MathUtils.clamp((age - 10) / (grabFrames - 10), 0, 1);
         const arc = Math.sin(Math.PI * f);
         const windup = Math.sin(Math.PI * T.MathUtils.clamp(age / 10, 0, 1));
-        const spin = 2 * Math.PI * T.MathUtils.smoothstep(f, 0, 0.63);
+        const spin = 4 * Math.PI * T.MathUtils.smoothstep(f, 0, 0.89);
+        const flip = 2 * Math.PI * T.MathUtils.smoothstep(f, 0.22, 0.83);
+        body.position.y += 1.14 * (1 - Math.cos(flip));
         if (c.grabbing != null) {
           body.rotation.y = c.angle + spin;
           body.rotation.x =
             0.64 * windup -
             0.57 * arc +
             0.93 * T.MathUtils.smoothstep(f, 0.74, 1);
-          body.rotation.z = -0.29 * arc;
+          body.rotation.z = flip - 0.29 * arc;
           body.scale.y *= 1 - 0.23 * windup + 0.12 * Math.sin(f * Math.PI * 2);
         } else {
           body.rotation.y = s.cats[c.captive].angle + Math.PI + spin;
-          body.rotation.z = Math.PI * T.MathUtils.smoothstep(f, 0.19, 0.72);
+          body.rotation.z =
+            flip + Math.PI * T.MathUtils.smoothstep(f, 0.13, 0.42);
           body.rotation.x = 0.72 * arc + 0.36 * windup;
         }
       }

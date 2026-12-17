@@ -272,6 +272,32 @@ function play({ kind, pan, level, rank, c, enemy }) {
       );
       break;
     case "airCut": {
+      if (c.skin === 15) {
+        const note =
+          [294, 330, 392, 440, 523, 587, 659, 784, 880, 1046][c.airHits - 1] ??
+          440;
+        gesture(
+          15,
+          true,
+          c.airHits === 10 ? 0.36 : 0.15,
+          pan,
+          0.93 + note / 2400,
+        );
+        voice(
+          note * 1.08,
+          note,
+          c.airHits === 10 ? 0.27 : 0.074,
+          0.052,
+          "sine",
+          0,
+          pan,
+        );
+        break;
+      }
+      if (c.airHits === 5) {
+        voice(171, 48, 0.31, 0.19, "sine", 0, pan);
+        fire(18, 0.18, 0.88, 0.28);
+      }
       const hz = [440, 554, 659, 880, 1109][c.airHits - 1] ?? 440;
       voice(
         hz * 1.04,

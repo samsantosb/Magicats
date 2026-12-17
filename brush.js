@@ -2217,6 +2217,33 @@ export function paintMagic(ctx, s, e, u, sub) {
     return;
   }
   if (e.type === "rake" || (e.type === "crush" && e.swing === 3)) {
+    if (e.drainSeat != null) {
+      const owner = s.cats[e.drainSeat];
+      const [tx, ty] = screen(owner.x, owner.y, 1.4);
+      for (const side of [-1, 1]) {
+        const arc = curve(15, (k) => {
+          const p = f * (0.4 + 0.6 * k);
+          return [
+            x + (tx - x) * p + side * u * 0.77 * sin(pi * p),
+            y - u + (ty - y + u) * p - u * 1.33 * sin(pi * p),
+          ];
+        });
+        stroke(arc, u * 0.115 * (1 - f), "#a4084a");
+        stroke(arc, u * 0.053 * (1 - f), "#ff928c");
+        gleam(...arc.at(-1), u * 0.21 * (1 - f), t, "#ffcbac");
+      }
+      if (e.swing === 7) {
+        glow(x, y - u, u * 2.65 * (1 - f), "#ff0852");
+        for (const side of [-1, 1]) {
+          const cut = curve(14, (k) => [
+            x + side * (k - 0.5) * u * 3.2,
+            y - u + (k - 0.5) * u * 3.5,
+          ]);
+          stroke(cut, u * 0.41 * (1 - f), "#b7164a");
+          stroke(cut, u * 0.16 * (1 - f), paper);
+        }
+      }
+    }
     const slam = e.type === "crush";
     for (let j = 0; j < 3; j++) {
       const path = curve(34, (k) => {
@@ -3320,6 +3347,30 @@ function constellation(s, c, u, sub) {
     );
     if (bright > 0)
       gleam(...path.at(-1), u * bright * 0.71, age * 0.12, "#ffce62");
+  }
+  // Draw the light into the blade during the fourth cut, release on the fifth.
+  const charge = Math.max(0, Math.min(1, (age - 43) / 12));
+  if (charge) {
+    const blast = Math.max(0, (age - 55) / 14);
+    const energy = charge * (1 - blast);
+    glow(x, y, u * energy * 3.15, "#ffbd43");
+    for (let i = 0; i < 8; i++) {
+      const a = (i * pi) / 4 + 0.14 * charge;
+      const d = u * (0.52 + 2.83 * (1 - charge) + blast * 4.2);
+      gleam(x + d * cos(a), y + d * sin(a), energy * u * 0.34, a, "#ffd450");
+    }
+    if (age >= 55) {
+      for (const dir of [-1, 1]) {
+        const cut = curve(22, (k) => {
+          const q = (k - 0.5) * u * (7 + blast * 3);
+          return [x + q, y + dir * q * 0.71 - u * 0.42 * sin(k * pi)];
+        });
+        stroke(cut, energy * u * 0.67, "#0a4167ae");
+        stroke(cut, energy * u * 0.41, dir === 1 ? "#ffaf35" : "#62d6ff");
+        stroke(cut, energy * u * 0.18, paper);
+      }
+      gleam(x, y - 0.4 * u, energy * u * 1.15, age * 0.07, "#ffba52");
+    }
   }
   if (age >= 55) {
     const p = (age - 55) / 14;

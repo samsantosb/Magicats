@@ -1895,7 +1895,7 @@ test("Broto creates one healing flower through its own trees", () => {
   advanceDuel(s, 8);
   assert.equal(s.effects.filter((e) => e.type === "flower").length, 1);
 });
-test("Blood rush chains six contacts or misses entirely", () => {
+test("Blood rush chains seven contacts or misses entirely", () => {
   for (const miss of [true, false]) {
     const s = arenaDuel(7),
       [c, t] = s.cats;
@@ -1904,7 +1904,7 @@ test("Blood rush chains six contacts or misses entirely", () => {
     else t.x = -7;
     step(s, [[0, 0, 6, 0, 10], idle]);
     advanceDuel(s, 85);
-    assert.equal(t.hits, miss ? 0 : 6);
+    assert.equal(t.hits, miss ? 0 : 7);
     assert.equal(c.hp > c.max - 60, !miss);
     assert.ok(!c.form);
   }
@@ -2529,7 +2529,7 @@ test("Blood assisted R catches lateral movement but respects dodge and cover", (
         [0, 0, 10, 0, n ? 0 : 10],
         [0, 1, 0, 1, kind === "roll" && n === 6 ? rollCode : 0],
       ]);
-    assert.equal(t.hits, kind === "run" ? 6 : 0, kind);
+    assert.equal(t.hits, kind === "run" ? 7 : 0, kind);
   }
 });
 test("Forest guardians telegraph, alternate and fight beyond the grove", () => {
@@ -4217,18 +4217,53 @@ test("3v3 rollback replays a late dash beyond the old radius", () => {
   assert.ok(direct.cats[0].x > 51);
   assert.deepEqual(net.s, direct);
 });
-test("Bento rises over eight metres and slams on frame 51 only", () => {
+test("Bento rises over ten metres and slams on frame 51 only", () => {
   const s = arenaDuel(5),
     [c, t] = s.cats;
   t.x = 0;
   step(s, [[0, 0, 3, 0, 10], idle]);
   const hp = t.hp;
   advanceDuel(s, 33);
-  assert.ok(grabHeight(c) > 8 && grabHeight(t) > 9.6);
+  assert.ok(grabHeight(c) > 10.5 && grabHeight(t) > 12);
   advanceDuel(s, 17);
   assert.equal(t.hp, hp);
   assert.ok(grabHeight(c) > 0 && grabHeight(c) < 2);
   advanceDuel(s, 1);
   assert.ok(t.hp < hp && t.stun >= 35);
   assert.equal(grabHeight(c) + grabHeight(t), 0);
+});
+import { staffPass, staffCuts } from "./sim.js";
+test("Sakat's shadow passes cross the target on every hit and return to the original seat", () => {
+  const c = { x: 1, y: 2 },
+    t = { x: 2.32, y: 2 };
+  for (const frame of staffCuts) {
+    const d = staffPass(c, t, frame);
+    assert.ok(Math.abs(c.x + d.x - t.x) < 1e-6);
+    assert.ok(
+      staffPass(c, t, frame - 3).sweep * staffPass(c, t, frame + 3).sweep < 0,
+    );
+  }
+  const d = staffPass(c, t, staffCuts.at(-1) + 10);
+  assert.equal(Math.hypot(d.x, d.z, d.h), 0);
+});
+test("Frenzy adds one contact over 72 frames and drains on the finisher", () => {
+  const s = arenaDuel(7),
+    [c, t] = s.cats;
+  c.hp -= 100;
+  const hits = [];
+  step(s, [[0, 0, 6, 0, 10], idle]);
+  for (let frame = 0; frame < 96; frame++) {
+    const before = t.hits,
+      hp = c.hp;
+    step(s, [idle, idle]);
+    if (t.hits > before) {
+      hits.push(frame);
+      assert.ok(c.hp > hp);
+    }
+  }
+  assert.deepEqual(
+    hits.map((n) => n - hits[0]),
+    [0, 12, 24, 36, 48, 60, 72],
+  );
+  assert.ok(!c.form && !c.frenzy);
 });

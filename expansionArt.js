@@ -1,6 +1,8 @@
 import {
   yinRange,
   grabHeight,
+  staffPass,
+  staffCuts,
   potionColors,
   spraying,
   echoPoint,
@@ -43,6 +45,58 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
     g.strokeStyle = col;
     g.lineWidth = w;
     g.stroke();
+  }
+  // Painted curls have a shaded belly and a sunlit lip. Keep the core clear.
+  function duneCurl(x, y, size, angle, alpha) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(angle);
+    g.scale(size, size);
+    g.globalAlpha *= alpha;
+    g.beginPath();
+    g.moveTo(-1.8, 0.21);
+    g.bezierCurveTo(-0.6, 0.33, -0.61, -0.8, 0.29, -0.69);
+    g.bezierCurveTo(1.18, -0.61, 1.28, 0.31, 0.44, 0.48);
+    g.quadraticCurveTo(-0.27, 0.61, -1.8, 0.21);
+    g.fillStyle = "#b16037";
+    g.fill();
+    g.beginPath();
+    g.moveTo(-1.8, 0.21);
+    g.bezierCurveTo(-0.59, 0.04, -0.61, -0.89, 0.36, -0.72);
+    g.bezierCurveTo(1.19, -0.58, 0.95, 0.46, 0.26, 0.28);
+    g.bezierCurveTo(-0.16, 0.18, 0.02, -0.33, 0.44, -0.19);
+    g.quadraticCurveTo(0.17, -0.52, -0.23, -0.1);
+    g.quadraticCurveTo(-0.61, 0.36, -1.8, 0.21);
+    g.fillStyle = "#edab56";
+    g.fill();
+    g.strokeStyle = honey;
+    g.lineWidth = 0.055;
+    g.stroke();
+    g.restore();
+  }
+  function simoom(radius, phase, force) {
+    for (let j = 0; j < 3; j++) {
+      const a = phase + (j * tau) / 3;
+      for (let i = 0; i < 23; i++) {
+        const q = i / 22,
+          theta = a - q * 2.65,
+          d = radius * (0.57 + 0.44 * q);
+        const dx = cos(theta) * d,
+          dy = sy * sin(theta) * d - (1 - q) * 2.53 * force;
+        const rot = Math.atan2(sy * cos(theta), -sin(theta));
+        const size = (0.1 + 0.47 * (1 - q)) * force;
+        oval(dx, dy, size * 1.55, size * 0.65, "#c679323d", 0, rot);
+        oval(dx, dy - 0.23 * size, size * 1.14, 0.043, honey, 0, rot);
+        oval(
+          dx + 0.29 * sin(i * 32),
+          dy - 0.28 * cos(i * 16),
+          0.071,
+          0.046,
+          i % 2 ? milk : ochre,
+        );
+        if (i % 9 === 0) duneCurl(dx, dy, size * 1.36, rot, 0.72);
+      }
+    }
   }
   // The fish lead with the head. Each joint follows the bend of the pond
   // with a delayed lateral stroke, all sampled from the rollback clock.
@@ -501,6 +555,19 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
           0.25 * (1 - q) + 0.02,
         );
         dust(r * 1.36, q, col);
+        if (k === "sandBurst") {
+          for (let j = 0; j < 16; j++) {
+            const a = (j * tau) / 16 + 0.21 * q,
+              d = r * (0.18 + 0.89 * Math.sqrt(q));
+            duneCurl(
+              cos(a) * d,
+              sy * sin(a) * d - 1.31 * sin(PI * q),
+              (0.64 + 0.21 * sin(j * 31)) * Math.sin(PI * Math.sqrt(q)),
+              a + 0.39,
+              0.91,
+            );
+          }
+        }
       });
     if (k === "bomb" && age < 30) {
       const q = age / 30;
@@ -556,6 +623,9 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
         g.globalAlpha = e.lockAt ? 0.42 : 1;
         dial(r, honey);
         stream(r, t * 5, honey, 1);
+        if (k === "sandstorm" || (k === "sandMeteor" && !e.lockAt)) {
+          simoom(r, now * 0.066, k === "sandstorm" ? 0.64 : 0.34);
+        }
         if (k === "sandstorm")
           for (let j = 0; j < 50; j++) {
             const a = t * 3 + j * 2.4,
@@ -576,41 +646,74 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
           n = now - e.lockAt,
           q = Math.min(1, Math.max(0, (n - 76) / 22)),
           size = 0.22 + 2.54 * Math.min(1, n / 67);
-        local(
-          ...screen(
-            e.fromX + (b.x - e.fromX) * q,
-            e.fromY + (b.y - e.fromY) * q,
-            5.9 - 4.9 * q + 2.3 * sin(PI * q),
-          ),
-          () => {
-            g.scale(size, size);
-            const fill = g.createRadialGradient(-0.4, -0.55, 0.01, 0, 0, 1);
-            for (const [p, color] of [
-              [0, milk],
-              [0.42, honey],
-              [0.79, "#dd8c38"],
-              [1, "#9c4230"],
-            ])
-              fill.addColorStop(p, color);
-            oval(0, 0, 1, 1, fill);
-            oval(0, 0, 1, 1, honey, 0.046);
-            for (let j = 0; j < 9; j++) {
-              const a = t * 3 + j * 0.72;
-              oval(
-                0,
-                (j - 4) * 0.13,
-                1.08 - 0.018 * (j - 4) ** 2,
-                0.24,
-                j % 3 ? honey : milk,
-                0.03,
-                -0.38,
-                a,
-                a + 4,
-              );
-            }
-            dust(1.6, 0.64, honey);
-          },
+        const center = screen(
+          e.fromX + (b.x - e.fromX) * q,
+          e.fromY + (b.y - e.fromY) * q,
+          5.9 - 4.9 * q + 2.3 * sin(PI * q),
         );
+        const ground = screen(b.x, b.y);
+        local(...ground, () => {
+          simoom(r * (0.97 - 0.55 * q), n * 0.105, Math.min(1, 0.5 + n / 28));
+          // Sand streams drawn into the sun above Duna's paws.
+          const dx = (center[0] - ground[0]) / u,
+            dy = (center[1] - ground[1]) / u;
+          for (let j = 0; j < 3; j++) {
+            const strand = [];
+            for (let i = 0; i <= 32; i++) {
+              const p = i / 32,
+                theta = (j * tau) / 3 + p * 2.2 + n * 0.065,
+                d = (1 - p) ** 2 * r * 0.54;
+              const px = dx * p + d * cos(theta),
+                py =
+                  dy * p + sy * d * sin(theta) - (1.4 + j * 0.47) * sin(PI * p);
+              strand.push([px, py]);
+              if (i % 4 === 0)
+                oval(px, py - 0.25 * sin(i + n * 0.23), 0.09, 0.059, milk);
+            }
+            line(strand, "#c0773b40", 0.2);
+            line(strand, "#ffe3a2c4", 0.057);
+          }
+        });
+        local(...center, () => {
+          for (let i = 0; i < 8; i++) {
+            const a = (i * tau) / 8 + n * 0.042;
+            duneCurl(
+              cos(a) * size,
+              sin(a) * size,
+              0.28 * size,
+              a + PI / 2,
+              0.8,
+            );
+          }
+        });
+        local(...center, () => {
+          g.scale(size, size);
+          const fill = g.createRadialGradient(-0.4, -0.55, 0.01, 0, 0, 1);
+          for (const [p, color] of [
+            [0, milk],
+            [0.42, honey],
+            [0.79, "#dd8c38"],
+            [1, "#9c4230"],
+          ])
+            fill.addColorStop(p, color);
+          oval(0, 0, 1, 1, fill);
+          oval(0, 0, 1, 1, honey, 0.046);
+          for (let j = 0; j < 9; j++) {
+            const a = t * 3 + j * 0.72;
+            oval(
+              0,
+              (j - 4) * 0.13,
+              1.08 - 0.018 * (j - 4) ** 2,
+              0.24,
+              j % 3 ? honey : milk,
+              0.03,
+              -0.38,
+              a,
+              a + 4,
+            );
+          }
+          dust(1.6, 0.64, honey);
+        });
       }
     }
   }
@@ -653,7 +756,68 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
       const flying = c.staffAir && c.grabbing != null,
         age = now - c.castTick;
       if (flying || (c.action === "staff" && age >= 0 && age < 11)) {
-        local(...screen(c.x, c.y, grabHeight(c, sub) + 1.05), () => {
+        const elapsed = now - c.grabStart;
+        const victim = s.cats[c.grabbing];
+        const point = (delay) => {
+          const d = staffPass(c, victim, elapsed - delay);
+          return screen(
+            c.x + d.x,
+            c.y + d.z,
+            grabHeight(c, sub - delay) + 1.05 + d.h,
+          );
+        };
+        if (flying && elapsed > 12 && elapsed < staffCuts.at(-1) + 6) {
+          const ink = "#162238";
+          for (let j = 3; j >= 1; j--) {
+            const [px, py] = point(j * 1.34),
+              [nx, ny] = point((j - 1) * 1.34);
+            local(px, py, () => {
+              g.globalAlpha *= 0.64 - j * 0.14;
+              const dx = (nx - px) / u,
+                dy = (ny - py) / u;
+              line(
+                [
+                  [0, 0],
+                  [dx, dy],
+                ],
+                ink,
+                0.58,
+              );
+              line(
+                [
+                  [0, -0.08],
+                  [dx, dy - 0.08],
+                ],
+                jade,
+                0.075,
+              );
+              g.rotate(dx * 0.18);
+              oval(0, 0.25, 0.42, 0.59, ink);
+              oval(0, -0.22, 0.56, 0.46, ink);
+              g.fillStyle = ink;
+              g.beginPath();
+              g.moveTo(-0.96, -0.35);
+              g.lineTo(0, -1.1);
+              g.lineTo(0.96, -0.35);
+              g.fill();
+              oval(0, -0.35, 0.98, 0.17, ink);
+              for (const side of [-1, 1])
+                oval(0.19 * side, -0.11, 0.095, 0.038, jade);
+              line(
+                [
+                  [-0.84, 0.88],
+                  [0.94, -0.36],
+                ],
+                honey,
+                0.066,
+              );
+            });
+          }
+        }
+        const anchor = flying
+          ? point(0)
+          : screen(c.x, c.y, grabHeight(c, sub) + 1.05);
+        local(...anchor, () => {
           const a = flying ? ((now - c.grabStart - 11.5) * tau) / 9 : age / 11;
           g.scale(1, sy);
           g.rotate(flying ? a : PI / 2 - c.angle);

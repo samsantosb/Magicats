@@ -936,9 +936,9 @@ export const ultimates = [
   [
     "Frenesi carmesim",
     29,
-    "Persegue um rival em até 13 m em qualquer direção. Gruda nele e drena vida com seis garradas. Esquiva ou cobertura quebra a perseguição.",
+    "Persegue um rival em até 13 m em qualquer direção. Gruda nele e drena vida com sete garradas em 1,2 s. Esquiva ou cobertura quebra a perseguição.",
     "#ff5472",
-    84,
+    96,
   ],
   [
     "Nevasca",
@@ -992,7 +992,7 @@ export const ultimates = [
   [
     "Dez voltas do céu",
     34,
-    "Avance até 12 m rumo ao rival mais perto do cursor. Ao alcançar, erga-o e acerte dez giros no ar. Superarmadura, mas ambos recebem dano. Encerra a esquiva.",
+    "Avance até 12 m rumo ao rival mais perto do cursor. Ao alcançar, erga-o e acerte dez golpes entre sombras no ar. Superarmadura, mas ambos recebem dano. Encerra a esquiva.",
     "#ffe39c",
     0,
   ],
@@ -1271,7 +1271,7 @@ export function grabHeight(c, sub = 0) {
   const f = Math.min(1, Math.max(0, (age - 10) / (grabFrames - 10)));
   return (
     // Mountain Drop: spring up, hang for the turn, then accelerate down.
-    8.2 * (f < 0.57 ? 1 - (1 - f / 0.57) ** 2 : 1 - ((f - 0.57) / 0.43) ** 3) +
+    10.6 * (f < 0.57 ? 1 - (1 - f / 0.57) ** 2 : 1 - ((f - 0.57) / 0.43) ** 3) +
     (c.captive != null
       ? 1.65 * Math.min(1, age / 10, Math.max(0, (1 - f) * 5))
       : 0)
@@ -1574,6 +1574,21 @@ function canMarkArea(s, c, t, d) {
 export const yinRange = 4,
   staffRange = 12;
 export const staffCuts = Array.from({ length: 10 }, (_, i) => 16 + i * 9);
+// Visual feints around the opponent. Never move the vulnerable ground hitbox.
+export function staffPass(c, target, age) {
+  const phase = (age - staffCuts[0]) / 9;
+  const strength = Math.min(
+    1,
+    Math.max(0, (age - 10) / 5),
+    Math.max(0, (staffCuts.at(-1) + 7 - age) / 5),
+  );
+  const sweep = Math.tanh(2.25 * Math.sin(Math.PI * phase));
+  const x = (target.x - c.x + 2.18 * sweep) * strength;
+  const z = (target.y - c.y) * strength;
+  const h =
+    (0.68 + 1.32 * sweep * Math.cos((Math.PI * phase) / 2 - 0.8)) * strength;
+  return { x, z, h, sweep };
+}
 function yinPulse(s, c) {
   let drained = 0;
   for (const t of s.cats) {
@@ -3789,7 +3804,7 @@ function bloodRush(s, c) {
     if (t) {
       c.hunt = 0;
       c.prey = t.seat;
-      c.frenzy = 61;
+      c.frenzy = 73;
       if (!superArmor(t)) stunTarget(t, 3);
       signal(c, "Frenesi");
     } else if (!c.hunt || travel < d - 0.001) {
@@ -3817,7 +3832,11 @@ function bloodRush(s, c) {
     if (last) displace(c, t, 12, 2.2);
     else stunTarget(t, 13);
     effect(s, t, { ids: [9], color: colors[9] }, "rake", last ? 2.8 : 1.8, 14);
-    s.effects.at(-1).angle = c.angle + (c.frenzy % 24 ? 1 : -1) * 0.75;
+    Object.assign(s.effects.at(-1), {
+      angle: c.angle + (c.frenzy % 24 ? 1 : -1) * 0.75,
+      swing: 7 - c.frenzy / 12,
+      drainSeat: c.seat,
+    });
     if (last) {
       c.form = 0;
       c.cd = c.recovery = 14;
