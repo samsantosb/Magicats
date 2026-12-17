@@ -1634,7 +1634,7 @@ export const kits = [
       "Bola de neve",
       6,
       0,
-      "Persegue até acertar e dobra de tamanho em 6 s. Destrói projéteis, atordoa por 0,7 s, desacelera por 2,5 s e reduz a defesa em 30% por 4 s.",
+      "Persegue até acertar e dobra de tamanho em 6 s. Destrói projéteis, reduz a velocidade em 65% por 2,5 s e reduz a defesa em 30% por 4 s.",
     ],
   ],
   [
@@ -1756,7 +1756,7 @@ export function arenaSpell(id, code) {
         ...p,
         type: "snowball",
         ids: [0],
-        damage: 12,
+        damage: 10,
         range: radius * 2,
       };
   }
@@ -2128,12 +2128,13 @@ function hit(c, t, p) {
   );
   if (p.finisher && c.skin === 1 && t.burn) damage += 3;
   if (t.guard && t.resist.some(has)) damage = Math.ceil(damage / 2);
+  const snowball = p.type === "snowball";
   const reaction =
     t.freeze && has(6)
       ? "Estilhaço"
       : t.wet && has(1)
         ? "Condução"
-        : t.wet && has(0)
+        : t.wet && has(0) && !snowball
           ? "Congelamento"
           : t.wet && has(6)
             ? "Lama"
@@ -2163,7 +2164,7 @@ function hit(c, t, p) {
   if (c.fixed && c.skin === 0 && has(7))
     t.slow = Math.max(t.slow, p.basic ? 20 : 45);
   if (has(0)) {
-    if (t.wet) {
+    if (t.wet && !snowball) {
       t.freeze = t.skin === (c.fixed ? 8 : 0) ? 22 : 44;
       t.wet = 0;
     }
@@ -2181,7 +2182,7 @@ function hit(c, t, p) {
   if (has(6)) t.slow = Math.max(t.slow, p.basic ? 26 : 48);
   if (has(5) && !p.petals) t.slow = Math.max(t.slow, p.basic ? 22 : 112);
   if (has(3)) {
-    t.freeze = t.slow = 0;
+    t.freeze = t.slow = t.heavySlow = 0;
     if (!t.wet && !has(7)) {
       // A volley must not restart the first burn tick on every lance.
       if (p.type !== "lances" || !t.burn) t.burn = 90;
@@ -2274,14 +2275,14 @@ function hit(c, t, p) {
   ) {
     c.linkUntil = c.tick + 48;
   }
-  if (dealt && t.fixed && !t.poise && !p.petals) {
+  if (dealt && t.fixed && !t.poise && !p.petals && !snowball) {
     t.stun = Math.max(
       t.stun || 0,
       p.line || p.guided ? 5 : p.finisher ? 12 : p.basic ? 8 : 9,
     );
     t.poise = 43;
   }
-  if (dealt && !superArmor(t)) {
+  if (dealt && !superArmor(t) && !snowball) {
     if (t.channelEnd) interruptLances(t);
     if (t.windup) {
       t.windup = t.casting = 0;
@@ -2860,7 +2861,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
     c.wind = 78;
     c.windAngle = c.angle;
     c.swept = 0;
-    c.slow = 0;
+    c.slow = c.heavySlow = 0;
     return;
   }
   if (p.type === "moon") {
@@ -2998,7 +2999,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
   }
   if (p.type === "veil") {
     c.burn = 0;
-    c.slow = 0;
+    c.slow = c.heavySlow = 0;
     c.guard = 6 + 4 * n;
     c.resist = [3];
     c.ward = 120;
@@ -3041,7 +3042,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
     c.guardCap = c.guard;
     if (c.skin === 8) {
       if (!c.fixed) c.guard += 6;
-      c.slow = 0;
+      c.slow = c.heavySlow = 0;
     }
     c.ward = 150;
     c.wardColor = colors[p.ids.find((id) => id !== 6) ?? 6];
@@ -3460,7 +3461,7 @@ function recoverEcho(s, c) {
   if (d > 1.3 || clearDistance(s, c, Math.atan2(x, y), d) < d) return;
   c.echo = 0;
   c.slots[2].lock = 0;
-  c.burn = c.slow = c.confuse = c.wet = 0;
+  c.burn = c.slow = c.heavySlow = c.confuse = c.wet = 0;
   c.flare = 25;
   signal(c, "Renovo");
 }
@@ -3791,6 +3792,7 @@ export function step(s, inputs) {
       "cd",
       "hit",
       "slow",
+      "heavySlow",
       "confuse",
       "clarity",
       "wet",
@@ -3965,13 +3967,15 @@ export function step(s, inputs) {
         (c.fury ? 1.2 : c.haste ? 1.18 : 1) *
         (c.buff === 4 ? 1.25 : 1) *
         (c.skin === 4 && c.proc ? 1.25 : 1) *
-        (c.slow
-          ? pounceRange[c.skin]
-            ? 0.14
-            : c.instinct
-              ? 0.125
-              : 0.088
-          : 0.17)) /
+        (c.heavySlow
+          ? 0.17 * 0.35
+          : c.slow
+            ? pounceRange[c.skin]
+              ? 0.14
+              : c.instinct
+                ? 0.125
+                : 0.088
+            : 0.17)) /
       Math.max(1, Math.hypot(x, y));
     c.moving = !!(x || y);
     if (c.dodge || c.push || c.snare) {
@@ -4594,10 +4598,10 @@ export function step(s, inputs) {
       const before = target.hits;
       hit(c, target, p);
       if (p.type === "snowball" && target.hits > before) {
-        target.stun = Math.max(target.stun || 0, 42);
+        target.heavySlow = 150;
         target.slow = Math.max(target.slow || 0, 150);
         target.brittle = 240;
-        signal(target, "Defesa −30%");
+        signal(target, "Vel. −65% · Defesa −30%");
         effect(s, p, p, "iceburst", p.size + 1.48, 23);
       }
       if (p.type === "tornado" && target.hits > before && !target.lift) {

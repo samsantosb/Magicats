@@ -1391,7 +1391,7 @@ test("Snowball wins projectile clashes in both seat orders and weakens the victi
     );
     assert.ok(s.effects.some((e) => e.type === "clash"));
     advanceDuel(s, 38);
-    assert.ok(t.stun && t.slow && t.brittle);
+    assert.ok(!t.stun && t.heavySlow && t.brittle);
     assert.equal(c.taken, 0);
     advanceDuel(s, 240);
     assert.equal(t.brittle, 0);
@@ -3145,4 +3145,25 @@ test("Metal reflects the growing ball back to Ice without resetting growth", () 
   advanceDuel(s, 36);
   assert.equal(c.hits, 1);
   assert.equal(t.hits, 0);
+});
+
+test("Snowball slows even wet opponents without stunning or stopping movement", () => {
+  const s = arenaDuel(8),
+    t = s.cats[1];
+  const move = [0, 1, 0, 1, 0];
+  const y = t.y;
+  step(s, [idle, move]);
+  const stride = t.y - y;
+  t.wet = 120;
+  fireSlot(s, 2);
+  assert.equal(s.shots[0].damage, 10);
+  for (let i = 0; i < 60 && !t.hits; i++) step(s, [idle, idle]);
+  assert.equal(t.heavySlow, 150);
+  assert.ok(!t.stun && !t.freeze && !t.poise);
+  const startY = t.y;
+  step(s, [idle, move]);
+  assert.ok(Math.abs(t.y - startY - stride * 0.35) < 1e-6);
+  advanceDuel(s, 149);
+  assert.equal(t.heavySlow, 0);
+  assert.ok(t.brittle);
 });
