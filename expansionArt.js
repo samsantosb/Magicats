@@ -10,7 +10,8 @@ const honey = "#ffdc87",
   milk = "#fff9d5",
   ochre = "#bb6138",
   ice = "#85efff";
-export function drawNew(g, s, u, t, sub, screen) {
+export function drawNew(g, s, u, t, sub, screen, timeSource) {
+  let echoMask = 0;
   const sy = (screen(0, 1)[1] - screen(0, 0)[1]) / u,
     now = s.t + sub;
   function local(x, y, draw) {
@@ -141,28 +142,109 @@ export function drawNew(g, s, u, t, sub, screen) {
       f = Math.min(1, age / e.total),
       at = screen(e.x, e.y, 0);
     if (e.line && e.ids?.[0] === 13) {
+      const echo = k === "echoRay",
+        bit = 1 << e.owner;
+      // Echoes are emitted in pairs, left then right, for each caster.
+      const side = echo ? (echoMask & bit ? 1 : -1) : 0;
+      if (echo) echoMask ^= bit;
       const [x, y] = screen(e.x, e.y, 1),
-        [xx, yy] = screen(e.x + r * sin(e.angle), e.y + r * cos(e.angle), 1);
+        [xx, yy] = screen(e.x + r * sin(e.angle), e.y + r * cos(e.angle), 1),
+        [sx, sy] = timeSource(e.owner, side) ?? [x, y],
+        angle = Math.atan2(yy - y, xx - x),
+        dx = (sx - x) / u,
+        dy = (sy - y) / u,
+        ox = dx * cos(angle) + dy * sin(angle),
+        oy = dy * cos(angle) - dx * sin(angle),
+        d = Math.hypot(xx - x, yy - y) / u;
+      if (d < 0.15) continue;
       local(x, y, () => {
-        const d = Math.hypot(xx - x, yy - y) / u;
-        g.rotate(Math.atan2(yy - y, xx - x));
-        g.globalAlpha = (k === "beam" ? 1 : 0.68) * Math.min(1, e.life / 3);
-        for (const [w, col] of [
-          [0.9, "#1847d888"],
-          [0.5, "#249fff"],
-          [0.24, ice],
-          [0.105, milk],
-        ])
+        g.rotate(angle);
+        const weight = echo ? 0.58 : 1,
+          phase = now * 0.095 + side * 1.8,
+          join = Math.min(d, Math.max(2.6, ox + 1.45)),
+          steady = s.cats[e.owner]?.rayHeld && s.cats[e.owner]?.hp;
+        g.globalAlpha =
+          (echo ? 0.69 : 1) * (steady ? 1 : Math.min(1, e.life / 4));
+        // The first few metres curve from the animated hourglass to the combat line.
+        g.beginPath();
+        g.moveTo(ox, oy);
+        g.bezierCurveTo(ox + (join - ox) * 0.42, oy, join - 0.65, 0, join, 0);
+        g.lineTo(d, 0);
+        for (const [width, color] of [
+          [1.05, "#465cdd38"],
+          [0.66, "#1351bd88"],
+          [0.43, "#1d91ef"],
+          [0.29, "#59efff"],
+          [0.136, "#f1ffff"],
+        ]) {
+          g.lineWidth = width * weight * (1 + 0.042 * sin(phase * 2));
+          g.strokeStyle = color;
+          g.stroke();
+        }
+        const end = Math.min(d, Math.hypot(innerWidth, innerHeight) / u + 6);
+        for (const sign of [-1, 1]) {
+          g.beginPath();
+          g.moveTo(ox, oy);
+          g.bezierCurveTo(
+            ox + 0.55,
+            oy + sign * 0.52 * weight,
+            join - 0.9,
+            sign * 0.23 * weight,
+            join,
+            0,
+          );
+          for (let a = join + 0.18; a < end; a += 0.18)
+            g.lineTo(
+              a,
+              sign *
+                weight *
+                0.31 *
+                sin((a - join) * 1.55 - phase) *
+                Math.min(1, a - join),
+            );
+          g.strokeStyle = sign > 0 ? "#e0ffffaa" : "#85dfffcc";
+          g.lineWidth = 0.041;
+          g.stroke();
+        }
+        for (let j = 0; j < 3; j++) {
+          for (
+            let a = join + ((now * 0.16 + j * 2.4) % 7.2);
+            a < end;
+            a += 7.2
+          ) {
+            const h = weight * (j === 1 ? -0.32 : 0.33) * sin(a * 0.8 + phase);
+            oval(a, h, 0.28, 0.044, j === 1 ? honey : milk);
+            if (j === 1) oval(a, h, 0.035, 0.14, milk);
+          }
+        }
+        g.translate(ox, oy);
+        g.scale(weight, weight);
+        const glow = g.createRadialGradient(0, 0, 0, 0, 0, 1.12);
+        glow.addColorStop(0, "#faffff");
+        glow.addColorStop(0.26, "#72faffce");
+        glow.addColorStop(1, "#18a8ff00");
+        oval(0, 0, 1.12, 1.12, glow);
+        g.save();
+        g.scale(0.57, 1);
+        g.rotate(phase * 0.37);
+        oval(0, 0, 0.68, 0.68, "#244c9ba1", 0.086);
+        oval(0, 0, 0.68, 0.68, honey, 0.039);
+        oval(0, 0, 0.51, 0.51, ice, 0.046, 0, 0, PI * 1.44);
+        for (let i = 0; i < 12; i++) {
+          g.rotate(PI / 6);
           line(
             [
-              [0, 0],
-              [d, 0],
+              [0, 0.7],
+              [0, i % 3 ? 0.76 : 0.89],
             ],
-            col,
-            w,
+            i % 3 ? milk : honey,
+            i % 3 ? 0.035 : 0.073,
           );
-        for (let i = (now * 0.19) % 2.8; i < d; i += 2.8)
-          oval(i, 0, 0.14, 0.46, milk, 0.05, -0.34);
+        }
+        g.restore();
+        oval(0, 0, 0.178, 0.178, "white");
+        oval(0, 0, 0.67, 0.051, milk);
+        oval(0, 0, 0.04, 0.46, milk);
       });
       continue;
     }

@@ -51,7 +51,7 @@ import {
 } from "./sim";
 import { incomingShot } from "./awareness.js";
 
-import { screen } from "./art";
+import { screen, timeSource } from "./art";
 const layer = document.createElement("canvas"),
   ctx = layer.getContext("2d");
 layer.id = "particles";
@@ -1064,7 +1064,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
     }
     for (const p of s.shots) if (p.type !== "flask") projectile(ctx, p, u, t);
     accents(ctx, s, u, sub);
-    drawNew(ctx, s, u, t, sub, screen);
+    drawNew(ctx, s, u, t, sub, screen, timeSource);
     edgeWarnings(s, me);
     for (const cat of s.cats) {
       const [x, y] = screen(

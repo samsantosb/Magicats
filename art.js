@@ -1279,6 +1279,7 @@ function cat(g, id, kind = 0) {
     decorate("#ffeeac", 0, 0.405, 0.53, 0.02, 0.1, 0.018);
     decorate("#ffeeac", 0.061, 0.303, 0.532, 0.08, 0.022, 0.02).rotation.z =
       -0.4;
+    g.userData.hourglass = rod;
     disc(rod, trim, 0, 0.048, 1.83);
     for (const k of [-1, 1]) {
       disc(rod, trim, 0.82 + k * 0.29, 0.235, 0.05);
@@ -2108,6 +2109,14 @@ export function screen(x, y, h = 0) {
   const a = projected.set(x, h, y).project(camera);
   return [((a.x + 1) * innerWidth) / 2, ((1 - a.y) * innerHeight) / 2];
 }
+const tip = new T.Vector3();
+export function timeSource(seat, side) {
+  const a = actors.children[seat];
+  const body = side ? a?.userData.echoes?.[side < 0 ? 0 : 1] : a?.children[0];
+  if (!a?.visible || !body?.visible || !body.userData.hourglass) return;
+  body.userData.hourglass.localToWorld(tip.set(0, 0.82, 0));
+  return screen(tip.x, tip.z, tip.y);
+}
 let previous = 0;
 export function draw(s, time, sub = 0) {
   const blend = 1 - Math.exp(-28 * Math.max(0, time - previous));
@@ -2298,10 +2307,16 @@ export function draw(s, time, sub = 0) {
             Math.cos(age * 0.32) *
             Math.pow(1 - age / 16, 2)
           : 0;
+      // Keep a single channel pose across the twelve-frame damage pulses.
+      const castingTimeRay =
+        c.skin === 13 && c.action === "beam" && c.casting > 0;
+      const channelPose = castingTimeRay
+        ? 10 + 1.1 * Math.sin(time * 5)
+        : castPose;
       body.userData.animate(
         time + i,
         a.userData.run,
-        c.sandCast ? 10 : castPose,
+        c.sandCast ? 10 : channelPose,
         kick,
       );
       if (body.userData.cannon) {
@@ -2316,7 +2331,7 @@ export function draw(s, time, sub = 0) {
           pt = echoPoint(s, c, side);
         echo.position.set(pt.x - c.x, 0, pt.y - c.y);
         echo.rotation.y = c.angle;
-        echo.userData.animate(time + side, a.userData.run, castPose, 0);
+        echo.userData.animate(time + side, a.userData.run, channelPose, 0);
       });
       if (!c.dummy) {
         body.rotation.order = "YXZ";
