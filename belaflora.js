@@ -87,13 +87,27 @@ export function buildPlaza(parent, breeze) {
   const stones = [],
     leaves = [],
     sparks = [];
-  for (const { x, y: z, size: r } of cityCover) {
+  const monuments = [];
+  const models = { guardian: sculpt(true), pillar: sculpt(false) };
+  for (const { x, y: z, size: r, monument } of cityCover) {
     const layer = (y, w, h, col) =>
       stones.push([x, y, z, w * r, h, w * r, col]);
     layer(0.072, 1.04, 0.14, "#776374");
     layer(0.2, 0.98, 0.2, "#f7d497");
     layer(0.36, 0.93, 0.18, "#ca8859");
     layer(0.49, 1, 0.11, "#fce8ba");
+    if (monument) {
+      const obj = new T.Mesh(
+        models[monument],
+        new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.76 }),
+      );
+      obj.position.set(x, 0, z);
+      obj.scale.set(r, 1, r);
+      obj.rotation.y = -Math.sign(x) * 0.38;
+      parent.add(obj);
+      monuments.push(obj);
+      continue;
+    }
     layer(0.55, 0.88, 0.11, "#315d54");
     for (let j = 0; j < 28; j++) {
       const a = j * 2.4,
@@ -162,7 +176,28 @@ export function buildPlaza(parent, breeze) {
   rim.rotation.x = -Math.PI / 2;
   rim.position.y = 0.036;
   parent.add(rim);
-  return (time, night, color) => {
+  return (time, night, color, cats, blend) => {
+    // At this camera angle each metre above ground projects .775 m north.
+    for (const obj of monuments) {
+      const mat = obj.material;
+      let alpha = 1;
+      for (const cat of cats) {
+        if (!cat.hp) continue;
+        const dz = obj.position.z - cat.y;
+        if (dz < 0) continue;
+        const gap = Math.max(
+          Math.abs(cat.x - obj.position.x) - obj.scale.x - 0.35,
+          dz - 4.7,
+        );
+        alpha = Math.min(
+          alpha,
+          0.055 + 0.945 * T.MathUtils.smoothstep(gap, 0, 1.35),
+        );
+      }
+      mat.opacity = Math.min(alpha, mat.opacity + 0.12 * blend);
+      mat.transparent = true;
+      mat.depthWrite = mat.opacity === 1;
+    }
     dusk.value = night;
     stone.color.copy(color).multiplyScalar(0.68);
     seeds.forEach(([x, z, h, k], i) => {
@@ -178,4 +213,163 @@ export function buildPlaza(parent, breeze) {
     });
     petals.instanceMatrix.needsUpdate = true;
   };
+}
+
+// Bake the carvings into one shared mesh per silhouette.
+function sculpt(guardian) {
+  const pos = [],
+    norm = [],
+    colors = [];
+  const cream = 0xffe6b7,
+    shade = 0xc69876,
+    gold = 0xffb53c,
+    jade = 0x208889,
+    ink = 0x293750,
+    pearl = 0xfff3d9;
+  const orb = new T.SphereGeometry(1, 16, 10),
+    shaft = new T.CylinderGeometry(1, 1, 1, 16),
+    gem = new T.OctahedronGeometry(1),
+    spike = new T.ConeGeometry(1, 1, 8);
+  const piece = (geo, col, x, y, z, w, h, d, rz = 0, rx = 0) => {
+    const shape = geo
+      .clone()
+      .scale(w, h, d)
+      .rotateX(rx)
+      .rotateZ(rz)
+      .translate(x, y, z);
+    const { position, normal } = shape.attributes,
+      c = new T.Color(col);
+    for (let i = 0; i < (shape.index?.count ?? position.count); i++) {
+      const j = shape.index ? shape.index.getX(i) : i;
+      pos.push(position.getX(j), position.getY(j), position.getZ(j));
+      norm.push(normal.getX(j), normal.getY(j), normal.getZ(j));
+      colors.push(c.r, c.g, c.b);
+    }
+    shape.dispose();
+  };
+  const disk = (y, r, h, col) => piece(shaft, col, 0, y, 0, r, h, r);
+  disk(0.65, 0.84, 0.28, shade);
+  disk(0.86, 0.8, 0.23, jade);
+  disk(1, 0.87, 0.09, gold);
+  disk(1.13, 0.91, 0.17, cream);
+  if (guardian) {
+    // A pair of folded wings, curled paws and a little sun diadem.
+    piece(orb, cream, 0, 2.13, -0.1, 0.62, 1.2, 0.55);
+    for (const sign of [-1, 1]) {
+      for (let j = 0; j < 3; j++)
+        piece(
+          orb,
+          j === 0 ? gold : pearl,
+          sign * (0.65 + j * 0.11),
+          2.48 - j * 0.19,
+          -0.19,
+          0.135,
+          0.97 - j * 0.16,
+          0.18,
+          -sign * 0.62,
+        );
+      piece(orb, shade, sign * 0.43, 1.64, 0, 0.29, 0.45, 0.39);
+      piece(orb, pearl, sign * 0.225, 1.96, 0.36, 0.175, 0.74, 0.195);
+      piece(orb, cream, sign * 0.23, 1.38, 0.5, 0.21, 0.2, 0.235);
+      piece(
+        spike,
+        cream,
+        sign * 0.49,
+        4.04,
+        0.04,
+        0.315,
+        1.18,
+        0.31,
+        -sign * 0.31,
+      );
+      piece(
+        spike,
+        shade,
+        sign * 0.5,
+        4.11,
+        0.165,
+        0.195,
+        0.76,
+        0.19,
+        -sign * 0.31,
+      );
+    }
+    disk(2.64, 0.58, 0.29, jade);
+    disk(2.52, 0.58, 0.08, gold);
+    piece(gem, gold, 0, 2.53, 0.59, 0.22, 0.37, 0.14);
+    piece(gem, 0x5fffdc, 0, 2.53, 0.665, 0.135, 0.25, 0.12);
+    piece(orb, cream, 0, 3.45, 0.045, 0.753, 0.92, 0.635);
+    for (const sign of [-1, 1]) {
+      piece(
+        orb,
+        ink,
+        sign * 0.313,
+        3.63,
+        0.612,
+        0.055,
+        0.164,
+        0.038,
+        -sign * 0.23,
+      );
+      piece(orb, pearl, sign * 0.122, 3.36, 0.64, 0.152, 0.146, 0.089);
+    }
+    piece(gem, ink, 0, 3.46, 0.743, 0.071, 0.06, 0.044);
+    disk(4.21, 0.43, 0.105, gold);
+    for (let k = -2; k <= 2; k++)
+      piece(
+        gem,
+        gold,
+        k * 0.152,
+        4.39 - 0.07 * Math.abs(k),
+        0.29 - 0.039 * k * k,
+        0.115,
+        0.425 - 0.074 * Math.abs(k),
+        0.083,
+        -k * 0.24,
+      );
+    piece(gem, jade, 0, 4.38, 0.35, 0.082, 0.174, 0.062);
+  } else {
+    disk(2.67, 0.5, 2.96, cream);
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      piece(
+        shaft,
+        pearl,
+        Math.cos(a) * 0.49,
+        2.7,
+        Math.sin(a) * 0.49,
+        0.058,
+        2.62,
+        0.058,
+      );
+    }
+    for (const y of [1.38, 4.01]) {
+      disk(y, 0.6, 0.11, gold);
+      disk(y + 0.12, 0.57, 0.14, jade);
+    }
+    disk(4.26, 0.67, 0.18, shade);
+    disk(4.4, 0.78, 0.17, cream);
+    disk(4.53, 0.64, 0.11, gold);
+    disk(4.63, 0.48, 0.1, ink);
+    piece(gem, 0x38cfbc, 0, 5.13, 0, 0.36, 0.73, 0.36);
+    for (let j = 0; j < 4; j++)
+      piece(
+        spike,
+        gold,
+        Math.sin(j * 1.57) * 0.38,
+        4.87,
+        Math.cos(j * 1.57) * 0.38,
+        0.105,
+        0.59,
+        0.105,
+      );
+  }
+  const mesh = new T.BufferGeometry();
+  for (const [key, data] of Object.entries({
+    position: pos,
+    normal: norm,
+    color: colors,
+  }))
+    mesh.setAttribute(key, new T.Float32BufferAttribute(data, 3));
+  return mesh;
 }

@@ -166,17 +166,19 @@ export const trunks = [
 // Each pair of flanks has the same sightlines, with clear paths along
 // both main boulevards. Artwork and combat use the same planter footprints.
 export const cityCover = [
-  [11, 7, 1.35],
-  [22, 13, 1.55],
+  [11, 7, 1.35, "pillar"],
+  [22, 13, 1.55, "guardian"],
   [14, 26, 1.65],
-  [7, 40, 1.35],
-  [40, 9, 1.65],
-  [43, 23, 1.55],
+  [7, 40, 1.35, "pillar"],
+  [40, 9, 1.65, "pillar"],
+  [43, 23, 1.55, "guardian"],
   [29, 35, 1.8],
   [21, 49, 1.4],
   [52, 12, 1.25],
-].flatMap(([x, y, size]) =>
-  [1, -1].flatMap((a) => [1, -1].map((b) => ({ x: a * x, y: b * y, size }))),
+].flatMap(([x, y, size, monument]) =>
+  [1, -1].flatMap((a) =>
+    [1, -1].map((b) => ({ x: a * x, y: b * y, size, monument })),
+  ),
 );
 export const coverFor = (s) => (s?.mode === 4 ? cityCover : trunks);
 export function separate(point, obstacle, margin = bodyRadius) {

@@ -1878,7 +1878,11 @@ function setCity(active) {
   town.visible = active;
   if (!active || paintTown) return;
   paintTown = buildPlaza(town, breeze);
-  for (const { x, y, size } of cityCover) {
+  for (const { x, y, size, monument } of cityCover) {
+    if (monument) {
+      shade(group(town, x - 0.46, 0, y + 0.2), size * 2);
+      continue;
+    }
     if (size === 1.8 || size === 1.25) shade(group(town, x, 0, y), size * 1.78);
     else tree(x, y + 0.18, size * 3.92, size !== 1.55, town);
   }
@@ -2253,7 +2257,7 @@ export function draw(s, time, sub = 0) {
     blades.material.color.copy(field.material.color);
     meadow.material.color.copy(field.material.color);
 
-    if (inTown) paintTown(time, night, field.material.color);
+    if (inTown) paintTown(time, night, field.material.color, s.cats, blend);
     grove.forEach((g) => {
       if (!g.parent.parent.visible) return;
       // Trees face the camera. Test the full projected silhouette, including the apex.
