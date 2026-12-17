@@ -179,7 +179,7 @@ export const builds = [
     role: "Tank",
     style: "Iniciador",
     difficulty: 2,
-    plan: "Em duelo, alinhe estocadas para se curar. Salte no grupo e mantenha os rivais no giro por quatro acertos.",
+    plan: "Em duelo, alinhe estocadas para se curar. Salte no grupo e mantenha os rivais no giro por três acertos.",
     hp: 310,
     def: 20,
     speed: 101,
@@ -2320,7 +2320,7 @@ export const kits = [
       "Whirlwind",
       0.25,
       10,
-      "Segure por até 3 s. Quatro acertos seguidos no mesmo rival fazem sangrar por 20 de dano em 2 s. Continue girando para renovar.",
+      "Segure por até 3 s. Três acertos seguidos no mesmo rival fazem sangrar por 20 de dano em 2 s. Continue girando para renovar.",
     ],
     [
       3,
@@ -2998,7 +2998,7 @@ function percentDamage(c, t, damage, percent) {
   carry[t.seat] = total - result * 100;
   return result;
 }
-const whirlPercent = damagePercent(9) * 0.75 * 0.6;
+const whirlPercent = damagePercent(9) * 0.75;
 function hit(c, t, p) {
   if (!t.hp || c.team === t.team) return;
   if (t.dodge && p.type !== "jigNote") {
@@ -3433,7 +3433,7 @@ export function bladePose(c, time) {
 }
 export const thrustAngle = Math.PI / 10,
   whirlBeat = 15,
-  woundThreshold = 4;
+  woundThreshold = 3;
 export const skyCuts = [16, 25, 34, 43, 55],
   skyEnd = 69;
 export const leapRange = 15,
@@ -3523,7 +3523,7 @@ function metalArea(s, c, r, damage, slow = 0) {
       continue;
     }
     if (t.hits > before && t.hp) {
-      // Each opponent must stay in the same whirlwind for four damaging beats.
+      // Each opponent must stay in the same whirlwind for three damaging beats.
       t.bleeds ??= {};
       const old = t.bleeds[c.seat];
       const marks = old?.next

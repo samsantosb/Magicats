@@ -2138,7 +2138,7 @@ test("Whirlwind deals low direct damage, refreshes a single wound, only staggers
   assert.equal(t.bleed, 1);
   assert.ok(t.hits <= h + 1);
   advanceDuel(s, 300);
-  assert.equal(t.taken, Math.round(36 * 0.75 * 0.8 * 0.6) + 8 * 5);
+  assert.equal(t.taken, Math.round(36 * 0.75 * 0.8) + 8 * 5);
   assert.equal(t.bleed, 0);
   assert.equal(c.energy, 180);
   assert.ok(!c.exhausted);
@@ -2374,11 +2374,11 @@ test("Aurora accelerates allied secondary spells only while active", () => {
   playTeam(s, 0, 181);
   assert.ok(!s.cats[2].blessed);
 });
-test("Four consecutive contacts open a wound that ticks four times after escape", () => {
+test("Three consecutive contacts open a wound that ticks four times after escape", () => {
   const s = arenaDuel(9),
     [c, t] = s.cats;
-  for (let i = 0; i < 45; i++) fireSlot(s, 1);
-  assert.equal(t.bleeds[0].marks, 3);
+  for (let i = 0; i < 30; i++) fireSlot(s, 1);
+  assert.equal(t.bleeds[0].marks, 2);
   assert.ok(!t.bleed);
   fireSlot(s, 1);
   assert.equal(t.bleed, 1);
@@ -2393,10 +2393,10 @@ test("Four consecutive contacts open a wound that ticks four times after escape"
   assert.equal(t.bleed, 0);
   assert.ok(!t.stun);
 });
-test("Leaving before the fourth spin resets the marks", () => {
+test("Leaving before the third spin resets the marks", () => {
   const s = arenaDuel(9),
     t = s.cats[1];
-  for (let i = 0; i < 45; i++) fireSlot(s, 1);
+  for (let i = 0; i < 30; i++) fireSlot(s, 1);
   t.x = 15;
   for (let i = 0; i < 15; i++) fireSlot(s, 1);
   t.x = 2;
@@ -2417,12 +2417,12 @@ test("late roll replays spinning cuts without duplicating bleed", () => {
   const s = arenaDuel(9),
     net = new Rollback(arenaDuel(9), [0, 1]);
   for (let n = 0; n < 160; n++) {
-    const a = n < 61 ? [0, 0, 6, 0, 2] : idle,
-      b = n === 44 ? [1, 0, 1, 0, rollCode] : idle;
+    const a = n < 46 ? [0, 0, 6, 0, 2] : idle,
+      b = n === 29 ? [1, 0, 1, 0, rollCode] : idle;
     step(s, [a, b]);
     net.put(n, 0, a);
-    if (n !== 44) net.put(n, 1, b);
-    if (n === 85) net.put(44, 1, [1, 0, 1, 0, rollCode]);
+    if (n !== 29) net.put(n, 1, b);
+    if (n === 85) net.put(29, 1, [1, 0, 1, 0, rollCode]);
     net.advance();
     if (n === 80) {
       assert.equal(net.s.cats[1].bleed, 1);
