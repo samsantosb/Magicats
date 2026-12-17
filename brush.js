@@ -3,6 +3,8 @@ import { zones } from "./patterns.js";
 // Closed, tapered brush strokes in screen space. Position and phase come from simulation ticks.
 import { screen, cutHeight } from "./art";
 import {
+  skyCuts,
+  grabHeight,
   thorStart,
   thorGap,
   armingTicks,
@@ -3203,9 +3205,9 @@ function moonPrint(c, u, t, echo) {
   }
   g.restore();
 }
-// Keep the tip on the reflection arc, then let the paint disperse for six
+// Keep the tip on the sword arc, then let the paint disperse for six
 // frames after the active swing. The rising finisher leaves two tapered pressure lines.
-function royalCut(c, time, u, reflecting, shine) {
+function royalCut(c, time, u) {
   const age = time - c.cutAt,
     stage = c.cutIndex;
   if (!(age >= 0 && age < 15) || c.action !== "sword") return;
@@ -3213,9 +3215,8 @@ function royalCut(c, time, u, reflecting, shine) {
     finish = stage === 3;
   const edge = bladePose(c, c.cutAt + last);
   if (!edge || edge.spin) return;
-  const color =
-    reflecting || shine ? "#ffc557" : finish ? "#ffaf72" : "#69daf3";
-  const ink = reflecting || finish ? "#d36847" : "#3372a5";
+  const color = finish ? "#ffaf72" : "#69daf3";
+  const ink = finish ? "#d36847" : "#3372a5";
   const point = (frame, k) => {
     const pose = bladePose(c, c.cutAt + frame);
     const d = k * pose.reach;
@@ -3300,34 +3301,105 @@ function royalCut(c, time, u, reflecting, shine) {
     local(...base, angle, () => {
       const w = u * (finish ? 0.34 : 0.27);
       g.scale(length / 100, w / 10);
-      wash(
-        "M0 0L8 -9L77 -6L100 0L77 6L8 9Z",
-        reflecting ? "#ffe395" : "#d4f5ff",
-        ink,
-        1.1,
-      );
-      wash("M5 0L100 0L77 6L8 9Z", reflecting ? "#ec9b42" : "#72b2df");
+      wash("M0 0L8 -9L77 -6L100 0L77 6L8 9Z", "#d4f5ff", ink, 1.1);
+      wash("M5 0L100 0L77 6L8 9Z", "#72b2df");
       wash("M9 -2L93 0L9 2L17 0Z", "#fffdf1");
       wash("M4 0L13 -5L23 0L13 5Z", ink);
       wash("M9 0L13 -3L18 0L13 3Z", "#fff5af");
     });
-    glow(...tip, u * (0.58 + shine), color);
-    gleam(
-      ...tip,
-      u * (0.37 + 0.18 * finish + 0.25 * shine),
-      angle + pi / 2,
-      ink,
+    glow(...tip, u * 0.58, color);
+    gleam(...tip, u * (0.37 + 0.18 * finish), angle + pi / 2, ink);
+  }
+  g.restore();
+}
+// Five strokes draw a star in the air. Each tip follows the same clock as damage.
+function constellation(s, c, u, sub) {
+  const t = s.cats[c.grabbing],
+    age = s.t + sub - c.grabStart;
+  const [x, y] = screen(t.x, t.y, grabHeight(t, sub) + 1.05);
+  const [gx, gy] = screen(t.x, t.y);
+  const r = u * (2.08 + 0.22 * sin(Math.PI * Math.min(1, age / 55)));
+  const node = (i) => [
+    x + cos(i * tau * 0.4 - pi / 2) * r,
+    y + sin(i * tau * 0.4 - pi / 2) * r,
+  ];
+  g.save();
+  const rise = Math.min(1, age / 14),
+    fade = Math.min(1, (69 - age) / 12);
+  g.globalAlpha *= Math.max(0, fade * rise);
+  for (const side of [-1, 1]) {
+    swirl(
+      gx,
+      gy,
+      1.55 * u,
+      0.79,
+      age * 0.067 + (side * pi) / 2,
+      u * 0.065,
+      "#ffe39b",
+      2.9,
     );
+    const lift = curve(14, (k) => [
+      x + side * u * (0.82 + 0.47 * sin(pi * k)),
+      gy + (y - gy) * k,
+    ]);
+    stroke(lift, 0.072 * u, "#c0ecff91");
+  }
+  for (let i = 0; i < 5; i++) {
+    const [ax, ay] = node(i),
+      [bx, by] = node(i + 1),
+      dt = age - skyCuts[i];
+    const gold = i === 4 || age >= 55;
+    gleam(
+      ax,
+      ay,
+      u * (dt >= 0 ? 0.29 : 0.16),
+      0.35,
+      gold ? "#efa330" : "#86cde5",
+    );
+    if (dt < -3) continue;
+    const f = Math.min(1, (dt + 3) / 6),
+      bright = Math.max(0, 1 - Math.abs(dt) / 9);
+    const path = curve(18, (k) => [
+      ax + (bx - ax) * k * f,
+      ay + (by - ay) * k * f,
+    ]);
+    stroke(
+      path,
+      u * (0.042 + bright * 0.21),
+      gold ? "#f5a142" : "#3a8fce",
+      0.45,
+    );
+    stroke(
+      path,
+      u * (0.024 + bright * 0.126),
+      gold ? "#fff2a0" : "#edfff9",
+      0.41,
+    );
+    if (bright > 0)
+      gleam(...path.at(-1), u * bright * 0.71, age * 0.12, "#ffce62");
+  }
+  if (age >= 55) {
+    const p = (age - 55) / 14;
+    swirl(x, y, u * (1 + 2.3 * p), 0.92, age * 0.063, 0.17 * u, "#fff1b6", tau);
+    for (let i = 0; i < 10; i++) {
+      const a = (i * tau) / 10,
+        d = u * (1.45 + 1.9 * p);
+      shard(
+        x + d * cos(a),
+        y + d * sin(a),
+        u * (0.32 + 0.16 * sin(i)),
+        a,
+        i % 2 ? "#85cffa" : "#ffc357",
+      );
+    }
   }
   g.restore();
 }
 function swordLight(c, time, u) {
   const edge = bladePose(c, time),
-    reflecting = !!c.reflect && !c.form,
-    shine = Math.max(0, 1 - (time - (c.parryAt ?? -99)) / 17);
-  const tint = shine ? "#fff9cb" : "#89e9ff";
+    tint = "#89e9ff";
   g.save();
-  if (!edge?.spin) royalCut(c, time, u, reflecting, shine);
+  if (!edge?.spin) royalCut(c, time, u);
   else {
     const age = time - c.spinStart;
     const tail = Math.min(age, 6.8);
@@ -3360,32 +3432,10 @@ function swordLight(c, time, u) {
         starBloom(...rim[i], u * (0.06 + 0.09 * sin(i + time * 0.4) ** 2));
     }
     const blade = curve(12, (k) => at(edge, 0.19 + 0.81 * k));
-    stroke(blade, u * (0.12 + shine * 0.16), tint + "a2");
+    stroke(blade, u * 0.12, tint + "a2");
     stroke(blade, u * 0.054, paper);
-    glow(...tip, u * (0.72 + shine), tint);
-    starBloom(...tip, u * (0.22 + 0.34 * shine));
-  }
-  if (reflecting || shine) {
-    const [x, y] = screen(c.x, c.y, 1.3);
-    if (reflecting) {
-      const [px, py] = screen(c.x, c.y, 0.12);
-      for (const side of [-1, 1]) {
-        const a = time * 0.049 + side * pi * 0.5;
-        swirl(px, py, u * 1.15, 0.79, a, 0.08 * u, "#ffda74", 2.4);
-        gleam(
-          px + u * 1.15 * cos(a),
-          py + u * 0.91 * sin(a),
-          u * 0.24,
-          a,
-          "#bc7947",
-        );
-      }
-    }
-    if (shine) {
-      g.globalAlpha = shine;
-      glow(x, y, 2 * u, "#b5ffff");
-      swirl(x, y, (2 - shine) * u, 0.58, time * 0.32, u * 0.08, paper);
-    }
+    glow(...tip, u * 0.72, tint);
+    starBloom(...tip, u * 0.22);
   }
   g.restore();
 }
@@ -3549,7 +3599,8 @@ export function accents(ctx, s, u, sub) {
           );
       }
     }
-    if (c.skin === 9) swordLight(c, s.t + sub, u);
+    if (c.aerial && c.grabbing != null) constellation(s, c, u, sub);
+    else if (c.skin === 9) swordLight(c, s.t + sub, u);
     const finishAge = s.t + sub - c.finishAt;
     if (finishAge >= 0 && finishAge < 16 && !c.windup) {
       g.save();
@@ -3695,7 +3746,7 @@ export function accents(ctx, s, u, sub) {
           u * 0.18,
         );
       }
-    if (c.grabbing != null || (c.skin === 5 && c.guard)) {
+    if (c.skin === 5 && (c.grabbing != null || c.guard)) {
       const charge =
         c.grabbing != null ? Math.min(1, (s.t - c.grabStart + sub) / 51) : 0;
       for (let j = 0; j < 6; j++) {

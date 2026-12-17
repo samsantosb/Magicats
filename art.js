@@ -10,6 +10,7 @@ import {
   liftHeight,
   twisterTicks,
   grabHeight,
+  skyCuts,
   grabFrames,
   hookPull,
   throwPhase,
@@ -1133,7 +1134,7 @@ function cat(g, id, kind = 0) {
     g.userData.shimmer = shimmer;
     g.userData.knight = (c, time) => {
       const edge = bladePose(c, time),
-        flash = time - c.parryAt < 14;
+        flash = c.aerial && time - c.airCutAt < 4;
       shimmer.visible = flash;
       rod.position.set(-0.4, 0.69, 0.72);
       rod.rotation.z = 0.48;
@@ -1141,6 +1142,27 @@ function cat(g, id, kind = 0) {
       hat.rotation.y = 0;
       rod.rotation.order = "YXZ";
       rod.rotation.y = 0;
+      if (c.aerial && c.grabbing != null) {
+        const age = time - c.grabStart;
+        let i = skyCuts.findIndex((frame) => age <= frame + 4);
+        if (i < 0) i = 4;
+        const f = Math.min(1, Math.max(0, (age - skyCuts[i] + 4) / 8));
+        const swing = (i % 2 ? -1 : 1) * Math.cos(Math.PI * f);
+        const tilt = [0.62, -0.56, 0.14, -0.74, 0.89][i] * swing;
+        g.rotation.set(
+          0.09 * Math.sin(Math.PI * f),
+          c.angle + swing * 0.6,
+          swing * 0.15,
+        );
+        rod.position.set(0, 0.97, 0.58);
+        rod.rotation.set(1.46 - tilt, swing * 0.52, 0);
+        blade.scale.set(
+          i === 4 ? 2.5 : 1.92,
+          1.92 + 0.55 * Math.sin(Math.PI * f),
+          1.7,
+        );
+        return;
+      }
       if (edge?.spin) {
         g.rotation.set(0, edge.angle, 0);
         rod.position.set(0, 0.92, 0.55);
@@ -1972,7 +1994,7 @@ export function arena(s, me, looks) {
   });
 }
 const projected = new T.Vector3();
-// Elevation only. Reflection uses the unmodified horizontal sweep in bladePose.
+// Elevation only. The horizontal sweep is defined in bladePose.
 export function cutHeight(index, age) {
   const f = Math.min(1, Math.max(0, age / 8));
   if (index === 3) return 0.28 + 2.63 * (f * f * (3 - 2 * f));
@@ -2156,8 +2178,18 @@ export function draw(s, time, sub = 0) {
               : null
           : null,
       );
-      const kick =
-        age >= 0 && age < 16
+      // Brace in the direction of the real hit, then recover as control returns.
+      const staggerAge = s.t + sub - c.staggerAt;
+      const braced =
+        c.stun &&
+        !c.lift &&
+        c.captive == null &&
+        staggerAge >= 0 &&
+        staggerAge < c.staggerFrames;
+      const kick = braced
+        ? (c.impactHeavy ? 1.24 : 0.94) *
+          Math.min(1, (c.staggerFrames - staggerAge) / 3)
+        : age >= 0 && age < 16
           ? (c.impactHeavy ? 1.12 : c.impactKind === "beam" ? 0.38 : 0.7) *
             Math.cos(age * 0.32) *
             Math.pow(1 - age / 16, 2)
@@ -2353,7 +2385,18 @@ export function draw(s, time, sub = 0) {
           ((twisterTicks - c.lift) * Math.PI * 4) / twisterTicks;
         body.rotation.z += 0.45 * Math.sin((Math.PI * c.lift) / twisterTicks);
       }
-      if (c.tethered) {
+      if (c.aerial) {
+        if (c.captive != null) {
+          const owner = s.cats[c.captive];
+          const kick = Math.max(
+            0,
+            1 - (s.t + sub - (owner.airCutAt ?? -100)) / 8,
+          );
+          body.rotation.y = owner.angle + Math.PI;
+          body.rotation.x = -0.25 - 0.51 * kick;
+          body.rotation.z = (owner.airHits % 2 ? 1 : -1) * kick * 0.43;
+        }
+      } else if (c.tethered) {
         const age = s.t + sub - c.grabStart,
           f = Math.min(1, age / hookPull),
           arc = throwPhase(age),

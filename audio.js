@@ -228,6 +228,23 @@ function play({ kind, pan, level, rank, c, enemy }) {
     case "pickup":
       fire(20, 0.23, kind === "perfect" ? 1.13 : 1, 0.57);
       break;
+    case "airCut": {
+      const hz = [440, 554, 659, 880, 1109][c.airHits - 1] ?? 440;
+      voice(
+        hz * 1.04,
+        hz,
+        c.airHits === 5 ? 0.24 : 0.105,
+        0.065,
+        "triangle",
+        0,
+        pan,
+      );
+      fire(9, c.airHits === 5 ? 0.29 : 0.14, hz / 1700 + 0.79, 0.21);
+      break;
+    }
+    case "whirl":
+      fire(17, 0.16, 0.83, 0.32);
+      break;
     case "slam":
       fire(18, 0.71, 0.91);
       break;
@@ -278,7 +295,7 @@ function play({ kind, pan, level, rank, c, enemy }) {
       break;
     case "skill":
       if (c.action === "bloodstep") fire(17, 0.28, 1.33, 0.24);
-      else if (c.action === "aegis") fire(16, 0.31, 0.86, 0.49);
+      else if (c.action === "leap") fire(17, 0.3, 1.21, 0.36);
       else fire(c.skin, 0.27, c.skill === 2 ? 0.87 : 1, 0.52);
       spellTone(c, pan);
       break;
@@ -419,9 +436,11 @@ export function sounds(s, me, finished) {
             near,
             self ? "local" : "remote",
           );
-      } else cue("skill", c, self ? 6 : 4, 9, near);
+      } else if (c.action === "whirlwind")
+        cue("whirl", c, 3, 26, near, "whirl" + c.seat);
+      else cue("skill", c, self ? 6 : 4, 9, near);
     }
-    if (c.parryAt > lastTick) cue("perfect", c, 8, 12, near, "parry");
+    if (c.airCutAt > lastTick) cue("airCut", c, 8, 6, near, "airCut" + c.seat);
     if (c.slamAt > lastTick) cue("slam", c, 9, 18, near);
     // Replayed contacts can predate the previous presentation frame. Keep
     // per-seat high water marks so an old contact never plays twice.

@@ -1025,9 +1025,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         ctx.lineTo(length - 0.56, 0.36);
         ctx.stroke();
         ctx.restore();
-      } else if (
-        ["leap", "aegis", "windride", "reflect"].includes(magic.type)
-      ) {
+      } else if (["leap", "whirlwind", "windride"].includes(magic.type)) {
         const dest = magic.type === "leap" ? leapPoint(c, ax, ay, s) : c;
         const [px, py] = screen(dest.x, dest.y);
         ctx.save();
@@ -1037,7 +1035,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         ctx.beginPath();
         if (magic.type === "leap") ctx.arc(0, 0, 4.1 * u, 0, tau);
         else if (magic.type === "windride") ctx.arc(0, 0, 2.3 * u, 0, tau);
-        else ctx.arc(0, 0, 1.25 * u, 0, tau);
+        else ctx.arc(0, 0, magic.range * u, 0, tau);
         if (magic.type === "leap") {
           ctx.fillStyle = "#94dbff31";
           ctx.fill();
@@ -1057,7 +1055,8 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         ctx.restore();
       } else if (
         ["crush", "claw", "sword"].includes(magic.type) &&
-        !(c.skin === 9 && c.form)
+        !c.whirl &&
+        !c.aerial
       ) {
         ctx.save();
         ctx.translate(x, y);
