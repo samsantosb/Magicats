@@ -3340,7 +3340,7 @@ test("Thunder can overcharge its missiles and land all five lightning strikes", 
   advanceDuel(s, 95);
   assert.equal(t.hits, 8);
 });
-test("Thor warns before four strikes, blinds inside and expires", () => {
+test("Thor warns then pulses 16 times, slows without locking inputs and expires", () => {
   const s = arenaDuel(11),
     t = s.cats[1];
   step(s, [[0, 0, 6, 0, 10], idle]);
@@ -3349,10 +3349,17 @@ test("Thor warns before four strikes, blinds inside and expires", () => {
   advanceDuel(s, 1);
   assert.equal(t.hits, 1);
   assert.ok(t.blind);
-  advanceDuel(s, 74);
-  assert.equal(t.hits, 4);
-  assert.ok(t.blind);
-  advanceDuel(s, 92);
+  for (let i = 1; i <= 15; i++) {
+    advanceDuel(s, 4);
+    assert.equal(t.hits, i);
+    advanceDuel(s, 1);
+    assert.equal(t.hits, i + 1);
+    assert.ok(t.slow && t.blind && !t.stun);
+  }
+  advanceDuel(s, 17);
+  assert.ok(!t.slow && t.blind);
+  assert.equal(t.hits, 16);
+  advanceDuel(s, 80);
   assert.ok(!t.blind);
 });
 test("Late music and lightning commands replay exactly", () => {
@@ -3595,11 +3602,34 @@ test("Metal spin returns a fireball only once the rotating blade meets it", () =
   c.x = -4;
   t.x = 4;
   c.y = t.y = 0;
-  step(s, [[0, 0, 8, 0, 10], [0, 0, -8, 0, 1, 0]]);
+  step(s, [
+    [0, 0, 8, 0, 10],
+    [0, 0, -8, 0, 1, 0],
+  ]);
   advanceDuel(s, 2);
   assert.equal(c.parryAt, undefined);
   advanceDuel(s, 44);
   assert.ok(c.parryAt > 3);
   assert.equal(c.taken, 0);
   assert.ok(t.taken > 0);
+});
+
+test("Thor lets targets leave between pulses and a shield absorbs the slow", () => {
+  const s = arenaDuel(11),
+    t = s.cats[1];
+  step(s, [[0, 0, 6, 0, 10], idle]);
+  advanceDuel(s, 35);
+  t.guard = 18;
+  advanceDuel(s, 1);
+  assert.ok(t.blocked > 0 && !t.slow && !t.blind);
+  t.guard = 0;
+  advanceDuel(s, 5);
+  assert.ok(t.slow && t.blind);
+  t.x = 15;
+  advanceDuel(s, 22);
+  assert.ok(!t.slow && t.blind);
+  assert.equal(t.hits, 1);
+  t.x = 3;
+  advanceDuel(s, 4);
+  assert.ok(t.slow && t.hits === 2);
 });

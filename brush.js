@@ -3,6 +3,8 @@ import { zones } from "./patterns.js";
 // Closed, tapered brush strokes in screen space. Position and phase come from simulation ticks.
 import { screen } from "./art";
 import {
+  thorStart,
+  thorGap,
   armingTicks,
   budPosition,
   liftHeight,
@@ -1730,7 +1732,8 @@ export function paintMagic(ctx, s, e, u, sub) {
   if (e.type === "thor" || e.type === "reel") {
     const storm = e.type === "thor",
       a = age * 0.032,
-      phase = (age - 36) % 24;
+      beat = (age - thorStart) / thorGap,
+      phase = beat % 1;
     g.save();
     g.globalAlpha *= Math.min(1, age / 9, (e.life + 1) / 12);
     oval(x, y, r, 0.79 * r, storm ? "#5840a552" : "#4a948449");
@@ -1754,18 +1757,14 @@ export function paintMagic(ctx, s, e, u, sub) {
         py = y + sin(b) * d * 0.79;
       if (storm) {
         starBloom(px, py, u * 0.24);
-        if (
-          age >= 36 &&
-          phase < 12 &&
-          j % 3 === Math.floor((age - 36) / 24) % 3
-        ) {
+        if (beat >= 0 && j === (Math.floor(beat) * 5) % 9) {
           g.save();
-          g.globalAlpha *= 1 - phase / 12;
+          g.globalAlpha *= 0.76 - phase * 0.55;
           forkBolt(
             x + (px - x) * 0.72,
             y + (py - y) * 0.72,
-            u * 1.4,
-            j + Math.floor(age / 3),
+            u * 1.04,
+            j + Math.floor(beat),
           );
           g.restore();
         }
@@ -1779,12 +1778,13 @@ export function paintMagic(ctx, s, e, u, sub) {
         );
     }
     if (storm) {
-      if (age < 36)
-        swirl(x, y, (r * age) / 36, 0.79, 0, 0.1 * u, "#ffe5a2", tau);
-      else if (phase < 12) {
-        g.globalAlpha *= 1 - phase / 12;
-        forkBolt(x, y, 2 * u, Math.floor(age / 2));
-        swirl(x, y, r * (0.16 + 0.07 * phase), 0.79, a, 0.25 * u, paper, tau);
+      if (beat < 0)
+        swirl(x, y, (r * age) / thorStart, 0.79, 0, 0.1 * u, "#ffe5a2", tau);
+      else {
+        const pulse = (beat % 4) / 4;
+        g.globalAlpha *= 1 - pulse;
+        forkBolt(x, y, 1.7 * u, Math.floor(age / 3));
+        swirl(x, y, r * (0.16 + 0.84 * pulse), 0.79, a, 0.17 * u, paper, tau);
       }
     } else
       swirl(
@@ -1890,19 +1890,14 @@ export function paintMagic(ctx, s, e, u, sub) {
       const path = curve(34, (k) => {
         const z = Math.min(1, age / 7) * k;
         const a =
-          e.angle +
-          (slam ? 0 : (e.swing % 2 ? 1 : -1) * (z * 2 - 1) * 1.1);
+          e.angle + (slam ? 0 : (e.swing % 2 ? 1 : -1) * (z * 2 - 1) * 1.1);
         const d = r * (1 - j * 0.075) * (slam ? z : 1);
         return [
           x + d * sin(a),
           y + d * 0.79 * cos(a) - u * (slam ? 2.2 * (1 - z) : 0.7 + j * 0.25),
         ];
       });
-      stroke(
-        path,
-        u * 0.34 * (1 - f),
-        slam ? "#ffbe6599" : "#ff477d99",
-      );
+      stroke(path, u * 0.34 * (1 - f), slam ? "#ffbe6599" : "#ff477d99");
       stroke(path, u * 0.105 * (1 - f), paper);
     }
     if (slam)

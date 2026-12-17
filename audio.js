@@ -1,4 +1,4 @@
-import { jigBeat, lanceGap, lanceWindup } from "./sim.js";
+import { thorStart, thorGap, jigBeat, lanceGap, lanceWindup } from "./sim.js";
 import { imminent } from "./awareness.js";
 let pending = [],
   volume = 0.64;
@@ -161,6 +161,29 @@ function sample(slot, gain, rate, pan, length = 0.775, delay = 0) {
   source.stop(end);
   pending.push(end);
 }
+// Elemental resonances sit under the recorded attack. A rising E reads
+// differently from the short M2 answer and the low opening of an ultimate.
+const resonance = [
+  [494, "sine"],
+  [175, "triangle"],
+  [784, "sine"],
+  [147, "triangle"],
+  [988, "sine"],
+  [98, "sine"],
+  [587, "triangle"],
+  [196, "triangle"],
+  [1175, "sine"],
+  [740, "sine"],
+  [659, "sine"],
+  [932, "triangle"],
+];
+function spellTone(c, pan) {
+  const [hz, wave] = resonance[c.skin];
+  if (c.skill === 4) voice(hz / 2, hz, 0.42, 0.058, wave, 0.09, pan);
+  else if (c.skill === 2)
+    voice(hz * 0.75, hz * 1.5, 0.23, 0.057, wave, 0.025, pan);
+  else voice(hz * 1.25, hz * 0.75, 0.14, 0.052, wave, 0, pan);
+}
 function play({ kind, pan, level, rank, c, enemy }) {
   scale = level;
   priority = rank;
@@ -181,6 +204,7 @@ function play({ kind, pan, level, rank, c, enemy }) {
     voice(2200, 390, 0.12, 0.099, "noise", 0, pan);
     voice(880, 196, 0.134, 0.085, "triangle", 0, pan);
     if (c.skill === 4) voice(112, 42, 0.84, 0.22, "sine", 0, pan);
+    else if (c.skill) spellTone(c, pan);
     scale = 1;
     priority = 0;
     return;
@@ -197,7 +221,8 @@ function play({ kind, pan, level, rank, c, enemy }) {
       break;
     case "ultimate":
       fire(22, 0.47, enemy ? 0.94 : 1, 0.7);
-      fire(c.skin, 0.34, 0.82, 0.64, 0.08);
+      fire(c.skin, 0.29, 0.82, 0.64, 0.08);
+      spellTone(c, pan);
       break;
     case "perfect":
     case "pickup":
@@ -210,14 +235,30 @@ function play({ kind, pan, level, rank, c, enemy }) {
     case "landed": {
       const hurt = kind === "hurt",
         heavy = c.impactHeavy;
+      if (c.impactKind === "shock") {
+        voice(
+          hurt ? 190 : 1175,
+          hurt ? 74 : 784,
+          0.09,
+          0.091,
+          "triangle",
+          0,
+          pan,
+        );
+        break;
+      }
       fire(
         (hurt ? 13 : 10) + variant,
         heavy ? 0.65 : 0.48,
         heavy ? 0.81 : 1,
         0.37,
       );
-      if (heavy || c.impactKind === "slash")
-        fire(c.impactSkin, 0.22, 0.92, 0.32, 0.012);
+      const [hz, wave] = resonance[c.impactSkin] || resonance[0];
+      if (hurt) voice(135, 58, 0.115, 0.077, "sine", 0, pan);
+      else if (c.impactSkin != null && c.impactKind !== "beam")
+        voice(hz, hz * 1.5, 0.086, 0.051, wave, 0.008, pan);
+      if (heavy && c.impactSkin < 10)
+        fire(c.impactSkin, 0.18, 0.92, 0.32, 0.012);
       break;
     }
     case "block":
@@ -237,8 +278,9 @@ function play({ kind, pan, level, rank, c, enemy }) {
       break;
     case "skill":
       if (c.action === "bloodstep") fire(17, 0.28, 1.33, 0.24);
-      if (c.action === "aegis") fire(16, 0.31, 0.86, 0.49);
-      else fire(c.skin, 0.31, c.skill === 2 ? 0.87 : 1, 0.52);
+      else if (c.action === "aegis") fire(16, 0.31, 0.86, 0.49);
+      else fire(c.skin, 0.27, c.skill === 2 ? 0.87 : 1, 0.52);
+      spellTone(c, pan);
       break;
   }
   priority = 0;
@@ -289,16 +331,16 @@ export function sounds(s, me, finished) {
     if (!["jig", "trill", "thor", "lances"].includes(e.type)) continue;
     const origin = s.cats[e.owner],
       age = e.total - e.life;
-    if (!origin?.hp || (e.type === "lances" && e.ids[0] !== 1)) continue;
+    const storm = e.type === "thor";
+    if (!origin || (!origin.hp && !storm && !e.released)) continue;
+    const at = storm ? e : e.type === "lances" ? s.cats[e.target] : origin;
+    if (!at) continue;
     const level =
-      origin === player
-        ? 0.92
-        : Math.max(
-            0,
-            0.52 - Math.hypot(player.x - origin.x, player.y - origin.y) / 45,
-          );
+      origin === player || at === player
+        ? 0.88
+        : Math.max(0, 0.5 - Math.hypot(player.x - at.x, player.y - at.y) / 40);
     if (!level) continue;
-    const pan = Math.max(-0.8, Math.min(0.8, (origin.x - player.x) / 16));
+    const pan = Math.max(-0.8, Math.min(0.8, (at.x - player.x) / 16));
     if (e.type === "jig" || e.type === "trill") {
       const solo = e.type === "jig",
         gap = solo ? jigBeat : 6,
@@ -310,12 +352,27 @@ export function sounds(s, me, finished) {
         level * (solo ? (index % 3 ? 0.76 : 1) : 0.62),
       );
     } else {
-      const storm = e.type === "thor",
-        start = storm ? 36 : lanceWindup,
-        gap = storm ? 24 : lanceGap;
-      if (age >= start && s.t - ((age - start) % gap) > lastTick) {
-        voice(4200, 320, 0.15, 0.093 * level, "noise", 0, pan);
-        if (storm) voice(133, 42, 0.52, 0.25 * level, "triangle", 0.03, pan);
+      const start = storm ? thorStart : lanceWindup,
+        gap = storm ? thorGap * 2 : lanceGap,
+        beat = Math.floor((age - start) / gap);
+      if (beat < 0 || s.t - ((age - start) % gap) <= lastTick) continue;
+      if (storm) {
+        voice(3800, 380, 0.085, 0.068 * level, "noise", 0, pan);
+        if (!(beat % 2))
+          voice(145 - beat * 5, 43, 0.29, 0.18 * level, "triangle", 0.01, pan);
+      } else if (beat < 5) {
+        const ice = origin.skin === 8,
+          fire = origin.skin === 1;
+        const hz = (ice ? 1568 : fire ? 415 : 2400) * (1 + beat * 0.07);
+        voice(
+          hz,
+          ice ? hz * 1.5 : fire ? 90 : 260,
+          ice ? 0.18 : 0.1,
+          (beat === 4 ? 0.11 : 0.069) * level,
+          ice ? "sine" : "noise",
+          0,
+          pan,
+        );
       }
     }
   }

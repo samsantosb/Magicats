@@ -386,20 +386,24 @@ function impact(t, kind, amount, source, spell) {
         seq: t.hits,
         source: source?.seat,
         periodic: !spell,
+        micro: spell?.type === "thor",
         heavy: !!heavy,
       },
     ];
     // Bleed and weather ticks still score without restarting the contact pose.
     if (!spell) return;
-    t.impactKind = spell.line
-      ? "beam"
-      : spell.type === "sword" || (source.skin === 9 && source.form)
-        ? "slash"
-        : spell.type === "claw"
-          ? "claw"
-          : source.skin === 5
-            ? "stone"
-            : "magic";
+    t.impactKind =
+      spell.type === "thor"
+        ? "shock"
+        : spell.line
+          ? "beam"
+          : spell.type === "sword" || (source.skin === 9 && source.form)
+            ? "slash"
+            : spell.type === "claw"
+              ? "claw"
+              : source.skin === 5
+                ? "stone"
+                : "magic";
     t.impactSkin = source.skin;
     t.impactSource = source.seat;
     t.impactHeavy = !!heavy;
@@ -741,6 +745,9 @@ export const damagePercent = (skin) =>
 const slamDamage = 82 * 1.1,
   jigDamage = 82 * 0.8,
   jigNotes = 18;
+export const thorStart = 36,
+  thorGap = 5,
+  thorHits = 16;
 export const jigBeat = 10;
 export const ultimates = [
   [
@@ -823,9 +830,9 @@ export const ultimates = [
   [
     "Ira de Thor",
     32,
-    "Após 0,6 s, quatro trovoadas atingem um círculo de 6 m. Cada acerto obscurece a visão por 1,5 s.",
+    "Após 0,6 s, 16 descargas em 6 m renovam lentidão e cegueira. Role para fora da tempestade.",
     "#ffde67",
-    120,
+    thorStart + thorGap * thorHits,
   ],
 ];
 // 1 point of special recovery removes one second from a 37 s baseline.
@@ -2386,7 +2393,7 @@ function hit(c, t, p) {
     p.damage * (c.boons & might ? 1.1 : 1) * (c.buff === 0 ? 1.3 : 1) +
     (c.skin === 1 && t.burn ? (c.fixed ? 1 : 3) : 0);
   // Round the cumulative melody instead of rounding each note separately.
-  const melody = p.type === "jigNote";
+  const melody = p.type === "jigNote" || p.type === "thor";
   if (!melody && !p.slam && !(c.skin === 7 && p.basic))
     damage = Math.round(damage);
   const scaled =
@@ -2406,10 +2413,12 @@ function hit(c, t, p) {
         (t.instinct || 0) -
         (t.blessing ? 15 : 0))) /
     100;
+  // Preserve the old four-strike rounding budget across four microhits each.
+  const perBeat = p.type === "thor" ? Math.round(scaled * 4) / 4 : scaled;
   damage = Math.max(
     1,
     melody
-      ? Math.round(scaled * (p.beat + 1)) - Math.round(scaled * p.beat)
+      ? Math.round(perBeat * (p.beat + 1)) - Math.round(perBeat * p.beat)
       : Math.round(scaled),
   );
   if (p.finisher && c.skin === 1 && t.burn) damage += 3;
@@ -2582,7 +2591,9 @@ function hit(c, t, p) {
     c.linkUntil = c.tick + 48;
   }
   const soft =
-    snowball || ["note", "jigNote", "reel"].includes(p.type) || p.charged;
+    snowball ||
+    ["note", "jigNote", "reel", "thor"].includes(p.type) ||
+    p.charged;
   if (dealt && t.fixed && !t.poise && !p.petals && !soft) {
     t.stun = Math.max(
       t.stun || 0,
@@ -2774,7 +2785,8 @@ export function beamContact(s, ray, target) {
 export function steelLevel(c) {
   return Math.max(
     Math.ceil((c.storedSteel || 0) / 12),
-    c.chain && (c.chain < 4 || c.windup || (c.cutIndex === 4 && c.tick - c.cutAt < 9))
+    c.chain &&
+      (c.chain < 4 || c.windup || (c.cutIndex === 4 && c.tick - c.cutAt < 9))
       ? c.comboSteel || 0
       : 0,
   );
@@ -4128,7 +4140,8 @@ function concert(s, e) {
     return;
   }
   const thor = e.type === "thor";
-  if (thor && (age < 36 || (age - 36) % 24)) return;
+  const beat = (age - thorStart) / thorGap;
+  if (thor && (beat < 0 || beat >= thorHits || !Number.isInteger(beat))) return;
   for (const t of s.cats) {
     if (
       !t.hp ||
@@ -4146,10 +4159,11 @@ function concert(s, e) {
       if (age % 30 !== 18) continue;
     }
     const before = t.hits;
-    hit(c, t, { ...e, damage: thor ? 12 : 5 });
+    hit(c, t, { ...e, beat, damage: thor ? 48 / thorHits : 5 });
     if (thor && t.hits > before) {
+      if (!t.blind) signal(t, "Cegueira");
       t.blind = 91;
-      signal(t, "Cegueira");
+      if (!superArmor(t)) t.slow = Math.max(t.slow, 16);
     }
   }
 }

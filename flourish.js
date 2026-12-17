@@ -182,7 +182,14 @@ function contactArt(cat, x, y, u, t, me) {
   ctx.lineJoin = "round";
   ctx.lineWidth = 3;
   ctx.strokeStyle = "#372036";
-  const duration = cat.impactHeavy ? 21 : cat.impactKind === "beam" ? 10 : 16;
+  const shock = cat.impactKind === "shock";
+  const duration = shock
+    ? 7
+    : cat.impactHeavy
+      ? 21
+      : cat.impactKind === "beam"
+        ? 10
+        : 16;
   if (age >= 0 && age < duration) {
     const f = age / duration,
       ease = 1 - (1 - f) ** 3,
@@ -197,9 +204,16 @@ function contactArt(cat, x, y, u, t, me) {
       Math.sin(cat.impactAngle),
     );
     const r =
-      u * (cat.impactHeavy ? 1.85 : cat.impactKind === "beam" ? 0.95 : 1.32);
+      u *
+      (shock
+        ? 0.91
+        : cat.impactHeavy
+          ? 1.85
+          : cat.impactKind === "beam"
+            ? 0.95
+            : 1.32);
     ctx.save();
-    if (hurt) {
+    if (hurt && !shock) {
       // A directional rim leaves the arena and aiming reticle unobstructed.
       const dx = -Math.cos(angle),
         dy = -Math.sin(angle);
@@ -276,7 +290,7 @@ function contactArt(cat, x, y, u, t, me) {
       ctx.lineWidth = 2;
       ctx.stroke();
     }
-    for (let j = 0; j < (cat.impactHeavy ? 13 : 8); j++) {
+    for (let j = 0; j < (shock ? 4 : cat.impactHeavy ? 13 : 8); j++) {
       const d = r * (0.28 + ease * (0.78 + (j % 3) * 0.24));
       ctx.save();
       ctx.rotate(j * 2.4 + 0.24 * f);
@@ -311,7 +325,7 @@ function contactArt(cat, x, y, u, t, me) {
       } else if (cat.impactSkin === 2 || cat.impactSkin === 9) {
         for (let k = 0; k < 8; k++) {
           const d = k % 2 ? 0.055 : k % 4 ? 0.14 : 0.31;
-          ctx.lineTo(d * Math.cos(k * tau / 8), d * Math.sin(k * tau / 8));
+          ctx.lineTo(d * Math.cos((k * tau) / 8), d * Math.sin((k * tau) / 8));
         }
       } else if (cat.impactSkin === 3 || cat.impactSkin === 4) {
         ctx.moveTo(-0.48, -0.22);
@@ -388,13 +402,17 @@ function contactArt(cat, x, y, u, t, me) {
   for (const n of cat.numbers || []) {
     const dt = t - n.tick;
     if (dt < 0 || dt >= 53) continue;
-    const p = dt / (n.periodic ? 33 : 53),
+    const p = dt / (n.micro ? 17 : n.periodic ? 33 : 53),
       mine = n.source === me;
     if (!mine && cat.seat !== me) continue;
     if (p >= 1) continue;
     const side = x > innerWidth - 195 ? -1 : x < 195 || mine ? 1 : -1;
     const lane = n.seq % 3;
-    const size = n.periodic ? 16 : (mine ? 31 : 28) + (n.heavy ? 7 : 0);
+    const size = n.micro
+      ? 19
+      : n.periodic
+        ? 16
+        : (mine ? 31 : 28) + (n.heavy ? 7 : 0);
     const pop = 1 + 0.33 * Math.sin(Math.PI * Math.min(1, dt / 12));
     const xx =
       x + side * (Math.max(40, 1.3 * u) + Math.min(1, p * 4) * 42 + lane * 39);
