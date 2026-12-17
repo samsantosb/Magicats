@@ -1,4 +1,11 @@
-import { potionColors, spraying, echoPoint, sandHeight } from "./sim.js";
+import {
+  yinRange,
+  grabHeight,
+  potionColors,
+  spraying,
+  echoPoint,
+  sandHeight,
+} from "./sim.js";
 const { sin, cos, PI } = Math,
   tau = PI * 2;
 const honey = "#ffdc87",
@@ -429,6 +436,91 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
       );
   for (const c of s.cats) {
     if (!c.hp || (c.dummy && !c.cage && !c.sandHold)) continue;
+    if (c.skin === 15) {
+      const jade = "#69ffcb",
+        ink = "#17283f",
+        f = now - c.yinStart;
+      if (f >= 0 && f < 360)
+        local(...screen(c.x, c.y, 0), () => {
+          g.scale(1, sy);
+          g.globalAlpha = Math.min(1, (360 - f) / 15);
+          oval(0, 0, yinRange, yinRange, "#3ecf9c21");
+          oval(0, 0, yinRange, yinRange, jade, 0.048);
+          const pulse = (f % 60) / 60;
+          oval(
+            0,
+            0,
+            yinRange * pulse,
+            yinRange * pulse,
+            "#fff7c855",
+            0.05 * (1 - pulse),
+          );
+          g.rotate(f * 0.042);
+          for (let j = 0; j < 2; j++) {
+            const tone = j ? milk : ink;
+            g.rotate(PI);
+            for (let k = 0; k < 18; k++) {
+              const a = k * 0.09,
+                r = 0.39 * (1 - k / 18);
+              oval(3.44 * cos(a), -3.44 * sin(a), r, r, tone);
+            }
+            oval(3.44, 0, 0.39, 0.39, jade, 0.04);
+            oval(3.44, 0, 0.138, 0.138, j ? ink : milk);
+          }
+        });
+      if (c.mistUntil > now || c.rushing)
+        local(...screen(c.x, c.y, 0.7), () => {
+          const ready = now >= c.evadeReady;
+          g.rotate(-c.angle);
+          for (const sign of [-1, 1])
+            for (let j = 0; j < 3; j++) {
+              const d = (now * 0.055 + j / 3) % 1;
+              g.globalAlpha = (ready || c.rushing ? 0.85 : 0.35) * (1 - d);
+              const x = sign * (0.7 + d * 0.62),
+                y = 0.18 - d * (c.rushing ? 4 : 2);
+              line(
+                [
+                  [x, y],
+                  [x + 0.12 * sign, y - 0.44],
+                  [x - 0.14 * sign, y - 1.11],
+                ],
+                j === 1 ? milk : jade,
+                0.073,
+              );
+            }
+        });
+      const flying = c.staffAir && c.grabbing != null,
+        age = now - c.castTick;
+      if (flying || (c.action === "staff" && age >= 0 && age < 11)) {
+        local(...screen(c.x, c.y, grabHeight(c, sub) + 1.05), () => {
+          const a = flying ? ((now - c.grabStart - 11.5) * tau) / 9 : age / 11;
+          g.scale(1, sy);
+          g.rotate(flying ? a : PI / 2 - c.angle);
+          if (!flying && c.chain % 2) g.scale(1, -1);
+          if (!flying) g.globalAlpha = Math.sin(PI * a);
+          const r = flying ? 2.32 : 3.96;
+          for (let j = 0; j < (flying ? 2 : 1); j++) {
+            const end = flying ? 0 : a * 2.2 - 1.1;
+            for (let k = 0; k < 12; k++) {
+              const angle = end - 0.115 * k;
+              oval(
+                0,
+                0,
+                r,
+                r,
+                k < 3 ? milk : j ? honey : jade,
+                0.19 * (1 - k / 12),
+                0,
+                angle - 0.125,
+                angle,
+              );
+            }
+            oval(r * cos(end), r * sin(end), 0.145, 0.145, honey);
+            g.rotate(PI);
+          }
+        });
+      }
+    }
     if (c.skin === 12) {
       if (!c.form)
         local(...screen(c.x, c.y, 3.5), () => {

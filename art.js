@@ -310,6 +310,7 @@ const gaitProfiles = [
   [1.76, 0.14, 0.12, 0.28],
   [1.24, 0.06, 0.04, 0.18],
   [1.37, 0.09, 0.15, 0.23],
+  [1.8, 0.16, 0.21, 0.34],
 ];
 function cat(g, id, kind = 0) {
   const [, bounce, lean, reach] = gaitProfiles[id];
@@ -341,6 +342,7 @@ function cat(g, id, kind = 0) {
       "#ffbb6e",
       "#ffdf75",
       "#ffea9c",
+      "#ffcd72",
     ][id];
   const limb = (...args) => shape(g, ...args);
   const tail = makeTail(kind, fur, stripe, toe, tailWidth);
@@ -552,6 +554,7 @@ function cat(g, id, kind = 0) {
               "#69e5a9",
               "#64cfff",
               "#0696ac",
+              "#89eac1",
             ][id])),
       i * 0.286,
       1.423,
@@ -1311,6 +1314,72 @@ function cat(g, id, kind = 0) {
     }
     ornament("#0c96b3", 0.238, 0.92, 0, 0.106, 0.15, 0.11, "rock");
   }
+  if (id === 15) {
+    // Woven douli, jade binding and a knotted red tassel.
+    disc(hat, "#754226", 0.025, 1.01, 0.08, 0.97);
+    disc(hat, "#e9ae54", 0.29, 1.01, 0.52, 0.075, 32);
+    for (let n = 0; n < 4; n++)
+      ring(
+        hat,
+        n === 0 ? coat : "#f8cc80",
+        0.044 + n * 0.12,
+        0.996 - n * 0.213,
+        n === 0 ? 0.045 : 0.012,
+      );
+    for (let j = 0; j < 16; j++) {
+      const rib = group(hat);
+      rib.rotation.y = (j * Math.PI) / 8;
+      const reed = shape(rib, "#cc873f", 0, 0.29, 0.54, 0.011, 0.013, 0.537);
+      reed.rotation.x = 0.5;
+    }
+    decorate("#b53526", 0, 0.56, 0, 0.102, 0.078, 0.102);
+    decorate("#f8ca71", 0.82, -0.045, 0.43, 0.083, 0.12, 0.083);
+    decorate("#c5362a", 0.82, -0.25, 0.43, 0.059, 0.183, 0.059);
+    limb("#902628", 0, 0.79, 0, 0.62, 0.116, 0.54);
+    for (const side of [-1, 1]) {
+      limb("#fae3ac", side * 0.18, 0.99, 0.47, 0.05, 0.27, 0.065).rotation.z =
+        -side * 0.57;
+      limb("#542f27", side * 0.54, 1.43, 0.275, 0.074, 0.043, 0.145);
+    }
+    disc(rod, "#632d20", 0, 0.067, 3.36);
+    disc(rod, coat, 0, 0.08, 0.7);
+    for (const side of [-1, 1]) {
+      disc(rod, "#b33824", side * 1.32, 0.081, 0.55);
+      for (const y of [0.33, 1.12, 1.47, 1.61])
+        disc(rod, trim, side * y, 0.096, 0.068);
+      ornament("#88ffd9", 0, side * 1.68, 0, 0.092, 0.1, 0.092);
+    }
+    g.userData.monk = (c, time) => {
+      const airborne = c.staffAir && c.grabbing != null;
+      const age = time - c.castTick;
+      const f = c.action === "staff" && age >= 0 && age < 11 ? age / 11 : 0;
+      const weight = Math.sin(Math.PI * f);
+      const turn = (c.chain % 2 ? 1 : -1) * (f - 0.5) * 2.3;
+      rod.position.set(-0.56 * (1 - weight), 1.12, 0.48 + weight * 0.94);
+      rod.rotation.set(0.18 + weight * 1.35, 0, 0.38 * (1 - weight));
+      rod.scale.y = 0.78 + weight * 1.05;
+      if (weight) {
+        g.rotation.y += turn * weight;
+        g.rotation.z += 0.18 * weight * (c.chain % 2 ? 1 : -1);
+      }
+      if (airborne) {
+        const a =
+          Math.min(10, Math.max(0, (time - c.grabStart - 11.5) / 9)) *
+          Math.PI *
+          2;
+        rod.position.set(0, 1.15, 0.61);
+        rod.rotation.set(1.54, 0, a);
+        rod.scale.y = 1.32;
+        g.rotation.y = c.angle + 0.24 * Math.sin(a);
+        g.rotation.z = 0.15 * Math.cos(a);
+      } else if (c.rushing) {
+        g.rotation.x = 0.58;
+        rod.rotation.z = 1.36;
+      }
+      if (c.slipAt && time - c.slipAt < 14)
+        g.rotation.z += 0.64 * Math.sin(((time - c.slipAt) * Math.PI) / 14);
+    };
+  }
   if (id === 5) g.userData.staff = rod;
   if (!playing) {
     // Facet glints on the staff and clasps.
@@ -1384,7 +1453,7 @@ function cat(g, id, kind = 0) {
         ...(id === 9 ? g.children.filter((o) => o.isGroup) : []),
       ]),
     );
-  const pose = id < 12 ? id : [1, 2, 5][id - 12];
+  const pose = id < 12 ? id : [1, 2, 5, 7][id - 12];
   g.userData.animate = (time, moving, cast, hit) => {
     const cycle = g.userData.stride || 0,
       stride = Math.sin(cycle),
@@ -1505,6 +1574,11 @@ function cat(g, id, kind = 0) {
       );
       rod.rotation.set(0.09, 0, 1.39 + 0.08 * Math.sin(time * 5) + beat * 0.14);
       head.rotation.z += 0.05 * Math.sin(time * 6);
+    }
+    if (id === 15) {
+      rod.position.set(-0.6, 1.22, 0.39);
+      rod.rotation.set(0.18, 0, 0.38);
+      rod.scale.y = 0.79;
     }
     if (id === 5) rod.rotation.x += run * 0.23 * (1 - stepLift);
     if (id === 8) rod.rotation.z += run * 0.52 * stride;
@@ -2401,6 +2475,7 @@ export function draw(s, time, sub = 0) {
               break;
           }
         }
+        if (c.skin === 15) body.userData.monk(c, s.t + sub);
         if (c.skin === 9) {
           body.userData.knight(c, s.t + sub);
           if (c.leap) body.position.y += leapHeight(c.leap);
@@ -2486,23 +2561,23 @@ export function draw(s, time, sub = 0) {
             body.position.y +=
               arc *
               [0.45, 0, 0.85, 0.52, 1.05, 0.05, 0, 0.56, 0.08, 0.3, 0, 0][
-                id < 12 ? id : [1, 2, 5][id - 12]
+                id < 12 ? id : [1, 2, 5, 7][id - 12]
               ];
             body.rotation.x +=
               arc *
               [0.56, 0, -0.14, 0.42, 0.18, 0.36, 0, 0.71, -0.18, 0.2, 0, 0][
-                id < 12 ? id : [1, 2, 5][id - 12]
+                id < 12 ? id : [1, 2, 5, 7][id - 12]
               ];
             body.rotation.z +=
               arc *
               [0.12, 0, -0.2, 0.28, 0.52, 0.05, 0, -0.15, 0.32, 0.3, 0, 0][
-                id < 12 ? id : [1, 2, 5][id - 12]
+                id < 12 ? id : [1, 2, 5, 7][id - 12]
               ];
             body.scale.y *=
               1 -
               arc *
                 [0.18, 0, -0.04, 0.17, 0.1, 0.2, 0, 0.21, 0.06, 0.18, 0, 0][
-                  id < 12 ? id : [1, 2, 5][id - 12]
+                  id < 12 ? id : [1, 2, 5, 7][id - 12]
                 ];
             if (id === 4) body.rotation.y += spin;
             if (id === 8) body.rotation.y -= 1.27 * arc;

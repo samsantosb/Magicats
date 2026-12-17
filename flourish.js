@@ -1236,7 +1236,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         ctx.stroke();
         ctx.restore();
       } else if (
-        ["crush", "claw", "sword"].includes(magic.type) &&
+        ["crush", "claw", "sword", "staff"].includes(magic.type) &&
         !c.whirl &&
         !c.aerial
       ) {

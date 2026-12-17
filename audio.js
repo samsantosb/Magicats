@@ -207,7 +207,7 @@ function gesture(id, contact, level, pan, rate = 1, slot = 0) {
     !ac.sampleRate ||
     !Number.isInteger(id) ||
     id < 0 ||
-    id > 14
+    id > 15
   )
     return false;
   pending = pending.filter((t) => t > ac.currentTime);
@@ -238,7 +238,7 @@ function play({ kind, pan, level, rank, c, enemy }) {
     case "route": {
       const root = [
         523, 392, 659, 294, 784, 196, 587, 330, 698, 440, 659, 932, 622, 1047,
-        123,
+        123, 587,
       ][c.skin];
       voice(root * 0.93, root, 0.115, 0.083, "triangle", 0, pan);
       voice(root * 1.5, root * 1.5, 0.225, 0.084, "sine", 0.066, pan);

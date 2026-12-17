@@ -3523,7 +3523,8 @@ export function accents(ctx, s, u, sub) {
           );
       }
     }
-    if (c.aerial && c.grabbing != null) constellation(s, c, u, sub);
+    if (c.aerial && !c.staffAir && c.grabbing != null)
+      constellation(s, c, u, sub);
     else if (c.skin === 9) swordLight(c, s.t + sub, u);
     const finishAge = s.t + sub - c.finishAt;
     if (finishAge >= 0 && finishAge < 16 && !c.windup) {

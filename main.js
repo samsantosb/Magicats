@@ -77,6 +77,7 @@ import {
   isPlayable,
   validRoster,
   woundThreshold,
+  staffRange,
   teamRoles,
   count,
   start,
@@ -106,7 +107,7 @@ function paintMage(button, id) {
     identities[id][0] +
     " · " +
     name +
-    " Mage · " +
+    (id === 15 ? " · " : " Mage · ") +
     role +
     " · " +
     style +
@@ -381,11 +382,14 @@ function glyph(id) {
     "M13 5H27M16 6V15L6 31Q5 35 10 35H30Q35 35 34 31L24 15V6M13 21Q20 18 28 22M16 28H17M23 25H24",
     "M20 4A16 16 0 1 0 20 36A16 16 0 1 0 20 4M20 8V20L28 24M8 20H10M30 20H32M20 30V32",
     "M4 30Q20 15 35 28M5 23Q15 12 29 19M8 33H34M21 10A5 5 0 1 1 31 12",
+    "M20 3a17 17 0 1 0 0 34a17 17 0 1 0 0-34M20 3a8.5 8.5 0 0 1 0 17a8.5 8.5 0 0 0 0 17M20 10v2M20 28v2",
   ][id];
   return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${d}" fill="${[0, 8].includes(id) ? "none" : "#ffffff44"}" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 // Small painted emblems share the same element order as the recipe book.
 function emblem(id) {
+  if (id === 15)
+    return '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 36V4L12 13M20 4L28 13M32 14C47 25 3 35 4 24Q4 20 10 18M9 28L33 21M11 33L30 28" stroke="#ffe4ae" fill="none" stroke-width="2.6" stroke-linecap="round"/></svg>';
   if (id >= 12) return glyph(id);
   const drawing = [
     '<path fill="#7ce1ed" d="M20 2L29 19L20 36L11 19Z"/><path fill="#508bc6" d="M20 36L29 19L20 14Z"/><path fill="#e6ffff" d="M20 2L20 14L11 19Z"/><path fill="#a2eaff" d="M4 16L12 21L16 33L7 28ZM36 16L28 21L24 33L33 28Z"/>',
@@ -400,15 +404,20 @@ function emblem(id) {
     '<path d="M20 3Q33 20 31 26A11 11 0 1 1 9 24Q9 18 20 3Z" fill="#ff4566"/><path d="M14 23Q14 30 21 30" fill="none" stroke="#fff4d8" stroke-width="3"/>',
     '<path fill="#daefff" d="M4 34L24 14L35 4L32 16L9 38ZM7 17L24 34"/>',
     '<path fill="#ffd888" d="M12 10L33 5V27H29V13L16 16V30H12Z"/><ellipse fill="#ffacc6" cx="10" cy="30" rx="7" ry="5"/><ellipse fill="#94f9dd" cx="27" cy="27" rx="7" ry="5"/>',
+    "M20 3a17 17 0 1 0 0 34a17 17 0 1 0 0-34M20 3a8.5 8.5 0 0 1 0 17a8.5 8.5 0 0 0 0 17M20 10v2M20 28v2",
   ][id];
   return `<svg viewBox="0 0 40 40" aria-hidden="true" stroke="#ffeec2" stroke-width=".82" stroke-linecap="round" stroke-linejoin="round">${drawing}<path fill="#fff9cf" stroke="none" d="M8 4L9 8L12 9L9 10L8 14L7 10L4 9L7 8Z"/></svg>`;
 }
 const aimedE = (id) => mobilityE(id, kits[id][2].code);
 const altKey = (id) =>
-  [5, 7, 12, 13, 14].includes(id) || aimedE(id) ? "Shift+E" : "Segure E";
+  [5, 7, 12, 13, 14, 15].includes(id) || aimedE(id) ? "Shift+E" : "Segure E";
 const keyLabel = ["M1", "M2", "E"];
 // Painted element on the primary, silhouettes of the actual actions on M2 and E.
 const signs = {
+  bamboo:
+    "M4 33L32 4L36 8L8 37ZM9 28L13 32M27 9L31 13M4 16Q8 7 18 6M22 34Q32 32 36 21",
+  mist: "M5 14H22Q31 14 29 6Q25 1 21 8M3 20H31Q40 20 36 13M7 26H24Q32 28 28 34Q24 38 21 32",
+
   tempo: "M18 7V17H8V24H18V34H25V24H35V17H25V7ZM3 9H11M3 30H11",
   song: "M4 25Q20 14 36 25Q20 38 4 25ZM23 23V6L31 11M23 23a4 3 0 1 1-8 0a4 3 0 1 1 8 0",
   strikes: "M16 5L6 20H13L9 33L22 15H15ZM32 5L22 20H29L25 33L38 15H31Z",
@@ -485,8 +494,10 @@ const signsByMage = [
   "bomb vial",
   "dash cage",
   "coffin whirl",
+  "mist yin",
 ].map((row) => row.split(" "));
 function skillIcon(id, i) {
+  if (id === 15 && i === 2) return glyph(15);
   const first = {
     3: "comet",
     0: "tidal",
@@ -494,6 +505,7 @@ function skillIcon(id, i) {
     5: "whirl",
     8: "snow",
     9: "sword",
+    15: "bamboo",
   }[id];
   if (!i && !first) return emblem(affinity[id]);
   const path = signs[i ? signsByMage[id][i - 1] : first];
@@ -628,7 +640,7 @@ function compareMage(i) {
       identities[i][0] +
       " · " +
       classes[i][0] +
-      " Mage</b> · " +
+      (i === 15 ? "</b> · " : " Mage</b> · ") +
       builds[i].style +
       " · " +
       levels[builds[i].difficulty];
@@ -698,7 +710,7 @@ buttons("skins", playable, (i) => {
   $("stats").lastElementChild.title =
     "Cada ponto reduz em 1 s a recarga base de 37 s.";
   $("title").innerHTML =
-    `${classes[i][0]} Mage <span class="level" data-rank="${b.difficulty}" aria-label="Dificuldade de uso · ${levels[b.difficulty]}"><i aria-hidden="true"></i>${levels[b.difficulty]}</span><span data-role="${b.role}">${roleIcon[b.role]} ${b.role}</span>`;
+    `${i === 15 ? "Monge de jade" : classes[i][0] + " Mage"} <span class="level" data-rank="${b.difficulty}" aria-label="Dificuldade de uso · ${levels[b.difficulty]}"><i aria-hidden="true"></i>${levels[b.difficulty]}</span><span data-role="${b.role}">${roleIcon[b.role]} ${b.role}</span>`;
   powers(i);
   const sky = skies[i];
   $("recipes").textContent =
@@ -726,7 +738,12 @@ buttons("skins", playable, (i) => {
     $("recipes").textContent +=
       "\n" + altKey(i) + " · " + sky.name + " — " + sky.description;
   $("spellKeys").textContent =
-    classes[i][0] + " Mage · R " + u[0] + " · " + u[1] + "s";
+    classes[i][0] +
+    (i === 15 ? " · R " : " Mage · R ") +
+    u[0] +
+    " · " +
+    u[1] +
+    "s";
 });
 filterMages();
 function modeGuide() {
@@ -1172,7 +1189,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v69-" + code,
+  let id = "magicats-sam-v70-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   // Signalling is needed for new seats only. Keep established P2P matches
   // alive and never re-initialize the roster on a second server "open".
@@ -1332,10 +1349,10 @@ onkeydown = (e) => {
     cancelBasic();
     if (!cast) {
       selected = 2;
-      if ([5, 7, 12, 13, 14].includes(skin) && !e.shiftKey) {
+      if ([5, 7, 12, 13, 14, 15].includes(skin) && !e.shiftKey) {
         castAbility(2, null);
         selected = 0;
-      } else if ([5, 7, 12, 13, 14].includes(skin) || aimedE(skin)) {
+      } else if ([5, 7, 12, 13, 14, 15].includes(skin) || aimedE(skin)) {
         const c = game.s.cats[me];
         eDown = null;
         armed = null;
@@ -1630,7 +1647,7 @@ $("hud").onmousedown = (e) => {
     if (e.button === 0 && (rune || e.target.closest("#special"))) {
       const i = rune ? [...$("keys").children].indexOf(rune) : 3;
       cancelBasic();
-      if ([5, 7, 12, 13, 14].includes(skin) && i === 2) {
+      if ([5, 7, 12, 13, 14, 15].includes(skin) && i === 2) {
         castAbility(2, null);
         selected = 0;
         return;
@@ -1759,15 +1776,17 @@ function tick() {
     // clicks and held M1 while another skill is selected.
     const magic = fire && queuedSlot >= 0 ? spell(skin, cast) : null;
     const target = fire
-      ? cast === 10 && skin === 9
-        ? cursorTarget(reachFor(9), false, true)
-        : magic?.type === "mark"
-          ? cursorTarget(magic.range, magic.hook)
-          : magic?.type === "snowball" || (cast === 10 && skin === 10)
-            ? cursorTarget()
-            : basic && pendingAim?.id !== undefined
-              ? aimedAt(s, pendingAim, spell(skin, kits[skin][0].code))
-              : pendingAim
+      ? cast === 10 && skin === 15
+        ? cursorTarget(staffRange, true)
+        : cast === 10 && skin === 9
+          ? cursorTarget(reachFor(9), false, true)
+          : magic?.type === "mark"
+            ? cursorTarget(magic.range, magic.hook)
+            : magic?.type === "snowball" || (cast === 10 && skin === 10)
+              ? cursorTarget()
+              : basic && pendingAim?.id !== undefined
+                ? aimedAt(s, pendingAim, spell(skin, kits[skin][0].code))
+                : pendingAim
       : heldBasic && isRay(c) && selected === 0
         ? spellTarget()
         : world();
@@ -1886,7 +1905,8 @@ function hud(s, now, aimPoint) {
             ? "Ativa"
             : "✦";
     else if (!$("timer").firstElementChild)
-      $("timer").innerHTML = glyph(affinity[c.skin]);
+      $("timer").innerHTML =
+        c.skin === 15 ? emblem(15) : glyph(affinity[c.skin]);
     $("special").classList.toggle(
       "ready",
       !c.ultimate && !c.armor && !c.form && !c.cd,
@@ -2270,7 +2290,9 @@ function hud(s, now, aimPoint) {
   if (castState(c))
     $("combo").textContent =
       castState(c) +
-      (c.aerial && c.grabbing != null ? " · " + c.airHits + "/5" : "");
+      (c.aerial && c.grabbing != null
+        ? " · " + c.airHits + (c.staffAir ? "/10" : "/5")
+        : "");
   if (armed === skyCode || (armed === 2 && aimedE(skin))) {
     $("combo").textContent = "M1 confirma · M2 ou C cancela";
     $("quick").textContent =
@@ -2438,6 +2460,17 @@ function hud(s, now, aimPoint) {
     if (b.counterUntil > s.t)
       timers.unshift(
         "Riposta M1 · " + ((b.counterUntil - s.t) / 60).toFixed(1) + "s",
+      );
+    if (b.mistUntil > s.t)
+      timers.unshift(
+        (b.evadeReady > s.t ? "Névoa" : "Esquiva") +
+          " · " +
+          ((b.mistUntil - s.t) / 60).toFixed(1) +
+          "s",
+      );
+    if (b.yinStart && s.t - b.yinStart < 360)
+      timers.push(
+        "Yin-Yang · " + Math.ceil((360 + b.yinStart - s.t) / 60) + "s",
       );
     if (b.bleeds) {
       const wounds = Object.values(b.bleeds);

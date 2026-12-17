@@ -323,6 +323,21 @@ export function synthesize(skin, contact, slot = 0) {
       }
       layer(0.005, span, second ? 1120 : 290, second ? 220 : 735, 0.11);
       break;
+    case 15:
+      if (second) {
+        gust(0, 0.42, 350, 2900, 0.64);
+        gust(0.14, 0.29, 1700, 290, 0.32);
+      } else if (field || ultimate) {
+        for (let j = 0; j < (ultimate ? 5 : 2); j++)
+          ring(j * 0.105, 0.43, [440, 660, 880, 990, 1320][j], 0.31);
+        gust(0, 0.4, 280, 2080, 0.47);
+      } else {
+        gust(0, 0.1, 1440, 370, 0.66);
+        layer(0.012, 0.093, contact ? 195 : 360, 84, 0.44);
+        ring(0.014, 0.076, contact ? 634 : 850, 0.3);
+        ring(0.015, 0.05, 1476, 0.14);
+      }
+      break;
     case 14:
       // A close dry scrape followed by falling grit, with no tonal chime.
       gust(0, span, second ? 240 : 1370, second ? 1840 : 255, 1.07);

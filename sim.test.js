@@ -284,6 +284,7 @@ test("number keys resolve to the current mage and never accept legacy slots", ()
     "garden",
     "sun",
     "crag",
+    "garden",
   ];
   for (const [i, b] of builds.entries()) {
     assert.equal(classes[i][3].length, 4);
@@ -1141,9 +1142,9 @@ test("arena skills use the native school and M1 is repeatable without spending a
     assert.ok(interval >= 12 && interval <= 51);
     for (let i = 0; i <= interval * 2; i++) {
       fireSlot(s, 0);
-      const frame = [5, 7, 9].includes(id)
+      const frame = [5, 7, 9, 15].includes(id)
         ? 1 +
-          [0, interval, { 5: 39, 7: 2 * interval, 9: 24 }[id]]
+          [0, interval, { 5: 39, 7: 2 * interval, 9: 24, 15: 24 }[id]]
             .filter((frame) => frame <= i)
             .at(-1)
         : 1 +
@@ -1560,6 +1561,12 @@ test("all field edges match the first pulse within .01 units", () => {
       step(s, [[0, 0, 6, 0, skyCode], idle]);
       if (id === 12) {
         assert.equal(s.cats[0].hidden, 180);
+        continue;
+      }
+      if (id === 15) {
+        t.x = s.cats[0].x + 4.5 + (inside ? -0.01 : 0.01);
+        advanceDuel(s, 60);
+        assert.equal(t.hits, Number(inside), sky.name);
         continue;
       }
       if (id >= 13) {
@@ -2633,11 +2640,11 @@ test("held M1 strings expose their real startup, recovery and impact in training
     for (let i = 0; i < 140 && !c.finishAt; i++) fireSlot(s, 0);
     assert.ok(c.finishAt, finishers[id][0]);
     assert.equal(c.chain, chainSize(id));
-    const startup = { 5: 12, 7: 8, 9: 7 }[id] || 0;
+    const startup = { 5: 12, 7: 8, 9: 7, 15: 8 }[id] || 0;
     assert.equal(s.startup, startup);
     assert.equal(
       s.recovery,
-      [27, 27, 0, 8, 27, 26, 27, 23, 27, 31, 20, 8, 0, 0, 27][id],
+      [27, 27, 0, 8, 27, 26, 27, 23, 27, 31, 20, 8, 0, 0, 27, 30][id],
     );
     if (startup) {
       const n = t.hits;
@@ -2646,7 +2653,7 @@ test("held M1 strings expose their real startup, recovery and impact in training
       advanceDuel(s, 1);
       assert.equal(t.hits, n + 1);
       if (id === 9) assert.ok(t.uppercut && t.lift && t.stun);
-      else assert.equal(t.lastStun, { 5: 18, 7: 11 }[id]);
+      else assert.equal(t.lastStun, { 5: 18, 7: 11, 15: 12 }[id]);
     } else if (id === 11) {
       advanceDuel(s, 4);
       assert.equal(t.lastStun, 0);
@@ -2755,15 +2762,15 @@ test("late penultimate input and woven E converge through the third ice projecti
 });
 
 test("retired Chrono is absent from every bot draw and rejected in rooms, Sand keeps its ID", () => {
-  assert.equal(playable.length, 14);
+  assert.equal(playable.length, 15);
   assert.equal(classes[14][0], "Sand");
   assert.ok(validRoster([14, 0, 14, 1, 4, 2]));
-  for (const ids of [[0, 13], [13], [14, "13"], [14, , 1], [15], []])
+  for (const ids of [[0, 13], [13], [14, "13"], [14, , 1], [16], []])
     assert.equal(validRoster(ids), false);
   const draws = playable.map(
     (_, i) => botRoster(0, 14, () => (i + 0.5) / playable.length)[1],
   );
-  assert.deepEqual(draws, [...Array(13).keys(), 14]);
+  assert.deepEqual(draws, [...Array(13).keys(), 14, 15]);
 });
 test("every local bot seat draws independently, including mirrors and allies", () => {
   for (const mode of [0, 1, 2, 3, 4]) {
@@ -3641,8 +3648,8 @@ test("Rollback replays a late aerial grab with exactly five hits", () => {
   assert.deepEqual(play(true), expected);
 });
 
-test("Opening M1 hitstun for all fifteen kits, including zero on guided and continuous hits", () => {
-  const opening = [6, 8, 0, 0, 0, 9, 0, 4, 5, 5, 0, 0, 0, 0, 6];
+test("Opening M1 hitstun for all kits, including zero on guided and continuous hits", () => {
+  const opening = [6, 8, 0, 0, 0, 9, 0, 4, 5, 5, 0, 0, 0, 0, 6, 5];
   for (const id of kits.keys()) {
     const s = arenaDuel(id),
       t = s.cats[1];
@@ -3972,4 +3979,122 @@ test("Temporal prison roots without damaging the target or changing laser damage
     advanceDuel(s, 70);
     assert.ok(!b.cage && !b.snare);
   }
+});
+
+test("Sakat follows with five separate staff contacts, all with hitstun", () => {
+  const s = arenaDuel(15),
+    [a, t] = s.cats;
+  t.x = 0;
+  const contacts = [];
+  for (let n = 0; n < 80; n++) {
+    const before = t.hits;
+    fireSlot(s, 0);
+    if (t.hits !== before) contacts.push([n, t.stun]);
+  }
+  assert.deepEqual(contacts, [
+    [0, 5],
+    [12, 5],
+    [24, 6],
+    [36, 6],
+    [56, 12],
+  ]);
+  assert.ok(a.x > -3);
+});
+test("Mist speeds up walking and evades one strike without blocking the next", () => {
+  const s = equip(start(0, [15, 9])),
+    [a, t] = s.cats;
+  a.x = -2;
+  t.x = 1;
+  a.y = t.y = 0;
+  fireSlot(s, 1);
+  assert.equal(a.mistUntil - s.t, 300);
+  const x = a.x;
+  step(s, [
+    [1, 0, 1, 0, 0],
+    [0, 0, -3, 0, 1],
+  ]);
+  assert.ok(a.x - x > 0.19);
+  assert.equal(a.hits, 0);
+  assert.equal(a.blockKind, "evade");
+  advanceDuel(s, 11);
+  step(s, [idle, [0, 0, -3, 0, 1]]);
+  assert.equal(a.hits, 1);
+  advanceDuel(s, 300);
+  assert.ok(a.mistUntil < s.t);
+});
+test("Yin-Yang follows Sakat, drains real damage, excludes allies and expires after six pulses", () => {
+  const s = teamFight(15),
+    [a, t, ally, other] = s.cats;
+  other.x = 14;
+  playTeam(s, 3);
+  assert.equal(t.hits, 0);
+  t.x = 0;
+  playTeam(s, 0, 1);
+  assert.ok(t.slow);
+  playTeam(s, 0, 59);
+  assert.equal(t.hits, 1);
+  playTeam(s, 0, 316);
+  assert.equal(t.hits, 6);
+  assert.equal(ally.hits + other.hits, 0);
+  assert.equal(a.hp, a.max - 40 + Math.floor(t.taken / 2));
+});
+test("Sakat targets the closest rival to the cursor, not the nearest body, and hits ten times", () => {
+  const s = teamFight(15),
+    [a, b, ally, t] = s.cats;
+  b.x = -3;
+  b.y = 3;
+  t.x = 6;
+  ally.y = 9;
+  playTeam(s, 10);
+  assert.ok(a.rushing && superArmor(a));
+  playTeam(s, 0, 13);
+  assert.equal(a.grabbing, 3);
+  assert.equal(t.captive, 0);
+  assert.ok(superArmor(a));
+  playTeam(s, 0, 125);
+  assert.equal(t.hits, 10);
+  assert.equal(b.hits, 0);
+  assert.equal(a.grabbing, null);
+  assert.equal(t.captive, null);
+  assert.ok(!superArmor(a));
+});
+test("Staff rush spends R only on a valid attempt and misses a sideways roll under rollback", () => {
+  const s = arenaDuel(15);
+  s.cats[1].x = 15;
+  step(s, [[0, 0, 18, 0, 10], idle]);
+  assert.ok(!s.cats[0].ultimate);
+  const direct = arenaDuel(15),
+    net = new Rollback(arenaDuel(15), [0, 1]);
+  const roll = [0, 1, 0, 1, rollCode];
+  for (let n = 0; n < 125; n++) {
+    const a = n === 0 ? [0, 0, 6, 0, 10] : idle;
+    step(direct, [a, n === 2 ? roll : idle]);
+    net.put(n, 0, a);
+    if (n !== 2) net.put(n, 1, idle);
+    if (n === 32) net.put(2, 1, roll);
+    net.advance();
+  }
+  assert.ok(direct.cats[0].ultimate > 0);
+  assert.equal(direct.cats[1].hits, 0);
+  assert.deepEqual(net.s, direct);
+});
+test("Both air seats can take outside damage, killing Sakat releases his target", () => {
+  const s = equip(start(3, [15, 1, 9, 9])),
+    [a, t, ally, enemy] = s.cats;
+  s.cats.forEach((c, i) =>
+    Object.assign(c, { x: [-3, 1, 1, 0][i], y: [0, 0, 3, -3][i] }),
+  );
+  playTeam(s, 10);
+  playTeam(s, 0, 12);
+  assert.equal(t.captive, 0);
+  const strike = [idle, idle, [0, 0, 0, -3, 1], [0, 0, 0, 3, 1]];
+  step(s, strike);
+  assert.ok(a.taken && t.taken);
+  assert.ok(superArmor(a) && !a.stun);
+  a.hp = 1;
+  ally.x = 14; // Keep the allied blade out of reach of the enemy rescuer.
+  playTeam(s, 0, 11);
+  step(s, strike);
+  assert.equal(a.hp, 0);
+  assert.equal(t.captive, null);
 });
