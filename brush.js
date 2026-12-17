@@ -176,6 +176,9 @@ const pigments = [
   "#e66c89",
   "#a8dfff",
   "#ffbad5",
+  "#7de8a6",
+  "#6ccfff",
+  "#f7c276",
 ];
 const pigment = (e, fallback) =>
   pigments[e.ids?.find((id) => id !== fallback)] ||
@@ -3214,9 +3217,9 @@ function royalCut(c, time, u) {
   const last = Math.min(age, 8),
     finish = stage === 3;
   const edge = bladePose(c, c.cutAt + last);
-  if (!edge || edge.spin) return;
-  const color = finish ? "#ffaf72" : "#69daf3";
-  const ink = finish ? "#d36847" : "#3372a5";
+  if (!edge || edge.spin || finish) return;
+  const color = "#69daf3";
+  const ink = "#3372a5";
   const point = (frame, k) => {
     const pose = bladePose(c, c.cutAt + frame);
     const d = k * pose.reach;
@@ -3232,24 +3235,8 @@ function royalCut(c, time, u) {
   const fade = Math.min(1, (15 - age) / 7);
   g.save();
   g.globalAlpha *= fade;
-  if (stage === 3) {
-    const span = point(Math.min(last, 4), 1);
-    const len = Math.hypot(span[0] - base[0], span[1] - base[1]);
-    local(...base, angle, () => {
-      const surge = Math.min(1, (age + 1) / 5);
-      for (const side of [-1, 1]) {
-        const path = curve(16, (k) => [
-          len * k,
-          side * u * (0.21 + 0.46 * sin(pi * k)) * (1 - k * 0.7),
-        ]);
-        stroke(path, 0.127 * u, color);
-        stroke(path, 0.059 * u, paper);
-      }
-      swirl(len * 0.57, 0, u * 0.76 * surge, 0.33, 0, u * 0.065, color, tau);
-      gleam(len, 0, u * 0.65 * surge, pi / 2, ink);
-    });
-  } else if (last > 0) {
-    const start = Math.max(0, age - (finish ? 10 : 7.5));
+  if (last > 0) {
+    const start = Math.max(0, age - 7.5);
     const sample = (k) => start + (last - start) * k;
     // A crescent with two fine edges, split at the tail like a brush stroke.
     const outer = curve(28, (k) => point(sample(k), 1 - 0.12 * (1 - k) ** 2));
@@ -3258,9 +3245,7 @@ function royalCut(c, time, u) {
         sample(k),
         1 -
           0.12 * (1 - k) ** 2 -
-          (finish ? 0.39 : 0.27) *
-            Math.sin(k * pi * 0.76) *
-            Math.min(1, last / 4),
+          0.27 * Math.sin(k * pi * 0.76) * Math.min(1, last / 4),
       ),
     );
     const wash = g.createLinearGradient(...outer[0], ...tip);
@@ -3273,7 +3258,7 @@ function royalCut(c, time, u) {
     g.closePath();
     g.fillStyle = wash;
     g.fill();
-    const width = u * Math.min(1, last / 3) * (finish ? 0.18 : 0.12);
+    const width = u * Math.min(1, last / 3) * 0.12;
     stroke(outer, width, ink);
     stroke(outer, width * 0.76, color);
     stroke(outer, width * 0.43, "#ffffef");
@@ -3282,8 +3267,8 @@ function royalCut(c, time, u) {
       point(sample(k * 0.81), 1.02 - 0.065 * (1 - k)),
     );
     stroke(filament, width * 0.27, paper);
-    for (let j = 0; j < (finish ? 7 : 4); j++) {
-      const k = (j + 0.42) / (finish ? 7 : 4);
+    for (let j = 0; j < 4; j++) {
+      const k = (j + 0.42) / 4;
       const [x, y] = point(sample(k), 0.82 + 0.16 * cos(j * 2.7));
       const glint = Math.sin(pi * k) * Math.min(1, last / 5);
       gleam(
@@ -3299,7 +3284,7 @@ function royalCut(c, time, u) {
     // A luminous fuller and a swept gold guard on the two-handed blade.
     const length = Math.hypot(tip[0] - base[0], tip[1] - base[1]);
     local(...base, angle, () => {
-      const w = u * (finish ? 0.34 : 0.27);
+      const w = u * 0.27;
       g.scale(length / 100, w / 10);
       wash("M0 0L8 -9L77 -6L100 0L77 6L8 9Z", "#d4f5ff", ink, 1.1);
       wash("M5 0L100 0L77 6L8 9Z", "#72b2df");
@@ -3308,7 +3293,7 @@ function royalCut(c, time, u) {
       wash("M9 0L13 -3L18 0L13 3Z", "#fff5af");
     });
     glow(...tip, u * 0.58, color);
-    gleam(...tip, u * (0.37 + 0.18 * finish), angle + pi / 2, ink);
+    gleam(...tip, u * 0.37, angle + pi / 2, ink);
   }
   g.restore();
 }
@@ -3397,11 +3382,11 @@ function constellation(s, c, u, sub) {
 }
 function swordLight(c, time, u) {
   const edge = bladePose(c, time),
-    tint = "#89e9ff";
+    tint = edge?.finish ? "#ffdd88" : "#89e9ff";
   g.save();
   if (!edge?.spin) royalCut(c, time, u);
   else {
-    const age = time - c.spinStart;
+    const age = time - (edge.finish ? c.cutAt : c.spinStart);
     const tail = Math.min(age, 6.8);
     const at = (pose, k) =>
       screen(

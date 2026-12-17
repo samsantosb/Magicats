@@ -1,3 +1,4 @@
+import { drawNew } from "./expansionArt.js";
 import { breeds, signatureCats } from "./breeds.js";
 import {
   wallShape,
@@ -22,6 +23,7 @@ import {
 import {
   classes,
   grabHeight,
+  spinFinishRadius,
   leapPoint,
   liftHeight,
   leapHeight,
@@ -1055,12 +1057,14 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
     sky(ctx, s, u, sub);
     drawItems(ctx, s, u);
     for (const e of s.effects) {
+      if (e.extra || e.type === "echoRay" || e.ids?.[0] >= 12) continue;
       if (areas.includes(e.type) && e.type !== "sphere")
         paintField(e, u, e.total - e.life + sub);
       paintMagic(ctx, s, e, u, sub);
     }
-    for (const p of s.shots) projectile(ctx, p, u, t);
+    for (const p of s.shots) if (p.type !== "flask") projectile(ctx, p, u, t);
     accents(ctx, s, u, sub);
+    drawNew(ctx, s, u, t, sub, screen);
     edgeWarnings(s, me);
     for (const cat of s.cats) {
       const [x, y] = screen(
@@ -1071,6 +1075,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
           leapHeight(cat.leap) +
           (cat.lift ? liftHeight(cat.lift, cat.twister, cat.uppercut) : 0),
       );
+      if (cat.hiddenGhost) continue;
       contactArt(cat, x, y, u, s.showTick ?? s.t + sub, me);
       if (!cat.hp) continue;
       if (cat.reactionTime || cat.healTime) {
@@ -1089,7 +1094,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         ctx.fillText(label, x, yy);
         ctx.restore();
       }
-      if (cat.windup) {
+      if (cat.windup && cat.skin !== 9) {
         const a = 1 - cat.windup / cat.prepare;
         ctx.save();
         ctx.translate(x, y);
@@ -1137,7 +1142,16 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
       ctx.fillText("Errou", mx + u, my);
       ctx.restore();
     }
-    if (mouse && c.hp && !c.windup && !c.leap && !s.end) {
+    if (
+      mouse &&
+      c.hp &&
+      !c.windup &&
+      !c.leap &&
+      !c.sandHold &&
+      !c.sandCast &&
+      !(c.skin === 12 && c.form) &&
+      !s.end
+    ) {
       const [x, y] = screen(c.x, c.y),
         ax = mouse.x - c.x,
         ay = mouse.y - c.y;
@@ -1145,7 +1159,42 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         scale = c.buff === 2 ? 1.25 : 1;
       const ratio = (screen(0, 1)[1] - screen(0, 0)[1]) / u;
       const shape = delivery(magic, scale);
-      if (magic.type === "dash") {
+      if (magic.type === "sword" && c.chain === 2) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(1, ratio);
+        ctx.strokeStyle = "#ffda87ba";
+        ctx.beginPath();
+        ctx.arc(0, 0, u * spinFinishRadius, 0, tau);
+        ctx.stroke();
+        ctx.restore();
+      } else if (
+        ["bomb", "cage", "coffin", "sandstorm", "warp"].includes(magic.type)
+      ) {
+        const k = Math.max(1, Math.hypot(ax, ay) / 14),
+          dest =
+            magic.type === "warp"
+              ? leapPoint(c, ax / k, ay / k, s)
+              : aim(c.x, c.y, ax, ay);
+        ctx.save();
+        ctx.translate(...screen(dest.x, dest.y));
+        ctx.scale(1, ratio);
+        ctx.strokeStyle = magic.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(
+          0,
+          0,
+          u *
+            { bomb: 4, cage: 3.75, coffin: 3.7, sandstorm: 5.2, warp: 0.7 }[
+              magic.type
+            ],
+          0,
+          tau,
+        );
+        ctx.stroke();
+        ctx.restore();
+      } else if (magic.type === "dash") {
         const length = clearDistance(s, c, angle, airDistance);
         ctx.save();
         ctx.translate(x, y);

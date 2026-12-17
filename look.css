@@ -1641,7 +1641,7 @@ main {
 #shuffle svg {transition:transform .25s}
 #lobby :is(#shuffle,#prevCat,#nextCat):disabled {opacity:.45;cursor:default}
 #lobby #skins {
-  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;
   margin:13px 0;align-items:stretch
 }
 #lobby #skins button {

@@ -220,7 +220,7 @@ test("compact plates clear bodies and remain readable when six cats converge", (
 import { synthesize } from "./timbres.js";
 test("every class has distinct normalized cast and contact audio with silent tails", () => {
   const sounds = new Set();
-  for (let id = 0; id < 12; id++)
+  for (let id = 0; id < 15; id++)
     for (const contact of [false, true]) {
       const samples = synthesize(id, contact);
       assert.ok(samples.every((n) => Number.isFinite(n) && Math.abs(n) <= 1));
@@ -228,5 +228,5 @@ test("every class has distinct normalized cast and contact audio with silent tai
       assert.equal(samples.at(-1), 0);
       sounds.add(Buffer.from(samples.buffer).toString("base64"));
     }
-  assert.equal(sounds.size, 24);
+  assert.equal(sounds.size, 30);
 });

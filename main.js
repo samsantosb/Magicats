@@ -1,3 +1,4 @@
+import { energyMax, isRay } from "./sim.js";
 import {
   openLane,
   unpack,
@@ -372,11 +373,15 @@ function glyph(id) {
     "M20 3Q31 18 31 24A11 11 0 1 1 9 24Q9 18 20 3ZM14 25Q15 30 20 30",
     "M5 35L22 18L32 5L35 4L34 14L12 36ZM7 17L24 34",
     "M13 29V10L32 5V25M13 29a5 4 0 1 1-10 0a5 4 0 1 1 10 0M32 25a5 4 0 1 1-10 0a5 4 0 1 1 10 0",
+    "M13 5H27M16 6V15L6 31Q5 35 10 35H30Q35 35 34 31L24 15V6M13 21Q20 18 28 22M16 28H17M23 25H24",
+    "M20 4A16 16 0 1 0 20 36A16 16 0 1 0 20 4M20 8V20L28 24M8 20H10M30 20H32M20 30V32",
+    "M4 30Q20 15 35 28M5 23Q15 12 29 19M8 33H34M21 10A5 5 0 1 1 31 12",
   ][id];
   return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${d}" fill="${[0, 8].includes(id) ? "none" : "#ffffff44"}" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 // Small painted emblems share the same element order as the recipe book.
 function emblem(id) {
+  if (id >= 12) return glyph(id);
   const drawing = [
     '<path fill="#7ce1ed" d="M20 2L29 19L20 36L11 19Z"/><path fill="#508bc6" d="M20 36L29 19L20 14Z"/><path fill="#e6ffff" d="M20 2L20 14L11 19Z"/><path fill="#a2eaff" d="M4 16L12 21L16 33L7 28ZM36 16L28 21L24 33L33 28Z"/>',
     '<path fill="#ed8c3d" d="M23 3L7 23L17 24L12 38L34 14H23Z"/><path fill="#fff8ad" d="M23 3L7 21L21 19L12 38L31 15H20Z"/>',
@@ -395,7 +400,7 @@ function emblem(id) {
 }
 const aimedE = (id) => mobilityE(id, kits[id][2].code);
 const altKey = (id) =>
-  [5, 7].includes(id) || aimedE(id) ? "Shift+E" : "Segure E";
+  [5, 7, 12, 13, 14].includes(id) || aimedE(id) ? "Shift+E" : "Segure E";
 const keyLabel = ["M1", "M2", "E"];
 // Painted element on the primary, silhouettes of the actual actions on M2 and E.
 const signs = {
@@ -453,6 +458,10 @@ const signs = {
   pulse: "M3 20H11L16 8L23 32L29 18H37M8 11Q20 -2 32 11M8 29Q20 42 32 29",
   snowball:
     "M24 7A13 13 0 1 0 24 33A13 13 0 1 0 24 7M17 19Q17 13 24 13M2 12H9M4 20H7M1 28H10",
+  bomb: "M17 12A12 12 0 1 0 25 14L29 9L23 6ZM27 7Q31 1 34 6M11 24L15 19",
+  vial: "M14 5H26V12Q39 22 28 32Q20 39 12 32Q1 22 14 12ZM10 22H30M20 17V29",
+  cage: "M5 34H35M7 32V16Q20 -6 33 16V32M14 32V13L20 6L26 13V32M5 19H35",
+  coffin: "M20 3L31 12L27 34H13L9 12ZM4 24Q13 17 35 17M5 29L35 23",
   snow: "M20 5V35M7 12L33 28M7 28L33 12M12 4L20 10L28 4M12 36L20 30L28 36M4 17L10 20L4 23M36 17L30 20L36 23",
 };
 const signsByMage = [
@@ -468,6 +477,9 @@ const signsByMage = [
   "whirl leap",
   "tempo song",
   "strikes volts",
+  "bomb vial",
+  "dash cage",
+  "coffin whirl",
 ].map((row) => row.split(" "));
 function skillIcon(id, i) {
   const first = {
@@ -821,21 +833,24 @@ function launch(skins, humans, index, training = false) {
       "beforeend",
       '<span class="rhythm energy" aria-hidden="true"></span>',
     );
-  if (skin === 2) primary.querySelector(".rhythm").classList.add("energy");
+  if ([2, 13].includes(skin))
+    primary.querySelector(".rhythm").classList.add("energy");
   $("moveHint").textContent =
-    skin === 11
-      ? "E · Sobrecarga"
-      : skin === 10
-        ? "E · Roda encantada"
-        : skin === 5
-          ? "M2 · Tombo · E · Couraça"
-          : skin === 7
-            ? "E · Caçada · Shift+E → M1"
-            : skin === 9
-              ? "M2 · Segure para girar · E → M1"
-              : aimedE(skin)
-                ? "E → M1" + (skin === 9 ? "" : " · Shift+E → M1")
-                : "Segure E · Área";
+    skin >= 12
+      ? "E · " + kits[skin][2].name
+      : skin === 11
+        ? "E · Sobrecarga"
+        : skin === 10
+          ? "E · Roda encantada"
+          : skin === 5
+            ? "M2 · Tombo · E · Couraça"
+            : skin === 7
+              ? "E · Caçada · Shift+E → M1"
+              : skin === 9
+                ? "M2 · Segure para girar · E → M1"
+                : aimedE(skin)
+                  ? "E → M1" + (skin === 9 ? "" : " · Shift+E → M1")
+                  : "Segure E · Área";
   if (aimedE(skin))
     $("keys").lastElementChild.title += " · E e M1 para confirmar";
   if (skin !== 9)
@@ -1152,7 +1167,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v64-" + code,
+  let id = "magicats-sam-v65-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   // Signalling is needed for new seats only. Keep established P2P matches
   // alive and never re-initialize the roster on a second server "open".
@@ -1312,10 +1327,10 @@ onkeydown = (e) => {
     cancelBasic();
     if (!cast) {
       selected = 2;
-      if ([5, 7].includes(skin) && !e.shiftKey) {
+      if ([5, 7, 12, 13, 14].includes(skin) && !e.shiftKey) {
         castAbility(2, null);
         selected = 0;
-      } else if ([5, 7].includes(skin) || aimedE(skin)) {
+      } else if ([5, 7, 12, 13, 14].includes(skin) || aimedE(skin)) {
         const c = game.s.cats[me];
         eDown = null;
         armed = null;
@@ -1433,6 +1448,7 @@ function spellTarget() {
   const s = game.s,
     u = screen(1, 0)[0] - screen(0, 0)[0];
   const skill = spell(skin, activeSkill().code);
+  if (skin >= 12 && !skill.basic) return ground;
   if (skill.type === "mark") return cursorTarget(skill.range, skill.hook);
   if (skill.type === "snowball") return cursorTarget();
   let best = 1,
@@ -1441,6 +1457,7 @@ function spellTarget() {
     for (const cat of s.cats) {
       if (
         !cat.hp ||
+        cat.hidden ||
         cat === s.cats[me] ||
         (cat.team === s.cats[me].team && !(skin === 2 && skill.basic))
       )
@@ -1467,7 +1484,16 @@ function aimedAt(s, point, skill) {
 }
 function requestSpell(index, automatic = false) {
   const c = game.s.cats[me];
-  if (c.captive != null || c.grabbing != null || cast || !c.hp || c.freeze > 13)
+  if (
+    c.sandHold ||
+    c.sandCast ||
+    (c.skin === 12 && c.form) ||
+    c.captive != null ||
+    c.grabbing != null ||
+    cast ||
+    !c.hp ||
+    c.freeze > 13
+  )
     return;
   if (skin === 9 && index === 1 && c.exhausted) return;
   const remaining = index === 3 ? c.ultimate : c.slots[index].lock;
@@ -1523,6 +1549,9 @@ function requestSpell(index, automatic = false) {
 function repeatReady(c) {
   if (
     !repeat ||
+    c.sandHold ||
+    c.sandCast ||
+    (c.skin === 12 && c.form) ||
     cast ||
     !c.hp ||
     c.rolling ||
@@ -1596,7 +1625,7 @@ $("hud").onmousedown = (e) => {
     if (e.button === 0 && (rune || e.target.closest("#special"))) {
       const i = rune ? [...$("keys").children].indexOf(rune) : 3;
       cancelBasic();
-      if ([5, 7].includes(skin) && i === 2) {
+      if ([5, 7, 12, 13, 14].includes(skin) && i === 2) {
         castAbility(2, null);
         selected = 0;
         return;
@@ -1734,7 +1763,7 @@ function tick() {
             : basic && pendingAim?.id !== undefined
               ? aimedAt(s, pendingAim, spell(skin, kits[skin][0].code))
               : pendingAim
-      : heldBasic && c.skin === 2 && selected === 0
+      : heldBasic && isRay(c) && selected === 0
         ? spellTarget()
         : world();
     const v = [...direction(), target.x - c.x, target.y - c.y, fire ? cast : 0];
@@ -1766,7 +1795,7 @@ function tick() {
       cast = pendingAim ? kits[skin][1].code : 0;
       if (cast) selected = 1;
     }
-    if (heldBasic && c.skin === 2 && !c.rolling && v[4] !== rollCode) v[5] = -1;
+    if (heldBasic && isRay(c) && !c.rolling && v[4] !== rollCode) v[5] = -1;
     const input = peer ? sampleFacing(v, t, game.frames.get(t - 1)?.[me]) : v;
     game.put(t, me, input);
     if (peer) outbound.push([t, input]);
@@ -2017,7 +2046,10 @@ function hud(s, now, aimPoint) {
     const rhythm = $("keys").querySelector(".rhythm");
     if (c.energy != null) {
       const meter = $("keys").querySelector(".energy");
-      meter.style.setProperty("--energy", c.energy / 1.8 + "%");
+      meter.style.setProperty(
+        "--energy",
+        (100 * c.energy) / energyMax(c) + "%",
+      );
       meter.classList.toggle("empty", !!c.exhausted);
     }
     rhythm.classList.toggle("spent", c.chain === chainSize(c.skin));
@@ -2050,7 +2082,7 @@ function hud(s, now, aimPoint) {
       .forEach((node, i) => node.classList.toggle("lit", i < (c.chain || 0)));
     c.slots.forEach(({ lock, total }, i) => {
       const node = $("keys").children[i];
-      if ((c.skin === 2 && i === 0) || (c.skin === 9 && i === 1)) lock = 0;
+      if ((isRay(c) && i === 0) || (c.skin === 9 && i === 1)) lock = 0;
       node.classList.toggle("locked", !!lock);
       node.style.setProperty("--fill", (lock ? (100 * lock) / total : 0) + "%");
       node.classList.toggle("selected", selected === i);
@@ -2062,7 +2094,7 @@ function hud(s, now, aimPoint) {
       c.armor && !selected
         ? "Esmagar · 0.9s"
         : skin === 9 && selected === 1
-          ? "Whirlwind · " + Math.round(c.energy / 1.8) + "%"
+          ? "Whirlwind · " + Math.round((100 * c.energy) / energyMax(c)) + "%"
           : skill.name + " · " + skill.seconds + "s";
     const focus = spell(c.skin, activeSkill().code);
     const shape = delivery(focus);
@@ -2172,9 +2204,25 @@ function hud(s, now, aimPoint) {
   if (c.energy != null && !selected)
     $("combo").textContent =
       (c.exhausted ? "Recarregando · " : "Energia · ") +
-      Math.round(c.energy / 1.8) +
+      Math.round((100 * c.energy) / energyMax(c)) +
       "%";
   if (c.skin === 3 && c.form) $("combo").textContent = "Mísseis · 0,15 s";
+  if (c.hidden || c.cage || c.delay || c.exposed || c.poison)
+    $("quick").textContent =
+      (c.hidden
+        ? "Invisível"
+        : c.cage
+          ? "Prisão · Defesa −50%"
+          : c.delay
+            ? "Recarga +25%"
+            : c.exposed
+              ? "Dano recebido +20%"
+              : "Veneno") +
+      " · " +
+      ((c.hidden || c.cage || c.delay || c.exposed || c.poison) / 60).toFixed(
+        1,
+      ) +
+      "s";
   if (c.electric || c.tempo)
     $("quick").textContent =
       (c.electric ? "Sobrecarga · M1 0,18 s" : "Passo ligeiro · +30%") +
@@ -2185,7 +2233,8 @@ function hud(s, now, aimPoint) {
     $("combo").textContent =
       "Couraça · +30% · " + ((c.cuirassUntil - s.t) / 60).toFixed(1) + "s";
   if (c.whirl)
-    $("combo").textContent = "Whirlwind · " + Math.round(c.energy / 1.8) + "%";
+    $("combo").textContent =
+      "Whirlwind · " + Math.round((100 * c.energy) / energyMax(c)) + "%";
   if (c.fury && !armed && !c.form)
     $("quick").textContent =
       "Caçada · " + (c.fury / 60).toFixed(1) + "s · Velocidade ↑ · Dreno 35%";
@@ -2327,7 +2376,7 @@ function hud(s, now, aimPoint) {
     dot.style.top = 50 + (47 * b.y) / radius + "%";
     dot.style.background =
       i === me ? "#fff79a" : b.team === c.team ? "#6dffff" : "#ff5858";
-    bar.hidden = !plates[i] || obscured;
+    bar.hidden = b.hiddenGhost || !plates[i] || obscured;
     if (bar.hidden) return;
     bar.classList.toggle(
       "marked",
@@ -2577,7 +2626,7 @@ function loop() {
     : peer && game
       ? renderClock.sample(game.s.t, fraction, game.waiting)
       : fraction;
-  const view =
+  let view =
     finished && game
       ? {
           ...game.s,
@@ -2587,6 +2636,15 @@ function loop() {
       : labPaused && game
         ? game.s
         : game && interpolate(game, alpha);
+  if (view?.cats.some((c) => c.hidden))
+    view = {
+      ...view,
+      cats: view.cats.map((c) =>
+        c.hidden && c.hp && c.team !== view.cats[me].team
+          ? { ...c, hp: 0, hiddenGhost: true, fellAt: undefined }
+          : c,
+      ),
+    };
   if (finished && view) track(view);
   if (peer && game && !finished && view !== game.s) {
     smoothing.apply(view, dt);

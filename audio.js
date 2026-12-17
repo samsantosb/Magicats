@@ -177,6 +177,9 @@ const resonance = [
   [740, "sine"],
   [659, "sine"],
   [932, "triangle"],
+  [622, "sine"],
+  [1047, "sine"],
+  [123, "triangle"],
 ];
 const bank = new Map();
 function gesture(id, contact, level, pan, rate = 1) {
@@ -186,7 +189,7 @@ function gesture(id, contact, level, pan, rate = 1) {
     !ac.sampleRate ||
     !Number.isInteger(id) ||
     id < 0 ||
-    id > 11
+    id > 14
   )
     return false;
   pending = pending.filter((t) => t > ac.currentTime);
@@ -245,7 +248,10 @@ function play({ kind, pan, level, rank, c, enemy }) {
   }
   switch (kind) {
     case "route": {
-      const root = [523, 392, 659, 294, 784, 196, 587, 330, 698, 440][c.skin];
+      const root = [
+        523, 392, 659, 294, 784, 196, 587, 330, 698, 440, 659, 932, 622, 1047,
+        123,
+      ][c.skin];
       voice(root * 0.93, root, 0.115, 0.083, "triangle", 0, pan);
       voice(root * 1.5, root * 1.5, 0.225, 0.084, "sine", 0.066, pan);
       break;
@@ -342,7 +348,8 @@ function play({ kind, pan, level, rank, c, enemy }) {
       fire(8, 0.24, 0.8, 0.29);
       break;
     case "beam":
-      fire(2, 0.2, 1, 0.54);
+      if (c.skin === 13) gesture(13, false, 0.31, pan);
+      else fire(2, 0.2, 1, 0.54);
       break;
     case "basic":
       if (!gesture(c.skin, false, enemy ? 0.27 : 0.39, pan, pitch))
@@ -503,6 +510,7 @@ export function sounds(s, me, finished) {
         cue("whirl", c, 3, 26, near, "whirl" + c.seat);
       else cue("skill", c, self ? 6 : 4, 9, near);
     }
+    if (c.bombAt > lastTick && s.t - c.bombAt < 9) cue("slam", c, 7, 12, near);
     if (c.airCutAt > (old.cut ?? -1) && s.t - c.airCutAt < 9)
       cue("airCut", c, 8, 6, near, "airCut" + c.seat);
     old.cut = Math.max(old.cut ?? -1, c.airCutAt ?? -1);
