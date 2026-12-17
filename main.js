@@ -73,6 +73,9 @@ import {
   modes,
   teamMode,
   botRoster,
+  playable,
+  isPlayable,
+  validRoster,
   teamRoles,
   count,
   start,
@@ -337,7 +340,8 @@ function results(s) {
 }
 
 function buttons(id, data, select) {
-  data.forEach((item, i) => {
+  data.forEach((item, index) => {
+    const i = id === "skins" ? item : index;
     let b = document.createElement("button");
     b.onclick = () => {
       if (peer && (game || !players.length || id !== "skins" || i === skin))
@@ -549,7 +553,7 @@ function visibleCats() {
 }
 function cycleCat(step) {
   const list = visibleCats(),
-    current = list.indexOf($("skins").children[skin]);
+    current = list.indexOf($("skins").children[playable.indexOf(skin)]);
   if (list.length)
     list[
       current < 0
@@ -580,7 +584,7 @@ function navigateCats(e) {
   e.preventDefault();
   cycleCat(step);
   if (e.target.closest("#skins"))
-    $("skins").children[skin].focus({ preventScroll: true });
+    $("skins").children[playable.indexOf(skin)].focus({ preventScroll: true });
 }
 let spin = null;
 const stage = $("turntable");
@@ -647,9 +651,10 @@ function filterMages() {
   $("shuffle").disabled =
     $("prevCat").disabled =
     $("nextCat").disabled =
-      list.length < 2 && list.includes($("skins").children[skin]);
+      list.length < 2 &&
+      list.includes($("skins").children[playable.indexOf(skin)]);
   // Browsing in a room must never revoke Ready or change the confirmed roster.
-  if (!peer && $("skins").children[skin].hidden)
+  if (!peer && $("skins").children[playable.indexOf(skin)].hidden)
     $("skins").querySelector("button:not([hidden])")?.click();
 }
 $("difficulty").onchange = filterMages;
@@ -665,7 +670,7 @@ for (const role of ["Todos", "DPS", "Support", "Tank"]) {
   };
   $("roles").append(btn);
 }
-buttons("skins", classes, (i) => {
+buttons("skins", playable, (i) => {
   skin = i;
   showCat();
   const b = builds[i],
@@ -763,6 +768,7 @@ function leave(reason = "") {
   status(reason);
 }
 function launch(skins, humans, index, training = false) {
+  if (!validRoster(skins)) return;
   noteUntil = -1;
   resetSounds();
   round++;
@@ -1073,8 +1079,7 @@ function listen(c, p) {
       host &&
       (!game || finished) &&
       (m.round === round || !c.slot) &&
-      Number.isInteger(m.skin) &&
-      classes[m.skin]
+      isPlayable(m.skin)
     ) {
       if (c.slot && m.ready === undefined) {
         publishRoom();
@@ -1089,7 +1094,7 @@ function listen(c, p) {
     } else if (!host && m.full) leave("Sala cheia ou em jogo.");
     else if (
       !host &&
-      Array.isArray(m.players) &&
+      validRoster(m.players) &&
       m.slot &&
       (!players.length || m.round === round)
     ) {
@@ -1111,10 +1116,9 @@ function listen(c, p) {
       m.round === round + 1
     ) {
       // An edit can cross the start message. Use the last confirmed roster.
-      if (m.roster?.length === count(m.mode)) {
-        players = m.roster;
-        mode = m.mode;
-      }
+      if (!validRoster(m.roster) || m.roster.length !== count(m.mode)) return;
+      players = m.roster;
+      mode = m.mode;
       skin = players[me];
       breed = signatureCats[skin];
       launch(
@@ -1167,7 +1171,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v66-" + code,
+  let id = "magicats-sam-v67-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   // Signalling is needed for new seats only. Keep established P2P matches
   // alive and never re-initialize the roster on a second server "open".

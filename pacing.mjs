@@ -3,6 +3,7 @@
 import {
   bot,
   classes,
+  playable,
   equip,
   start,
   step,
@@ -118,8 +119,8 @@ function input(s, i, history, seed) {
     key,
   ];
 }
-for (let a = 0; a < names.length; a++)
-  for (let b = 0; b < names.length; b++)
+for (const a of playable)
+  for (const b of playable)
     if (a !== b && (!matchups || melee(a) !== melee(b)))
       for (let k = 0; k < (standard ? 4 : 16); k++) {
         const s = equip(start(0, [a, b], standard ? k : Math.floor(k / 4)));
@@ -211,13 +212,15 @@ console.log(
   }),
 );
 console.table(
-  records.map((r) => ({
-    mage: r.name,
-    winPct: round((100 * r.wins) / r.games),
-    castsPerSec: round((60 * r.casts) / r.alive),
-    rollsPerGame: round(r.rolls / r.games),
-    ultsPerGame: round(r.ult / r.games),
-  })),
+  playable
+    .map((id) => records[id])
+    .map((r) => ({
+      mage: r.name,
+      winPct: round((100 * r.wins) / r.games),
+      castsPerSec: round((60 * r.casts) / r.alive),
+      rollsPerGame: round(r.rolls / r.games),
+      ultsPerGame: round(r.ult / r.games),
+    })),
 );
 
 if (matchups) {
@@ -248,7 +251,7 @@ if (matchups) {
               name,
               ...Object.fromEntries(
                 names.flatMap((enemy, j) =>
-                  melee(j)
+                  melee(j) || !playable.includes(j)
                     ? []
                     : [
                         [

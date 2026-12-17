@@ -1,4 +1,4 @@
-import { equip, start, step, bot, classes } from "./sim.js";
+import { equip, start, step, bot, playable, classes } from "./sim.js";
 const validate = process.argv.includes("--validate");
 const results = classes.map(([name]) => ({
   name,
@@ -8,8 +8,8 @@ const results = classes.map(([name]) => ({
   dmg: 0,
   secs: 0,
 }));
-for (let i = 0; i < classes.length; i++)
-  for (let j = 0; j < classes.length; j++)
+for (const i of playable)
+  for (const j of playable)
     if (i !== j)
       for (let k = 0; k < 16; k++) {
         const s = equip(start(0, [i, j], Math.floor(k / 4)));
@@ -36,4 +36,4 @@ for (let r of results) {
   r.dmg = Math.round(r.dmg / games);
   r.secs = Math.round(r.secs / games);
 }
-console.table(results);
+console.table(playable.map((id) => results[id]));

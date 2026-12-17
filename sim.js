@@ -614,6 +614,16 @@ export const classes = [
   ["Chrono", "#32519a", "#bed4f6", [13, 2, 1, 8]],
   ["Sand", "#b96438", "#db994b", [14, 6, 3, 8]],
 ];
+// Preserve stable kit IDs (especially Sand at 14) when retiring a fighter.
+export const playable = Object.freeze(
+  [...classes.keys()].filter((id) => id !== 13),
+);
+export const isPlayable = (id) => playable.includes(id);
+export const validRoster = (ids) =>
+  Array.isArray(ids) &&
+  ids.length > 0 &&
+  ids.length <= 6 &&
+  Array.from(ids).every(isPlayable);
 export const modes = ["1v1", "FFA · 3", "FFA · 4", "2v2", "3v3"];
 export const count = (m) => [2, 3, 4, 4, 6][m];
 export const teamMode = (m) => m === 3 || m === 4;
@@ -621,7 +631,7 @@ export const teamRoles = ["Tank", "DPS", "Support"];
 // Draw once before the simulation starts. Replays only consume the resulting IDs.
 export function botRoster(mode, skin, random = Math.random) {
   return Array.from({ length: count(mode) }, (_, i) =>
-    i === 0 ? skin : Math.floor(random() * builds.length),
+    i === 0 ? skin : playable[Math.floor(random() * playable.length)],
   );
 }
 // Alternating seats keep team identity stable across rematches.

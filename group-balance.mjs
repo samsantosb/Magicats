@@ -1,11 +1,20 @@
-import { equip, start, step, bot, classes, modes, count } from "./sim.js";
+import {
+  equip,
+  start,
+  step,
+  bot,
+  playable,
+  classes,
+  modes,
+  count,
+} from "./sim.js";
 function* lineups(size, roster = [], first = 0) {
   if (roster.length === size) {
     yield roster;
     return;
   }
-  for (let i = first; i < classes.length; i++)
-    yield* lineups(size, [...roster, i], i + 1);
+  for (const i of playable)
+    if (i >= first) yield* lineups(size, [...roster, i], i + 1);
 }
 // Every trio/quartet plays in all four seasons. For teams, cycle through
 // all three possible partners. Rotate seats so no class always acts first.
@@ -42,6 +51,8 @@ for (const mode of [1, 2, 3]) {
   }
   console.log(modes[mode], games);
   console.table(
-    results.map((r) => ({ ...r, pct: +((100 * r.wins) / r.games).toFixed(1) })),
+    playable
+      .map((id) => results[id])
+      .map((r) => ({ ...r, pct: +((100 * r.wins) / r.games).toFixed(1) })),
   );
 }

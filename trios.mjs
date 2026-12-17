@@ -1,7 +1,18 @@
 // Round robin of trios with one mage per role. Alternate sides and seasons.
-import { builds, classes, teamRoles, start, equip, step, bot } from "./sim.js";
+import {
+  builds,
+  playable,
+  classes,
+  teamRoles,
+  start,
+  equip,
+  step,
+  bot,
+} from "./sim.js";
 const [tanks, damage, supports] = teamRoles.map((role) =>
-  builds.flatMap((b, i) => (b.role === role ? [i] : [])),
+  builds.flatMap((b, i) =>
+    playable.includes(i) && b.role === role ? [i] : [],
+  ),
 );
 const trios = tanks.flatMap((t) =>
   damage.flatMap((d) => supports.map((s) => [t, d, s])),
@@ -40,12 +51,14 @@ for (const [i, x] of trios.entries())
 times.sort((a, b) => a - b);
 console.log({ games: times.length, draws, median: times[times.length / 2] });
 console.table(
-  records.map(({ name, games, wins, heal, block, damage }) => ({
-    name,
-    games,
-    winPct: Math.round((wins * 1000) / games) / 10,
-    heal: Math.round(heal / games),
-    block: Math.round(block / games),
-    damage: Math.round(damage / games),
-  })),
+  playable
+    .map((id) => records[id])
+    .map(({ name, games, wins, heal, block, damage }) => ({
+      name,
+      games,
+      winPct: Math.round((wins * 1000) / games) / 10,
+      heal: Math.round(heal / games),
+      block: Math.round(block / games),
+      damage: Math.round(damage / games),
+    })),
 );

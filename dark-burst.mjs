@@ -6,7 +6,7 @@ import {
   step,
   kits,
   rollCode,
-  classes,
+  playable,
   ultimates,
 } from "./sim.js";
 const dark = 3;
@@ -44,7 +44,7 @@ for (const [dodge, track] of [
   [true, false],
 ]) {
   const loss = [];
-  for (const enemy of classes.keys())
+  for (const enemy of playable)
     if (enemy !== dark)
       for (const distance of [5, 8, 11])
         for (let season = 0; season < 4; season++)

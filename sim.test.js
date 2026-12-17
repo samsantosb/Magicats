@@ -8,6 +8,8 @@ import {
   count,
   modes,
   botRoster,
+  playable,
+  validRoster,
   teamRoles,
 } from "./sim.js";
 for (let mode = 0; mode < modes.length; mode++)
@@ -2735,6 +2737,17 @@ test("late penultimate input and woven E converge through the third ice projecti
   assert.deepEqual(net.s, direct);
 });
 
+test("retired Chrono is absent from every bot draw and rejected in rooms, Sand keeps its ID", () => {
+  assert.equal(playable.length, 14);
+  assert.equal(classes[14][0], "Sand");
+  assert.ok(validRoster([14, 0, 14, 1, 4, 2]));
+  for (const ids of [[0, 13], [13], [14, "13"], [14, , 1], [15], []])
+    assert.equal(validRoster(ids), false);
+  const draws = playable.map(
+    (_, i) => botRoster(0, 14, () => (i + 0.5) / playable.length)[1],
+  );
+  assert.deepEqual(draws, [...Array(13).keys(), 14]);
+});
 test("every local bot seat draws independently, including mirrors and allies", () => {
   for (const mode of [0, 1, 2, 3, 4]) {
     let draws = 0;
