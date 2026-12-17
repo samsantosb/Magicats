@@ -44,6 +44,195 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
     g.lineWidth = w;
     g.stroke();
   }
+  // The fish lead with the head. Each joint follows the bend of the pond
+  // with a delayed lateral stroke, all sampled from the rollback clock.
+  function koi(f, light) {
+    const beat = f * 0.155 + (light ? 1.1 : 0),
+      sway = sin(beat),
+      tail = sin(beat - 1.4);
+    const rim = light ? "#99644e" : "#102739",
+      spot = light ? "#e85834" : "#ffe8ab";
+    const fin = light ? "#ffe7bddf" : "#456092e8",
+      vein = light ? "#df9467" : "#8dcad6";
+    const back = g.createLinearGradient(-0.49, 0, 0.49, 0);
+    back.addColorStop(0, light ? "#edb989" : "#315879");
+    back.addColorStop(0.38, light ? "#fffef0" : "#253953");
+    back.addColorStop(0.78, light ? "#fff4cd" : "#141e39");
+    back.addColorStop(1, light ? "#e3a271" : "#436482");
+    function paint(color, stroke = rim, width = 0.026) {
+      g.fillStyle = color;
+      g.fill();
+      if (stroke) {
+        g.strokeStyle = stroke;
+        g.lineWidth = width;
+        g.stroke();
+      }
+    }
+    g.save();
+    g.translate(3.04 + 0.08 * sin(f * 0.091), 0);
+    g.rotate(0.08 * sway);
+    oval(-0.09, 0.12, 0.57, 1.36, "#0b384532", 0, -0.07);
+    // Forked silk tail, with fine rays that follow the tip.
+    const joint = -0.19 + 0.16 * sin(beat - 0.72);
+    g.save();
+    g.translate(joint, -0.91);
+    g.rotate(-0.36 + 0.36 * tail);
+    for (const side of [-1, 1]) {
+      g.save();
+      g.scale(side, 1);
+      g.beginPath();
+      g.moveTo(-0.095, 0.18);
+      g.bezierCurveTo(-0.24, -0.35, 0.17, -0.48, 0.62, -1.14);
+      g.bezierCurveTo(0.71, -0.61, 0.46, -0.38, 0.38, -0.19);
+      g.quadraticCurveTo(0.24, 0.08, 0.07, 0.18);
+      paint(fin);
+      for (let k = 0; k < 3; k++) {
+        g.beginPath();
+        g.moveTo(0.01, 0.04);
+        g.quadraticCurveTo(
+          0.01 + 0.14 * k,
+          -0.39,
+          0.52 - 0.074 * k,
+          -0.88 + 0.16 * k,
+        );
+        g.strokeStyle = k === 0 ? milk : vein;
+        g.lineWidth = 0.023;
+        g.stroke();
+      }
+      g.restore();
+    }
+    g.restore();
+    for (const side of [-1, 1]) {
+      g.save();
+      g.scale(side, 1);
+      g.translate(0.29, 0.42);
+      g.rotate(0.2 * sin(beat + 0.53 * side));
+      g.beginPath();
+      g.moveTo(0, 0.12);
+      g.bezierCurveTo(0.38, 0.2, 0.49, -0.22, 0.57, -0.54);
+      g.quadraticCurveTo(0.1, -0.51, -0.1, -0.18);
+      paint(fin);
+      for (let i = 0; i < 3; i++)
+        line(
+          [
+            [0, 0.04],
+            [0.18 + 0.088 * i, -0.12],
+            [0.24 + i * 0.12, -0.36 - 0.04 * i],
+          ],
+          i === 2 ? milk : vein,
+          0.018,
+        );
+      g.restore();
+    }
+    g.beginPath();
+    g.moveTo(0, 1.35);
+    g.bezierCurveTo(-0.39, 1.32, -0.51, 0.67, -0.43, 0.12);
+    g.bezierCurveTo(-0.4, -0.36, joint - 0.11, -0.61, joint - 0.105, -1);
+    g.quadraticCurveTo(joint, -1.08, joint + 0.105, -1);
+    g.bezierCurveTo(joint + 0.13, -0.55, 0.47, -0.46, 0.45, 0.34);
+    g.bezierCurveTo(0.45, 0.87, 0.35, 1.34, 0, 1.35);
+    paint(back);
+    g.save();
+    g.clip();
+    oval(-0.33, 0.27, 0.23, 0.31, spot, 0, 0.39);
+    oval(0.24, -0.24, 0.27, 0.29, spot, 0, -0.49);
+    oval(joint * 0.68, -0.76, 0.16, 0.12, spot, 0, 0.27);
+    oval(0.16, 0.48, 0.12, 0.11, light ? "#ff9853" : "#6698b2");
+    for (let n = 0; n < 4; n++)
+      for (let k = -1; k <= 1; k++) {
+        const x = k * 0.18 + joint * n * n * 0.045;
+        oval(
+          x,
+          0.38 - n * 0.21 - 0.08 * (k % 2),
+          0.105,
+          0.098,
+          light ? "#cf974e92" : "#b5e7ed83",
+          0.019,
+          0,
+          0.32,
+          PI - 0.32,
+        );
+      }
+    g.restore();
+    // Opposite-colour moon on each brow, like the dots in a taijitu.
+    oval(0, 0.89, 0.225, 0.23, light ? "#22304a" : "#fff5cc");
+    oval(-0.07, 0.96, 0.064, 0.041, "#ffffffa8");
+    for (const side of [-1, 1]) {
+      oval(side * 0.314, 0.87, 0.077, 0.1, honey);
+      oval(side * 0.315, 0.88, 0.051, 0.072, "#15152b");
+      oval(side * 0.305, 0.915, 0.021, 0.025, "white");
+      g.beginPath();
+      g.moveTo(0.14 * side, 1.29);
+      g.quadraticCurveTo(0.4 * side, 1.36, (0.52 + 0.06 * sway) * side, 1.09);
+      g.strokeStyle = honey;
+      g.lineWidth = 0.029;
+      g.stroke();
+    }
+    line(
+      [
+        [0.02, 0.53],
+        [0.03, 0.02],
+        [joint * 0.5, -0.52],
+      ],
+      light ? "#fff" : "#86cccd",
+      0.043,
+    );
+    g.restore();
+  }
+  function pond(f) {
+    g.scale(1, sy);
+    g.globalAlpha *= Math.min(1, (360 - f) / 18);
+    const pulse = (f % 60) / 60;
+    const wash = g.createRadialGradient(0, 0, 1.25, 0, 0, yinRange);
+    wash.addColorStop(0, "#348d9408");
+    wash.addColorStop(0.81, "#258b9947");
+    wash.addColorStop(1, "#99ffe12d");
+    oval(0, 0, yinRange, yinRange, wash);
+    oval(0, 0, yinRange, yinRange, "#aaffdfda", 0.046);
+    oval(
+      0,
+      0,
+      yinRange * pulse,
+      yinRange * pulse,
+      "#fff9d97a",
+      0.056 * (1 - pulse),
+    );
+    for (let i = 0; i < 13; i++) {
+      const age = ((f + i * 33) % 84) / 84;
+      const a = i * 2.4 + f * 0.007,
+        r = 2.24 + 0.98 * sin(i * 13) + 0.52 * age;
+      g.save();
+      g.globalAlpha *= sin(age * PI);
+      g.translate(r * cos(a), r * sin(a));
+      if (i % 3 === 0) {
+        oval(0, 0, 0.07 + 0.28 * age, 0.07 + 0.28 * age, "#fffbd8a3", 0.027);
+        oval(0.04, -0.05, 0.044, 0.044, milk);
+      } else {
+        g.rotate(a + f * 0.04);
+        oval(0, 0, 0.148, 0.068, "#ffb6ad");
+        oval(0.034, 0.018, 0.104, 0.039, "#ffe4d2");
+      }
+      g.restore();
+    }
+    g.rotate(f * 0.033 + 0.083 * sin(f * 0.059));
+    for (const light of [false, true]) {
+      g.rotate(PI);
+      const h = light ? "#fff0ba" : "#9afcf4";
+      for (const side of [-1, 1]) {
+        const r = 3.02 + side * 0.68;
+        oval(0, 0, r, r, h + "b3", 0.04, 0, -1.78 + side * 0.2, 0.22);
+        oval(0, 0, r + 0.1, r + 0.1, milk + "91", 0.026, 0, -1.05, -0.17);
+      }
+      for (let j = 0; j < 9; j++) {
+        const k = (f * 0.021 + j / 9) % 1,
+          a = -0.53 - 1.67 * k;
+        const r = 3 + 0.56 * sin(13 * j + 3 * k),
+          w = 0.074 * (1 - k) + 0.013;
+        oval(r * cos(a), r * sin(a), w, w, h);
+      }
+      koi(f, light);
+    }
+  }
   function dial(r, ink, clock = false) {
     g.save();
     g.scale(1, sy);
@@ -438,36 +627,8 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
     if (!c.hp || (c.dummy && !c.cage && !c.sandHold)) continue;
     if (c.skin === 15) {
       const jade = "#69ffcb",
-        ink = "#17283f",
         f = now - c.yinStart;
-      if (f >= 0 && f < 360)
-        local(...screen(c.x, c.y, 0), () => {
-          g.scale(1, sy);
-          g.globalAlpha = Math.min(1, (360 - f) / 15);
-          oval(0, 0, yinRange, yinRange, "#3ecf9c21");
-          oval(0, 0, yinRange, yinRange, jade, 0.048);
-          const pulse = (f % 60) / 60;
-          oval(
-            0,
-            0,
-            yinRange * pulse,
-            yinRange * pulse,
-            "#fff7c855",
-            0.05 * (1 - pulse),
-          );
-          g.rotate(f * 0.042);
-          for (let j = 0; j < 2; j++) {
-            const tone = j ? milk : ink;
-            g.rotate(PI);
-            for (let k = 0; k < 18; k++) {
-              const a = k * 0.09,
-                r = 0.39 * (1 - k / 18);
-              oval(3.44 * cos(a), -3.44 * sin(a), r, r, tone);
-            }
-            oval(3.44, 0, 0.39, 0.39, jade, 0.04);
-            oval(3.44, 0, 0.138, 0.138, j ? ink : milk);
-          }
-        });
+      if (f >= 0 && f < 360) local(...screen(c.x, c.y, 0), () => pond(f));
       if (c.mistUntil > now || c.rushing)
         local(...screen(c.x, c.y, 0.7), () => {
           const ready = now >= c.evadeReady;

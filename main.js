@@ -273,7 +273,7 @@ function results(s) {
     "Abates",
     "Dano causado",
     "Dano recebido",
-    "Cura aliada",
+    "CURA",
     "Absorvido",
     "HP final",
   ]) {
@@ -309,11 +309,12 @@ function results(s) {
       c.kills || 0,
       c.dealt,
       c.taken,
-      c.allyHealing,
+      c.allyHealing + c.selfHealing,
       c.blocked,
       c.hp,
     ])
       row.insertCell().textContent = value;
+    row.cells[4].title = `Autocura: ${c.selfHealing} · Aliados: ${c.allyHealing}`;
   }
   $("scores").replaceChildren(table);
   $("crest").title =
@@ -1189,7 +1190,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v70-" + code,
+  let id = "magicats-sam-v71-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   // Signalling is needed for new seats only. Keep established P2P matches
   // alive and never re-initialize the roster on a second server "open".

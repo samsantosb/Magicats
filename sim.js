@@ -594,7 +594,7 @@ function spawn(s) {
   s.nextDrop += 1140 + Math.floor(roll() * 600);
 }
 function collect(s, c) {
-  if (c.buff === 6 && c.buffTime % 60 === 0) c.hp = Math.min(c.max, c.hp + 4);
+  if (c.buff === 6 && c.buffTime % 60 === 0) restore(c, 4);
   if (c.buffTime && !--c.buffTime) c.buff = -1;
   for (const drop of [...s.items]) {
     if (s.t < drop.ready || Math.hypot(c.x - drop.x, c.y - drop.y) > 1.15)
@@ -614,7 +614,7 @@ function collect(s, c) {
       }
     } else if (drop.kind === 3) {
       if (c.hp === c.max) continue;
-      c.hp = Math.min(c.max, c.hp + 30);
+      restore(c, 30);
     } else {
       c.buff = drop.kind;
       c.buffTime = 600;
@@ -783,6 +783,7 @@ export function start(mode, skins, opening = 0) {
         ...(mode === 4 ? formation(skins, i) : {}),
         team: teamMode(mode) ? i % 2 : i,
         allyHealing: 0,
+        selfHealing: 0,
         blocked: 0,
         slots: Array.from({ length: 4 }, () => ({ uses: [], lock: 0 })),
         ultimate: 0,
@@ -1959,8 +1960,9 @@ function restore(t, amount, source) {
   }
   const healed = Math.min(t.max - t.hp, amount);
   if (healed <= 0 || !t.hp) return;
-  if (source && source !== t && source.team === t.team)
-    source.allyHealing += healed;
+  // Map pickups and innate drains have no separate caster.
+  if (!source || source === t) t.selfHealing += healed;
+  else if (source.team === t.team) source.allyHealing += healed;
   t.hp += healed;
   t.healAmount = healed;
   t.healTime = 24;

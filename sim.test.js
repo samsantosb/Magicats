@@ -2837,6 +2837,8 @@ test("3v3 credits only effective allied healing and records shield absorption on
   cmd[0] = [0, 0, 6, 0, 1];
   step(s, cmd);
   assert.equal(light.allyHealing, 1);
+  assert.equal(ally.selfHealing, 0);
+  assert.equal(light.selfHealing, light.hp - (light.max - 20));
   assert.equal(ally.hp, ally.max);
   cmd[0] = [0, 0, 6, 0, 11];
   step(s, cmd);
@@ -4097,4 +4099,49 @@ test("Both air seats can take outside damage, killing Sakat releases his target"
   step(s, strike);
   assert.equal(a.hp, 0);
   assert.equal(t.captive, null);
+});
+
+test("Scoreboard credits effective self healing from drains, hearts and regeneration once", () => {
+  const s = arenaDuel(15),
+    [a, t] = s.cats;
+  t.x = 0;
+  a.hp -= 2;
+  fireSlot(s, 2);
+  assert.equal(a.selfHealing, 2);
+  assert.equal(a.allyHealing, 0);
+  advanceDuel(s, 61);
+  assert.equal(a.selfHealing, 2);
+  a.hp -= 12;
+  s.items.push({ x: a.x, y: a.y, ready: s.t, kind: 3, expires: s.t + 50 });
+  advanceDuel(s, 1);
+  assert.equal(a.selfHealing, 14);
+  a.hp -= 3;
+  a.buff = 6;
+  a.buffTime = 60;
+  advanceDuel(s, 1);
+  assert.equal(a.selfHealing, 17);
+});
+test("Rollback removes predicted self healing from a missed staff-range drain", () => {
+  const setup = () => {
+    const s = arenaDuel(15);
+    s.cats[1].x = 0;
+    s.cats[0].hp -= 30;
+    return s;
+  };
+  const s = setup(),
+    net = new Rollback(setup(), [0, 1]);
+  for (let n = 0; n < 45; n++) {
+    const a = n === 3 ? [0, 0, 3, 0, 3] : idle,
+      b = n === 0 ? [1, 0, 1, 0, rollCode] : idle;
+    step(s, [a, b]);
+    net.put(n, 0, a);
+    if (n) net.put(n, 1, b);
+    if (n === 24) {
+      assert.ok(net.s.cats[0].selfHealing > 0);
+      net.put(0, 1, [1, 0, 1, 0, rollCode]);
+    }
+    net.advance();
+  }
+  assert.equal(s.cats[0].selfHealing, 0);
+  assert.deepEqual(net.s, s);
 });
