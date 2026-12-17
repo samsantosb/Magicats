@@ -914,7 +914,7 @@ export const ultimates = [
   [
     "Três futuros",
     33,
-    "Por 8 s, dois ecos disparam lasers com você. Só o original de auréola dourada recebe dano. Reabastece e dobra a reserva.",
+    "Por 8 s, dois ecos disparam com você. Cada eco causa 1 de dano base por pulso. Só o original de auréola dourada recebe dano. Reabastece e dobra a reserva.",
     "#86ecff",
     480,
   ],
@@ -4159,7 +4159,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
           held: false,
           line: true,
           touched: 0,
-          damage: 2,
+          damage: 1,
           size: 72,
           life: 12,
           total: 12,

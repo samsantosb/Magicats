@@ -3867,3 +3867,13 @@ test("Rebite's finisher in 3v3 launches all three opponents and heals exactly 93
     assert.equal(!!c.lift, !!(c.seat % 2));
   }
 });
+test("Tique keeps his normal beam and adds one damage per echo per pulse", () => {
+  for (const ult of [false, true]) {
+    const s = arenaDuel(13);
+    const target = s.cats[1];
+    if (ult) step(s, [[0, 0, 6, 0, 10], idle]);
+    for (let n = 0; n < 60; n++) step(s, [[0, 0, 6, 0, 0, -1], idle]);
+    assert.equal(target.hits, ult ? 15 : 5);
+    assert.equal(target.taken, ult ? 30 : 20);
+  }
+});
