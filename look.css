@@ -1807,3 +1807,11 @@ main {
  #scores thead th {font-size:10px}
  #scores th:first-child {position:sticky;left:0;background:#183838}
 }
+
+body.belaflora {
+  background-image: linear-gradient(#2543611a,#0c314455),url("/belaflora.webp");
+}
+#radar.city {
+  background:linear-gradient(#163e4b82,#17355095),url("/belaflora.webp") 50% 45.6% / 177% 171%;
+}
+#hud.detailed #radar.city { width:clamp(135px,15vw,204px) }

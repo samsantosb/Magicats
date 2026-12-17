@@ -2,7 +2,8 @@ import { echoPoint } from "./sim.js";
 import { woodland, understory } from "./woodland.js";
 import { gouache, tailoring } from "./atelier.js";
 import { breeds, appearance } from "./breeds.js";
-import { trunks, daylight } from "./geometry.js";
+import { buildPlaza } from "./belaflora.js";
+import { cityCover, trunks, daylight } from "./geometry.js";
 import * as T from "three";
 import {
   affinity,
@@ -1607,6 +1608,8 @@ let seed = 155;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const menu = group(scene),
   stage = group(scene),
+  forest = group(stage),
+  town = group(stage),
   hero = group(menu);
 shade(menu, 1.5);
 ring(menu, "!#ffea91", 0.035, 1.72, 0.019);
@@ -1687,8 +1690,8 @@ function seasonal(shader) {
 field.material.defines = { GROUND: 1 };
 field.material.onBeforeCompile = landscape;
 field.rotation.x = -Math.PI / 2;
-stage.add(field);
-const boundary = ring(stage, "!#fff3ad", 0.014, radius, 0.036);
+forest.add(field);
+ring(forest, "!#fff3ad", 0.014, radius, 0.036);
 const grove = [];
 function shade(parent, r) {
   const o = new T.Mesh(
@@ -1733,8 +1736,8 @@ const crowns = [
     uv.setXY(i, u + (v - u) * uv.getX(i), y + (z - y) * uv.getY(i));
   return g;
 });
-function tree(x, z, h, orange) {
-  const base = group(stage, x, 0, z);
+function tree(x, z, h, orange, sceneGroup = forest) {
+  const base = group(sceneGroup, x, 0, z);
   shade(base, h * 0.29);
   const variety = orange ? 1 : [0, 2, 3][grove.length % 3];
   const g = new T.Mesh(
@@ -1765,7 +1768,7 @@ for (const { x, y: z, size } of trunks) {
 const thicket = understory();
 thicket.material.onBeforeCompile = seasonal;
 thicket.renderOrder = 1;
-stage.add(thicket);
+forest.add(thicket);
 const blades = new T.InstancedMesh(
   new T.OctahedronGeometry(),
   new T.MeshBasicMaterial(),
@@ -1797,7 +1800,7 @@ for (let i = 0; i < 600; i++) {
     );
   }
 }
-stage.add(blades);
+forest.add(blades);
 // Hand-shaped clusters rendered in one draw, with stems anchored in world space.
 const bloomMaterial = new T.MeshBasicMaterial();
 bloomMaterial.onBeforeCompile = (shader) => {
@@ -1852,8 +1855,8 @@ for (let j = 0; j < 128; j++) {
     }
   }
 }
-stage.add(meadow);
-const fireflies = group(stage);
+forest.add(meadow);
+const fireflies = group(forest);
 for (let j = 0; j < 100; j++)
   shape(
     fireflies,
@@ -1866,7 +1869,20 @@ for (let j = 0; j < 100; j++)
     0.036,
     "rock",
   );
-let follow = 0;
+let follow = 0,
+  inTown = false,
+  paintTown;
+function setCity(active) {
+  inTown = active;
+  forest.visible = !active;
+  town.visible = active;
+  if (!active || paintTown) return;
+  paintTown = buildPlaza(town, breeze);
+  for (const { x, y, size } of cityCover) {
+    if (size === 1.8 || size === 1.25) shade(group(town, x, 0, y), size * 1.78);
+    else tree(x, y + 0.18, size * 3.92, size !== 1.55, town);
+  }
+}
 export function track(s) {
   const c =
     s.mvp != null
@@ -1874,6 +1890,12 @@ export function track(s) {
       : s.cats[follow].hp
         ? s.cats[follow]
         : s.cats.find((t) => t.hp) || s.cats[follow];
+  if (inTown) {
+    camera.position.x = c.x * 0.97;
+    camera.position.z = 15 + c.y * 0.97;
+    camera.updateMatrixWorld();
+    return;
+  }
   const clamp = (x, k) => Math.max(-k, Math.min(x, k));
   camera.position.x = clamp(c.x * 0.94, Math.max(0, 43.95 - camera.right));
   camera.position.z =
@@ -1932,7 +1954,9 @@ function resize() {
   if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
   renderer.setSize(innerWidth, innerHeight);
   scale = playing
-    ? Math.min(43.9 / aspect, Math.min(16, Math.max(11.2, 12 / aspect)))
+    ? inTown
+      ? Math.min(47 / aspect, Math.min(20, Math.max(14, 15 / aspect)))
+      : Math.min(43.9 / aspect, Math.min(16, Math.max(11.2, 12 / aspect)))
     : aspect < 1
       ? 5.9
       : Math.max(2.98, 4.6 / aspect);
@@ -1999,6 +2023,7 @@ function flashBody(body, paint) {
 }
 export function arena(s, me, looks) {
   playing = true;
+  setCity(s.mode === 4);
   follow = me;
   actors.children.forEach((a) => {
     a.children[1].material.dispose();
@@ -2228,7 +2253,9 @@ export function draw(s, time, sub = 0) {
     blades.material.color.copy(field.material.color);
     meadow.material.color.copy(field.material.color);
 
+    if (inTown) paintTown(time, night, field.material.color);
     grove.forEach((g) => {
+      if (!g.parent.parent.visible) return;
       // Trees face the camera. Test the full projected silhouette, including the apex.
       let opacity = 1;
       for (const c of s.cats) {

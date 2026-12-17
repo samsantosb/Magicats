@@ -4,9 +4,10 @@ import {
   wallShape,
   wallEntry,
   arenaRadius,
-  trunks,
+  coverFor,
+  arenaSize,
   separate,
-  steer,
+  steer as route,
   bodyRadius,
   delivery,
   clearDistance,
@@ -555,23 +556,34 @@ function hurt(t, damage, source, spell) {
   t.hit = 8;
   return dealt;
 }
+export const closeAt = (s) => (s.mode === 4 ? 4500 : 3600);
+export const endAtTick = (s) => (s.mode === 4 ? 7200 : 5400);
+function steer(s, c, dx, dy, cats, effects, team) {
+  return route(c, dx, dy, cats, effects, team, coverFor(s));
+}
 export function safeRadius(s) {
+  const size = arenaSize(s);
   return s.practice
-    ? radius
-    : Math.max(2, radius - (34 * Math.max(0, s.t - 3600)) / 1740);
+    ? size
+    : Math.max(
+        2,
+        size -
+          ((size - 2) * Math.max(0, s.t - closeAt(s))) /
+            (endAtTick(s) - closeAt(s) - 60),
+      );
 }
 function spawn(s) {
   if (!s.practice && s.t === 1800)
     s.items.push({ kind: 7, x: 0, y: 0, ready: 2100, expires: 3300 });
-  if (!s.practice && s.t >= 3600)
+  if (!s.practice && s.t >= closeAt(s))
     s.items = s.items.filter((d) => Math.hypot(d.x, d.y) < safeRadius(s));
 
   s.items = s.items.filter((d) => d.expires > s.t);
   if (s.t === s.nextHeart) {
     const a = ((s.seed % 360) * Math.PI) / 180;
     s.items.push({
-      x: 8 * Math.cos(a),
-      y: 8 * Math.sin(a),
+      x: (s.mode === 4 ? 23 : 8) * Math.cos(a),
+      y: (s.mode === 4 ? 23 : 8) * Math.sin(a),
       kind: 3,
       ready: s.t + 90,
       expires: s.t + 690,
@@ -582,7 +594,7 @@ function spawn(s) {
   // The roll is part of the rollback snapshot, shared by every peer.
   const roll = () => (s.seed = (s.seed * 16807) % 2147483647) / 2147483647;
   const a = roll() * Math.PI * 2,
-    d = 6 + roll() * 7;
+    d = s.mode === 4 ? 14 + roll() * 25 : 6 + roll() * 7;
   s.items.push({
     x: Math.cos(a) * d,
     y: Math.sin(a) * d,
@@ -590,7 +602,7 @@ function spawn(s) {
     ready: s.t + 120,
     expires: s.t + 660,
   });
-  for (const tree of trunks) separate(s.items.at(-1), tree, 1.4);
+  for (const tree of coverFor(s)) separate(s.items.at(-1), tree, 1.4);
   s.nextDrop += 1140 + Math.floor(roll() * 600);
 }
 function collect(s, c) {
@@ -670,7 +682,7 @@ function formation(skins, i) {
     .filter((b) => b.seat % 2 === i % 2)
     .sort((a, b) => a.rank - b.rank);
   const rank = side.findIndex((b) => b.seat === i);
-  return { x: sign * [10, 14, 15][rank], y: sign * [0, 4, -4][rank] };
+  return { x: sign * [23, 28, 30][rank], y: sign * [0, 6, -6][rank] };
 }
 export const idle = [0, 0, 0, 0, 0];
 export const radius = arenaRadius;
@@ -707,6 +719,12 @@ export const sanctuaries = [
   },
   { x: 0, y: 23, bit: spring, icon: "✚", label: "+2 HP/s", color: "#a4ffb5" },
 ];
+const cityShrines = [
+  [0, -39],
+  [-31, 16],
+  [31, 16],
+  [0, 39],
+].map(([x, y], i) => ({ ...sanctuaries[i], x, y }));
 function capture(s) {
   for (const a of s.shrines) {
     const teams = new Set(
@@ -759,7 +777,7 @@ export function start(mode, skins, opening = 0) {
     mode,
     opening,
     items: [],
-    shrines: sanctuaries.map(({ x, y, bit }) => ({
+    shrines: (mode === 4 ? cityShrines : sanctuaries).map(({ x, y, bit }) => ({
       x,
       y,
       bit,
@@ -840,12 +858,12 @@ export const areas = [
   "cyclone",
   "sphere",
 ];
-export function aim(x, y, ax, ay, scale = 1) {
+export function aim(x, y, ax, ay, scale = 1, s) {
   const angle = Math.atan2(ax, ay),
     d = Math.min(17.5 * scale, Math.hypot(ax, ay));
   x += Math.sin(angle) * d;
   y += Math.cos(angle) * d;
-  const k = Math.max(1, Math.hypot(x, y) / radius);
+  const k = Math.max(1, Math.hypot(x, y) / arenaSize(s));
   return { x: x / k, y: y / k };
 }
 export const damagePercent = (skin) =>
@@ -1153,7 +1171,7 @@ function grips(s) {
               : close * Math.cos(phase * Math.PI) ** 2;
         t.x = c.grabX + (dist * c.grabDX) / length;
         t.y = c.grabY + (dist * c.grabDY) / length;
-        for (const tree of trunks) separate(t, tree);
+        for (const tree of coverFor(s)) separate(t, tree);
         resolveWalls(s, t);
         if (phase < 1) continue;
         const impact = {
@@ -1174,7 +1192,7 @@ function grips(s) {
         c.y = c.grabY + k * c.grabDY;
         t.x = c.grabX + c.grabDX;
         t.y = c.grabY + c.grabDY;
-        for (const tree of trunks) separate(c, tree);
+        for (const tree of coverFor(s)) separate(c, tree);
         resolveWalls(s, c);
         resolveWalls(s, t);
         if (c.aerial) {
@@ -1315,7 +1333,7 @@ function mixHit(s, c, t, p) {
   }
 }
 function castExtra(s, c, p, ax, ay) {
-  const at = aim(c.x, c.y, ax, ay);
+  const at = aim(c.x, c.y, ax, ay, 1, s);
   switch (p.type) {
     case "flask": {
       const brew = c.potion || 0;
@@ -1625,13 +1643,13 @@ function special(s, c, i, ax, ay) {
     const id = c.skin;
     if ([1, 4, 8].includes(id)) {
       const ice = id === 8,
-        center = ice ? aim(c.x, c.y, ax, ay) : c;
+        center = ice ? aim(c.x, c.y, ax, ay, 1, s) : c;
       effect(
         s,
         center,
         { color: colors[affinity[id]], ids: [affinity[id]] },
         ice ? "whiteout" : "starfall",
-        ice ? 10 : radius,
+        ice ? 10 : arenaSize(s),
         ice ? 300 : 240,
       );
       const field = s.effects.at(-1);
@@ -1658,7 +1676,7 @@ function special(s, c, i, ax, ay) {
       c,
       { ids: [14], color },
       "sandMeteor",
-      aim(c.x, c.y, ax, ay),
+      aim(c.x, c.y, ax, ay, 1, s),
       4.5,
       154,
     );
@@ -1667,7 +1685,7 @@ function special(s, c, i, ax, ay) {
     const bard = c.skin === 10;
     effect(
       s,
-      bard ? c : aim(c.x, c.y, ax, ay),
+      bard ? c : aim(c.x, c.y, ax, ay, 1, s),
       { ids: [affinity[c.skin]], color },
       specialTypes[c.skin],
       bard ? 1 : 6,
@@ -2048,7 +2066,7 @@ function pulse(s, e) {
   if (e.type === "sphere" && !e.anchored) {
     e.x += e.dx;
     e.y += e.dy;
-    if (stopMissile(s, owner, e) || Math.hypot(e.x, e.y) > radius + 1) {
+    if (stopMissile(s, owner, e) || Math.hypot(e.x, e.y) > arenaSize(s) + 1) {
       e.life = 1;
       return;
     }
@@ -2802,9 +2820,9 @@ function bloodLanding(s, c, t) {
   ]) {
     const a = t.angle + Math.PI + offset;
     const dest = { x: t.x + Math.sin(a) * 1.55, y: t.y + Math.cos(a) * 1.55 };
-    if (Math.hypot(dest.x, dest.y) > radius - bodyRadius) continue;
+    if (Math.hypot(dest.x, dest.y) > arenaSize(s) - bodyRadius) continue;
     if (
-      trunks.some(
+      coverFor(s).some(
         (o) => Math.hypot(o.x - dest.x, o.y - dest.y) < o.size + bodyRadius,
       )
     )
@@ -2866,6 +2884,7 @@ function rollSnowball(s, p) {
     return;
   }
   const [dx, dy] = steer(
+    s,
     p,
     target.x - p.x,
     target.y - p.y,
@@ -3451,7 +3470,7 @@ function stopMissile(s, c, p) {
     absorb(s, contact, p.damage ?? 16);
     return true;
   }
-  if (!trunks.some((t) => Math.hypot(p.x - t.x, p.y - t.y) <= t.size))
+  if (!coverFor(s).some((t) => Math.hypot(p.x - t.x, p.y - t.y) <= t.size))
     return false;
   effect(s, p, p, "spark", 0.8);
   return true;
@@ -3623,23 +3642,23 @@ export const leapHeight = (ticks) =>
 export function leapPoint(c, x, y, s) {
   const length = Math.hypot(x, y);
   const k = Math.max(1, length / leapRange);
-  const dest = aim(c.x, c.y, x / k, y / k);
+  const dest = aim(c.x, c.y, x / k, y / k, 1, s);
   if (!s || !length) return dest;
   // Project the marker onto playable terrain before takeoff. Only the
   // destination must be clear. A jump can cross trunks and raised walls.
   const point = { ...dest, hp: 1 };
-  for (const tree of trunks) separate(point, tree);
+  for (const tree of coverFor(s)) separate(point, tree);
   resolveWalls(s, point);
   if (
     Math.hypot(point.x - c.x, point.y - c.y) <= leapRange + 1e-6 &&
-    Math.hypot(point.x, point.y) <= radius
+    Math.hypot(point.x, point.y) <= arenaSize(s)
   )
     return { x: point.x, y: point.y };
   for (let i = 1; i <= 60; i++) {
     const f = 1 - i / 60,
       p = { x: c.x + (dest.x - c.x) * f, y: c.y + (dest.y - c.y) * f };
     if (
-      !trunks.some(
+      !coverFor(s).some(
         (t) => Math.hypot(p.x - t.x, p.y - t.y) < t.size + bodyRadius,
       ) &&
       !s.effects.some((w) => w.type === "wall" && wallOverlap(w, p))
@@ -3753,7 +3772,7 @@ function bloodRush(s, c) {
       travel = clearDistance(s, c, c.angle, d);
     c.x += Math.sin(c.angle) * travel;
     c.y += Math.cos(c.angle) * travel;
-    for (const tree of trunks) separate(c, tree);
+    for (const tree of coverFor(s)) separate(c, tree);
     resolveWalls(s, c);
     c.moving = true;
     const t = s.cats.find(
@@ -3788,7 +3807,7 @@ function bloodRush(s, c) {
   if (!c.snare && Math.hypot(t.x - c.x, t.y - c.y) > 1.55) {
     c.x = t.x - 1.55 * Math.sin(c.angle);
     c.y = t.y - 1.55 * Math.cos(c.angle);
-    for (const tree of trunks) separate(c, tree);
+    for (const tree of coverFor(s)) separate(c, tree);
     resolveWalls(s, c);
   }
   if (--c.frenzy % 12 === 0) {
@@ -3811,7 +3830,7 @@ function flyKnight(s, c) {
   c.y = c.jumpY + (c.landY - c.jumpY) * f;
   c.dodge = c.leap;
   if (c.leap) return;
-  for (const tree of trunks) separate(c, tree);
+  for (const tree of coverFor(s)) separate(c, tree);
   resolveWalls(s, c);
   c.slamAt = s.t;
   metalArea(s, c, 3.6, 17, 108);
@@ -4148,7 +4167,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
   }
   if (p.type === "bubble" || p.type === "fountain") {
     const bubble = p.type === "bubble",
-      center = bubble ? aim(c.x, c.y, ax, ay, scale) : c;
+      center = bubble ? aim(c.x, c.y, ax, ay, scale, s) : c;
     effect(
       s,
       center,
@@ -4213,7 +4232,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
   }
   if (areas.includes(p.type)) {
     const moving = p.type === "sphere";
-    const target = moving ? c : aim(c.x, c.y, ax, ay, scale);
+    const target = moving ? c : aim(c.x, c.y, ax, ay, scale, s);
     effect(
       s,
       target,
@@ -4810,7 +4829,7 @@ function meteorWave(s, field, wave) {
         y: t.y + Math.cos(a) * d,
         angle: a,
       };
-      if (Math.hypot(pos.x, pos.y) > radius) continue;
+      if (Math.hypot(pos.x, pos.y) > arenaSize(s)) continue;
       effect(
         s,
         pos,
@@ -5453,8 +5472,8 @@ export function step(s, inputs) {
       c.x += x * v;
       c.y += y * v;
     }
-    for (const tree of trunks) separate(c, tree);
-    const d = Math.max(1, Math.hypot(c.x, c.y) / radius);
+    for (const tree of coverFor(s)) separate(c, tree);
+    const d = Math.max(1, Math.hypot(c.x, c.y) / arenaSize(s));
     c.x /= d;
     c.y /= d;
     resolveWalls(s, c);
@@ -5671,7 +5690,7 @@ export function step(s, inputs) {
             sky: command === skyCode,
           });
         } else {
-          effect(s, aim(c.x, c.y, ax, ay), magic, "reel", 5, 240);
+          effect(s, aim(c.x, c.y, ax, ay, 1, s), magic, "reel", 5, 240);
           Object.assign(s.effects.at(-1), {
             owner: i,
             sky: command === skyCode,
@@ -5873,8 +5892,8 @@ export function step(s, inputs) {
         if (cat.dummy) continue;
         cat.x += dir * shift * (d ? dx / d : 1);
         cat.y += dir * shift * (d ? dy / d : 0);
-        for (const tree of trunks) separate(cat, tree);
-        const k = Math.max(1, Math.hypot(cat.x, cat.y) / radius);
+        for (const tree of coverFor(s)) separate(cat, tree);
+        const k = Math.max(1, Math.hypot(cat.x, cat.y) / arenaSize(s));
         cat.x /= k;
         cat.y /= k;
       }
@@ -6085,7 +6104,7 @@ export function step(s, inputs) {
       ) {
         const { x, y } = s.effects.at(-1);
         const spark = { x, y, kind: 8, ready: s.t + 24, expires: s.t + 264 };
-        for (const tree of trunks) separate(spark, tree, 1.2);
+        for (const tree of coverFor(s)) separate(spark, tree, 1.2);
         s.items.push(spark);
         s.nextSpark = s.t + 360;
       }
@@ -6134,7 +6153,7 @@ export function step(s, inputs) {
     if (!contact)
       return (
         p.type === "snowball" ||
-        (--p.life > 0 && Math.hypot(p.x, p.y) < radius + 1)
+        (--p.life > 0 && Math.hypot(p.x, p.y) < arenaSize(s) + 1)
       );
     const { target } = contact;
     p.x = contact.x;
@@ -6244,16 +6263,16 @@ export function step(s, inputs) {
     if (t.hit === 8) s.last = s.t;
     return;
   }
-  if (s.t > 3600 && s.t % 30 === 0) {
+  if (s.t > closeAt(s) && s.t % 30 === 0) {
     for (const c of s.cats)
       if (c.hp && Math.hypot(c.x, c.y) > safeRadius(s)) {
-        hurt(c, Math.ceil(c.max * (s.t >= 5040 ? 0.12 : 0.055)));
+        hurt(c, Math.ceil(c.max * (s.t >= endAtTick(s) - 360 ? 0.12 : 0.055)));
         c.tint = "#ef7bff";
       }
   }
   capture(s);
   const alive = new Set(s.cats.filter((c) => c.hp).map((c) => c.team));
-  if (alive.size <= 1 || s.t >= 5400)
+  if (alive.size <= 1 || s.t >= endAtTick(s))
     s.end = alive.size === 1 ? [...alive][0] + 1 : -1;
 }
 // Recipes use each mage’s four keys. Rotations are deterministic for rollback.
@@ -6304,14 +6323,14 @@ export function bot(s, i) {
     );
     if (weak) b = weak;
   }
-  if (s.t > 3600 && Math.hypot(c.x, c.y) > safeRadius(s) - 0.8)
-    return [...steer(c, -c.x, -c.y, [], s.effects), b.x - c.x, b.y - c.y, 0];
+  if (s.t > closeAt(s) && Math.hypot(c.x, c.y) > safeRadius(s) - 0.8)
+    return [...steer(s, c, -c.x, -c.y, [], s.effects), b.x - c.x, b.y - c.y, 0];
   if (
     s.items.some((d) => d.kind === 7) &&
     Math.hypot(c.x, c.y) > 1.1 &&
     dist(b) > 6
   )
-    return [...steer(c, -c.x, -c.y, [], s.effects), b.x - c.x, b.y - c.y, 0];
+    return [...steer(s, c, -c.x, -c.y, [], s.effects), b.x - c.x, b.y - c.y, 0];
   const x = b.x - c.x,
     y = b.y - c.y,
     d = dist(b) || 1;
@@ -6400,7 +6419,7 @@ export function bot(s, i) {
   const side = Math.sin((phase * Math.PI) / 180) * (melee ? 0.4 : 0.69);
   let movement =
     d > targetRange + 4
-      ? steer(c, x, y, [], s.effects)
+      ? steer(s, c, x, y, [], s.effects)
       : [(x * approach - y * side) / d, (y * approach + x * side) / d];
   if (c.fixed && !melee && !retreat && d < targetRange) {
     // Orbit instead of kiting at full speed forever.
@@ -6425,11 +6444,12 @@ export function bot(s, i) {
   )
     return command(rollCode);
   if (c.fixed && retreat) {
-    const cover = trunks.find(
+    const cover = coverFor(s).find(
       (o) => dist(o) < 7 && (o.x - c.x) * x + (o.y - c.y) * y < 0,
     );
     if (cover)
       movement = steer(
+        s,
         c,
         cover.x - c.x - (2 * x) / d,
         cover.y - c.y - (2 * y) / d,
@@ -6514,7 +6534,7 @@ export function bot(s, i) {
   if (!nearEdge && squad.length && role === "Support" && d > 6) {
     const front = squad.find((a) => builds[a.skin].role === "Tank") || squad[0];
     if (dist(front) > 9)
-      movement = steer(c, front.x - c.x, front.y - c.y, [], s.effects);
+      movement = steer(s, c, front.x - c.x, front.y - c.y, [], s.effects);
     const patient = squad.find(
       (a) =>
         a.hp < a.max * 0.65 &&
@@ -6536,7 +6556,7 @@ export function bot(s, i) {
         kits[c.skin][0].code,
       ];
   }
-  if (nearEdge) movement = steer(c, -c.x, -c.y, [], s.effects);
+  if (nearEdge) movement = steer(s, c, -c.x, -c.y, [], s.effects);
   else if (!c.armor && !away) {
     const prize = s.items.find(
       (item) =>
@@ -6544,7 +6564,8 @@ export function bot(s, i) {
         dist(item) < (retreat && item.kind === 3 ? 13 : 4) &&
         (item.kind !== 3 || c.hp < c.max - 15),
     );
-    if (prize) movement = steer(c, prize.x - c.x, prize.y - c.y, [], s.effects);
+    if (prize)
+      movement = steer(s, c, prize.x - c.x, prize.y - c.y, [], s.effects);
   }
   if (
     c.armor &&

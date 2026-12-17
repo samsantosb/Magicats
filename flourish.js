@@ -43,6 +43,7 @@ import {
   meleeHalfAngle,
   seasonAt,
   safeRadius,
+  closeAt,
   areas,
   aim,
   captureTicks,
@@ -969,7 +970,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
     ctx.fillStyle = "rgba(29,44,115," + daylight(s.t).night * 0.34 + ")";
     ctx.fillRect(0, 0, innerWidth, innerHeight);
     ctx.restore();
-    if (!s.practice && s.t >= 3300) {
+    if (!s.practice && s.t >= closeAt(s) - 300) {
       const [x, y] = screen(0, 0),
         r = u * safeRadius(s);
       ctx.save();
@@ -1168,7 +1169,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
           dest =
             magic.type === "warp"
               ? leapPoint(c, ax / k, ay / k, s)
-              : aim(c.x, c.y, ax, ay);
+              : aim(c.x, c.y, ax, ay, 1, s);
         ctx.save();
         ctx.translate(...screen(dest.x, dest.y));
         ctx.scale(1, ratio);
@@ -1286,7 +1287,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         const well = magic.type === "fountain",
           point = well
             ? c
-            : aim(c.x, c.y, ax, ay, magic.type === "reel" ? 1 : scale);
+            : aim(c.x, c.y, ax, ay, magic.type === "reel" ? 1 : scale, s);
         const [px, py] = screen(point.x, point.y),
           r = magic.type === "reel" ? 5 * u : (well ? 4.6 : 4.5) * scale * u;
         ctx.save();
@@ -1328,7 +1329,7 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
             star(px, py - u * 2.8, u * 0.25, "#ffe699");
           }
       } else if (areas.includes(magic.type) && !shape.sphere) {
-        const dest = aim(c.x, c.y, ax, ay, scale);
+        const dest = aim(c.x, c.y, ax, ay, scale, s);
         paintField(
           {
             ...dest,

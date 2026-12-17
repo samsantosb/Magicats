@@ -2808,7 +2808,7 @@ test("3v3 formations deploy tanks in front when present", () => {
         for (const c of trio) {
           assert.equal(c.x > 0, !!team);
           assert.ok(
-            trunks.every(
+            coverFor(s).every(
               (t) => Math.hypot(t.x - c.x, t.y - c.y) > t.size + 0.5,
             ),
           );
@@ -4144,4 +4144,76 @@ test("Rollback removes predicted self healing from a missed staff-range drain", 
   }
   assert.equal(s.cats[0].selfHealing, 0);
   assert.deepEqual(net.s, s);
+});
+
+import { arenaSize, coverFor, cityCover } from "./geometry.js";
+import { closeAt, endAtTick, aim } from "./sim.js";
+const cityMatch = () => equip(start(4, [9, 5, 15, 1, 0, 2]));
+test("Belaflora is exclusive to 3v3 and keeps its own edge and closing schedule", () => {
+  const city = cityMatch();
+  for (let mode = 0; mode < 4; mode++) {
+    const s = start(mode, Array(count(mode)).fill(1));
+    assert.equal(arenaSize(s), 36);
+    assert.equal(coverFor(s), trunks);
+    assert.equal(closeAt(s), 3600);
+    assert.equal(endAtTick(s), 5400);
+  }
+  assert.equal(safeRadius(city), 60);
+  assert.equal(closeAt(city), 4500);
+  assert.equal(endAtTick(city), 7200);
+  city.t = closeAt(city);
+  assert.equal(safeRadius(city), 60);
+  city.t += 1320;
+  assert.equal(safeRadius(city), 31);
+  city.t = endAtTick(city) - 60;
+  assert.equal(safeRadius(city), 2);
+});
+test("Belaflora has symmetric cover and four accessible shrines", () => {
+  const s = cityMatch();
+  assert.equal(coverFor(s), cityCover);
+  assert.equal(s.shrines.length, 4);
+  for (const p of cityCover) {
+    assert.ok(Math.hypot(p.x, p.y) + p.size < 60);
+    assert.ok(
+      cityCover.some((q) => q.x === -p.x && q.y === -p.y && q.size === p.size),
+    );
+    for (const a of s.shrines)
+      assert.ok(Math.hypot(p.x - a.x, p.y - a.y) > p.size + 4.7);
+  }
+  assert.ok(
+    Math.abs(clearDistance(s, { x: 31, y: 9 }, Math.PI / 2, 24) - 7.35) < 0.001,
+  );
+  assert.equal(clearDistance(s, { x: 31, y: 0 }, Math.PI / 2, 40), 29);
+});
+test("The outer boulevard accepts spells, leaps and movement past the forest boundary", () => {
+  const s = cityMatch(),
+    c = s.cats[0];
+  Object.assign(c, { x: 39, y: 0 });
+  assert.equal(aim(c.x, c.y, 14, 0, 1, s).x, 53);
+  assert.equal(leapPoint(c, 13, 0, s).x, 52);
+  for (let i = 0; i < 180; i++)
+    step(s, [[1, 0, 1, 0, 0], idle, idle, idle, idle, idle]);
+  assert.ok(Math.abs(c.x - 60) < 1e-6);
+  assert.ok(!c.taken);
+});
+test("3v3 rollback replays a late dash beyond the old radius", () => {
+  const setup = () => {
+    const s = cityMatch();
+    Object.assign(s.cats[0], { x: 42, y: 0 });
+    return s;
+  };
+  const direct = setup(),
+    net = new Rollback(setup(), [0, 1, 2, 3, 4, 5]);
+  const dash = [1, 0, 1, 0, rollCode];
+  for (let i = 0; i < 60; i++) {
+    const commands = [i === 2 ? dash : idle, idle, idle, idle, idle, idle];
+    step(direct, commands);
+    commands.forEach((cmd, seat) => {
+      if (i !== 2 || seat) net.put(i, seat, cmd);
+    });
+    if (i === 26) net.put(2, 0, dash);
+    net.advance();
+  }
+  assert.ok(direct.cats[0].x > 51);
+  assert.deepEqual(net.s, direct);
 });

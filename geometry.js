@@ -71,20 +71,22 @@ export function entry(x, y, dx, dy, r) {
   const h = Math.sqrt(disc);
   return along + h < 0 ? Infinity : Math.max(0, along - h);
 }
-export function edgeDistance(c, angle) {
+export const cityRadius = 60;
+export const arenaSize = (s) => (s?.mode === 4 ? cityRadius : arenaRadius);
+export function edgeDistance(c, angle, radius = arenaRadius) {
   const projection = c.x * Math.sin(angle) + c.y * Math.cos(angle);
   return (
     Math.sqrt(
-      Math.max(0, projection ** 2 + arenaRadius ** 2 - c.x ** 2 - c.y ** 2),
+      Math.max(0, projection ** 2 + radius ** 2 - c.x ** 2 - c.y ** 2),
     ) - projection
   );
 }
 export function clearDistance(s, c, angle, range) {
-  range = Math.min(range, edgeDistance(c, angle));
+  range = Math.min(range, edgeDistance(c, angle, arenaSize(s)));
 
   const dx = Math.sin(angle),
     dy = Math.cos(angle);
-  for (const tree of trunks)
+  for (const tree of coverFor(s))
     range = Math.min(
       range,
       entry(tree.x - c.x, tree.y - c.y, dx, dy, tree.size),
@@ -161,6 +163,22 @@ export const trunks = [
   [-18, -4],
   [18, 4],
 ].map(([x, y]) => ({ x, y, size: 0.95 }));
+// Each pair of flanks has the same sightlines, with clear paths along
+// both main boulevards. Artwork and combat use the same planter footprints.
+export const cityCover = [
+  [11, 7, 1.35],
+  [22, 13, 1.55],
+  [14, 26, 1.65],
+  [7, 40, 1.35],
+  [40, 9, 1.65],
+  [43, 23, 1.55],
+  [29, 35, 1.8],
+  [21, 49, 1.4],
+  [52, 12, 1.25],
+].flatMap(([x, y, size]) =>
+  [1, -1].flatMap((a) => [1, -1].map((b) => ({ x: a * x, y: b * y, size }))),
+);
+export const coverFor = (s) => (s?.mode === 4 ? cityCover : trunks);
 export function separate(point, obstacle, margin = bodyRadius) {
   const x = point.x - obstacle.x,
     y = point.y - obstacle.y,
@@ -175,7 +193,15 @@ export function walkable(p) {
   return p;
 }
 // Follow the nearest tangent when a trunk cuts the direct route.
-export function steer(c, dx, dy, cats = [], effects = [], projectileTeam) {
+export function steer(
+  c,
+  dx,
+  dy,
+  cats = [],
+  effects = [],
+  projectileTeam,
+  cover = trunks,
+) {
   // Route click-to-move and bots toward the nearer end. A destination
   // inside the wall itself still stops at the near face.
   let closest = 1,
@@ -210,7 +236,7 @@ export function steer(c, dx, dy, cats = [], effects = [], projectileTeam) {
   if (!d) return [0, 0];
   const x = dx / d,
     y = dy / d;
-  const obstacles = [...trunks];
+  const obstacles = [...cover];
   for (const other of cats) {
     if (c === other || !other.hp || other.dodge) continue;
     if (Math.hypot(c.x + dx - other.x, c.y + dy - other.y) < bodyRadius * 2) {
@@ -324,8 +350,8 @@ export function resolveWalls(s, c) {
       moved = true;
     }
     if (!moved) return;
-    for (const t of trunks) separate(c, t);
-    const k = Math.max(1, Math.hypot(c.x, c.y) / arenaRadius);
+    for (const t of coverFor(s)) separate(c, t);
+    const k = Math.max(1, Math.hypot(c.x, c.y) / arenaSize(s));
     c.x /= k;
     c.y /= k;
   }
@@ -340,8 +366,8 @@ export function resolveWalls(s, c) {
         x = c.x + 0.2 * ring * Math.cos(a),
         y = c.y + 0.2 * ring * Math.sin(a);
       if (
-        Math.hypot(x, y) > arenaRadius ||
-        trunks.some(
+        Math.hypot(x, y) > arenaSize(s) ||
+        coverFor(s).some(
           (t) => Math.hypot(x - t.x, y - t.y) < t.size + bodyRadius,
         ) ||
         walls.some((w) => wallOverlap(w, { x, y }))

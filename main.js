@@ -1,3 +1,4 @@
+import { arenaSize, cityCover } from "./geometry.js";
 import { energyMax, isRay } from "./sim.js";
 import {
   openLane,
@@ -90,7 +91,8 @@ import {
   leadTarget,
   assistBasic,
   equip,
-  radius,
+  closeAt,
+  endAtTick,
   Rollback,
 } from "./sim";
 import { preview, turnHero, salute, arena, draw, screen, track } from "./art";
@@ -262,6 +264,7 @@ function results(s) {
   if (mvp) $("crest").textContent = "✦ MVP · " + identities[mvp.skin][0] + " ✦";
   $("summary").textContent =
     modes[mode] +
+    (s.mode === 4 ? " · Belaflora" : "") +
     "　✦　" +
     Math.ceil(s.t / 60) +
     " s　✦　" +
@@ -748,6 +751,8 @@ buttons("skins", playable, (i) => {
 });
 filterMages();
 function modeGuide() {
+  document.body.classList.toggle("belaflora", mode === 4);
+  $("mapName").textContent = mode === 4 ? "✦　Belaflora" : "✦　Bosque do Sol";
   $("modeGuide").hidden = mode !== 4;
 }
 buttons("modes", modes, (i) => {
@@ -816,6 +821,7 @@ function launch(skins, humans, index, training = false) {
   );
   arena(game.s, me, mageLooks(skins));
   track(game.s);
+  $("radar").classList.toggle("city", game.s.mode === 4);
   $("radar").dataset.pickups = "";
   $("radar").innerHTML = skins.map(() => "<i></i>").join("");
 
@@ -1122,6 +1128,7 @@ function listen(c, p) {
       players = m.players;
       ready = m.ready;
       mode = m.mode;
+      modeGuide();
       me = m.slot;
       [...$("modes").children].forEach((b, i) =>
         b.classList.toggle("on", i === mode),
@@ -1190,7 +1197,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v71-" + code,
+  let id = "magicats-sam-v72-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   // Signalling is needed for new seats only. Keep established P2P matches
   // alive and never re-initialize the roster on a second server "open".
@@ -1831,6 +1838,7 @@ let lastHud,
   lastSelected,
   hudTime = 0;
 function hud(s, now, aimPoint) {
+  const radius = arenaSize(s);
   const detailed = $("hud").classList.contains("detailed");
   const update =
     lastHud !== game ||
@@ -1850,7 +1858,7 @@ function hud(s, now, aimPoint) {
         " · Sair para voltar"
       : game.waiting
         ? "Recuperando comandos…"
-        : modes[mode] + "　" + Math.ceil((5400 - s.t) / 60) + "s";
+        : modes[mode] + "　" + Math.ceil((endAtTick(s) - s.t) / 60) + "s";
     if (peer && !game.waiting && !s.end) {
       const ping = Math.max(...links.map((l) => l.rtt || 0));
       if (ping) $("clock").textContent += " · " + ping + " ms";
@@ -1980,10 +1988,10 @@ function hud(s, now, aimPoint) {
             : "☾ Relíquia no centro · restaura recargas";
       if (c.moon)
         $("notice").textContent = "☾ Lua cheia · recargas restauradas";
-      if (s.t >= 3300 && s.t < 3600)
+      if (s.t >= closeAt(s) - 300 && s.t < closeAt(s))
         $("notice").textContent =
-          "Arena fecha em " + Math.ceil((3600 - s.t) / 60) + "s";
-      if (s.t >= 3600)
+          "Arena fecha em " + Math.ceil((closeAt(s) - s.t) / 60) + "s";
+      if (s.t >= closeAt(s))
         $("notice").textContent =
           Math.hypot(c.x, c.y) > safeRadius(s)
             ? "⚠ Volte para o centro!"
@@ -1992,7 +2000,7 @@ function hud(s, now, aimPoint) {
         "--safe",
         (94 * safeRadius(s)) / radius + "%",
       );
-      $("radar").classList.toggle("closing", s.t >= 3600);
+      $("radar").classList.toggle("closing", s.t >= closeAt(s));
     } else $("radar").classList.remove("closing");
 
     if (echoReady(s, c))
@@ -2130,6 +2138,15 @@ function hud(s, now, aimPoint) {
     if (!route.width || route.width !== 280) route.width = route.height = 280;
     const pen = route.getContext("2d");
     pen.clearRect(0, 0, 280, 280);
+    if (s.mode === 4) {
+      const k = 131.6 / radius;
+      pen.fillStyle = "#07262bce";
+      for (const { x, y, size } of cityCover) {
+        pen.beginPath();
+        pen.arc(140 + k * x, 140 + k * y, size * k, 0, 2 * Math.PI);
+        pen.fill();
+      }
+    }
     if (
       mouse &&
       c.hp &&
