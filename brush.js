@@ -5,6 +5,7 @@ import { screen, cutHeight } from "./art";
 import {
   skyCuts,
   grabHeight,
+  grabFrames,
   thorStart,
   thorGap,
   armingTicks,
@@ -1966,6 +1967,24 @@ function weatherArt(e, age, x, y, u, r) {
   }
   if (e.type === "iceburst" || e.type === "tremorArt") {
     const ice = e.type === "iceburst";
+    if (!ice && e.size === 5) {
+      g.save();
+      g.globalAlpha *= Math.max(0, 1 - f);
+      const burst = 1 - (1 - f) ** 4;
+      glow(x, y, u * 3.5 * (1 - f), "#ffbc4a");
+      for (let j = 0; j < 9; j++) {
+        const a = (j * tau) / 9 + 0.13 * sin(j * 7);
+        const crack = curve(7, (k) => {
+          const d = r * burst * k * (0.65 + 0.28 * cos(j * 3));
+          const b = a + 0.1 * sin(k * 19 + j);
+          return [x + cos(b) * d, y + 0.79 * sin(b) * d];
+        });
+        stroke(crack, u * 0.15, "#643c35");
+        stroke(crack, u * 0.058, "#ffe08e");
+      }
+      swirl(x, y, r * burst, 0.79, t, u * 0.29 * (1 - f), "#ffe0a998", tau);
+      g.restore();
+    }
     for (let j = 0; j < 12; j++) {
       const b = (j * pi) / 6,
         d = r * (1 - (1 - f) ** 3);
@@ -3671,7 +3690,64 @@ export function accents(ctx, s, u, sub) {
           u * 0.18,
         );
       }
-    if (c.skin === 5 && (c.grabbing != null || c.guard)) {
+    if (c.skin === 5 && c.grabbing != null && !c.tethered) {
+      const target = s.cats[c.grabbing];
+      const age = s.t + sub - c.grabStart;
+      const f = Math.max(0, Math.min(1, (age - 10) / (grabFrames - 10)));
+      const [gx, gy] = screen(target.x, target.y);
+      const [hx, hy] = screen(
+        (target.x + c.x) / 2,
+        (target.y + c.y) / 2,
+        grabHeight(c, sub) + 1.5,
+      );
+      const turn = f * tau * 1.4;
+      // A ground seal keeps the landing point readable under the airborne pair.
+      swirl(gx, gy, u * 1.75, 0.79, turn, 0.096 * u, "#ffe4a4", tau);
+      swirl(
+        gx,
+        gy,
+        u * 2.02,
+        0.79,
+        -turn,
+        0.065 * u,
+        "#ffb449",
+        tau * Math.min(1, age / grabFrames),
+      );
+      if (f > 0) {
+        const lift = sin(pi * f);
+        for (let j = 0; j < 8; j++) {
+          const a = (j * pi) / 4 + turn;
+          const px = hx + u * 1.74 * cos(a),
+            py = hy + u * 0.89 * sin(a);
+          basalt(px, py, u * (0.12 + 0.16 * lift), a, "#d99657");
+          if (f > 0.68) {
+            const length = u * (f - 0.68) * 14;
+            stroke(
+              [
+                [px, py],
+                [px, py - length * 0.4],
+                [px, py - length],
+              ],
+              0.067 * u,
+              j % 2 ? paper : "#ffcc63",
+            );
+          }
+        }
+        for (const sign of [-1, 1]) {
+          const path = curve(28, (k) => {
+            const theta = turn + (sign * pi) / 2 - 4 * k;
+            return [
+              hx + u * 1.84 * cos(theta),
+              hy + u * (0.62 * sin(theta) + k * (f < 0.65 ? 2.8 : -2.8)),
+            ];
+          });
+          stroke(path, u * 0.14 * lift, "#ffbc4fa3");
+          stroke(path, u * 0.055 * lift, paper);
+        }
+        if (f > 0.4 && f < 0.74)
+          starBloom(hx, hy - 1.84 * u, u * 0.55 * sin((pi * (f - 0.4)) / 0.34));
+      }
+    } else if (c.skin === 5 && (c.grabbing != null || c.guard)) {
       const charge =
         c.grabbing != null ? Math.min(1, (s.t - c.grabStart + sub) / 51) : 0;
       for (let j = 0; j < 6; j++) {

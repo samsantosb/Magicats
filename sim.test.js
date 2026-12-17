@@ -4217,3 +4217,18 @@ test("3v3 rollback replays a late dash beyond the old radius", () => {
   assert.ok(direct.cats[0].x > 51);
   assert.deepEqual(net.s, direct);
 });
+test("Bento rises over eight metres and slams on frame 51 only", () => {
+  const s = arenaDuel(5),
+    [c, t] = s.cats;
+  t.x = 0;
+  step(s, [[0, 0, 3, 0, 10], idle]);
+  const hp = t.hp;
+  advanceDuel(s, 33);
+  assert.ok(grabHeight(c) > 8 && grabHeight(t) > 9.6);
+  advanceDuel(s, 17);
+  assert.equal(t.hp, hp);
+  assert.ok(grabHeight(c) > 0 && grabHeight(c) < 2);
+  advanceDuel(s, 1);
+  assert.ok(t.hp < hp && t.stun >= 35);
+  assert.equal(grabHeight(c) + grabHeight(t), 0);
+});

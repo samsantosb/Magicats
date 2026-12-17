@@ -1270,7 +1270,8 @@ export function grabHeight(c, sub = 0) {
       : 0;
   const f = Math.min(1, Math.max(0, (age - 10) / (grabFrames - 10)));
   return (
-    4.2 * 4 * f * (1 - f) +
+    // Mountain Drop: spring up, hang for the turn, then accelerate down.
+    8.2 * (f < 0.57 ? 1 - (1 - f / 0.57) ** 2 : 1 - ((f - 0.57) / 0.43) ** 3) +
     (c.captive != null
       ? 1.65 * Math.min(1, age / 10, Math.max(0, (1 - f) * 5))
       : 0)

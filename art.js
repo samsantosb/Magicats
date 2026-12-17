@@ -2325,8 +2325,10 @@ export function draw(s, time, sub = 0) {
         a.rotation.set(0, 0, 0);
       }
       a.children[1].position.y = 0.022 - a.position.y;
-      a.children[1].material.opacity =
-        0.53 - 0.058 * Math.max(a.position.y, c.leap ? leapHeight(c.leap) : 0);
+      a.children[1].material.opacity = Math.max(
+        0.14,
+        0.53 - 0.058 * Math.max(a.position.y, c.leap ? leapHeight(c.leap) : 0),
+      );
 
       const body = a.children[0],
         facing = c.blinkAt === s.t ? c.angle : (a.userData.facing ?? c.angle),
@@ -2649,15 +2651,24 @@ export function draw(s, time, sub = 0) {
           body.rotation.y = c.angle + (c.throwBack ? Math.PI * arc * arc : 0);
         }
       } else if (c.grabbing != null || c.captive != null) {
-        const f = Math.min(1, (s.t + sub - c.grabStart) / grabFrames);
+        const age = s.t + sub - c.grabStart;
+        const f = T.MathUtils.clamp((age - 10) / (grabFrames - 10), 0, 1);
         const arc = Math.sin(Math.PI * f);
-        const spin = 2 * Math.PI * (f * f * (3 - 2 * f));
-        body.rotation.y = c.angle + spin;
-        body.rotation.x =
-          c.grabbing != null
-            ? -0.45 * arc + 0.52 * Math.sin(f * Math.PI * 2)
-            : 1.5 * arc;
-        body.rotation.z = c.captive != null ? 0.58 * arc : 0;
+        const windup = Math.sin(Math.PI * T.MathUtils.clamp(age / 10, 0, 1));
+        const spin = 2 * Math.PI * T.MathUtils.smoothstep(f, 0, 0.63);
+        if (c.grabbing != null) {
+          body.rotation.y = c.angle + spin;
+          body.rotation.x =
+            0.64 * windup -
+            0.57 * arc +
+            0.93 * T.MathUtils.smoothstep(f, 0.74, 1);
+          body.rotation.z = -0.29 * arc;
+          body.scale.y *= 1 - 0.23 * windup + 0.12 * Math.sin(f * Math.PI * 2);
+        } else {
+          body.rotation.y = s.cats[c.captive].angle + Math.PI + spin;
+          body.rotation.z = Math.PI * T.MathUtils.smoothstep(f, 0.19, 0.72);
+          body.rotation.x = 0.72 * arc + 0.36 * windup;
+        }
       }
       if (kick && !c.rolling && !c.leap) {
         const direction = c.impactAngle - body.rotation.y;
