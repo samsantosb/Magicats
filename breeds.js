@@ -183,8 +183,11 @@ export function portrait(i) {
     '<path fill="#776785" d="M10 29L27 20L30 34L35 20L51 29L42 39L30 36L16 40Z"/>',
     '<path fill="#943729" d="M19 19L28 25L30 16L33 25L41 18L30 31Z"/>',
     '<path fill="#583b30" d="M8 29l10 2-9 3m42-5-9 2 9 3M10 37l8 1-6 3m38-4-8 1 6 3"/><path fill="#e9b65e" stroke="#773e30" stroke-width="2" d="M2 22Q16 15 30 3Q42 14 58 22Q31 29 2 22Z"/><path fill="#18645a" d="M5 21Q30 25 55 21L58 24Q30 29 2 24Z"/><path stroke="#ad3925" stroke-width="3" d="M50 23L54 36"/>',
-    '<path fill="#841732" d="M6 23Q32 18 55 23L52 29Q28 24 7 29Z"/><path fill="#ffb574" d="M30 18L34 24L30 28L26 24Z"/>',
-    '<path fill="#fff2c4" d="M12 43L30 30L48 43Q30 58 12 43"/><path fill="#19687f" d="M6 20Q30 25 54 20L51 27H9Z"/><path fill="#78ffef" d="M30 17L33 22L38 24L33 25L30 30L27 25L22 24L27 22Z"/>',
+    ...["M25 22l5 3 5-3-5 5Z", "M26 22l8 5m0-5-8 5"].map(
+      (symbol, k) =>
+        (k ? '<path fill="#fff2c4" d="M12 43L30 30L48 43Q30 58 12 43"/>' : "") +
+        `<path fill="${k ? "#144884" : "#352748"}" d="M6 18Q30 22 54 18L52 28H8Z"/><rect x="16" y="20" width="28" height="9" rx="2" fill="#cfdeeb" stroke="#28364f"/><path stroke="#233650" stroke-width="1.7" fill="none" d="${symbol}M19 24h2m18 0h2"/>`,
+    ),
     '<path fill="#222336" d="M15 19L10 8L24 14L30 3L36 14L49 9L42 20L30 28Z"/><path fill="#f9cf77" d="M15 22L30 25L45 22L30 28Z"/>',
     '<path fill="#4d3133" d="M10 20L21 15L16 6L32 13L41 5L39 15L53 18L31 24L22 19L12 25Z"/><path fill="#ffe5b2" d="M12 42L30 29L48 42Q30 59 12 42"/>',
   ][i];

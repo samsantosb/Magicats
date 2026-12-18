@@ -346,7 +346,7 @@ export function synthesize(skin, contact, slot = 0) {
         layer(rise, span, 200, 49, 0.61);
         hiss(rise, span, 1710, 210, 0.5, 0.007);
       } else {
-        for (let j = 0; j < 5; j++) {
+        for (let j = 0; j < (slot === 3 ? 4 : 5); j++) {
           layer(j / 12, 0.11, (solar ? 1060 : 870) + j * 37, 161, 0.31);
           gust(j / 12, 0.087, 1740, 510, 0.22);
         }

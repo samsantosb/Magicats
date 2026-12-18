@@ -4528,6 +4528,7 @@ test("Boku starts gated, charge breaks at 25% and completed sphere hits both ene
 });
 test("delayed ninja releases, shadow grabs, beams and spirit channels converge", () => {
   for (const [id, code] of [
+    [16, 2],
     [16, 3],
     [17, 3],
     [16, 10],
@@ -4562,4 +4563,91 @@ test("delayed ninja releases, shadow grabs, beams and spirit channels converge",
     for (let i = 354; i < 360; i++) b.put(i, 0, input(i));
     assert.deepEqual(a.s, b.s);
   }
+});
+
+test("Saruske's M2 has triple radius, hits at its edge and respects tree cover", () => {
+  for (const [x, y, dx, dy, hit] of [
+    [-6, 0, 12, 4.18, true],
+    [-6, 0, 12, 4.2, false],
+    [8, 8, 7, 0, false],
+  ]) {
+    const s = arenaDuel(16),
+      [c, t] = s.cats;
+    c.x = x;
+    c.y = y;
+    t.x = x + dx;
+    t.y = y + dy;
+    fireSlot(s, 1, 12, 0);
+    assert.equal(s.shots[0].size, 1.23 * 3);
+    advanceDuel(s, 34);
+    assert.equal(t.taken > 0, hit);
+  }
+  const s = arenaDuel(1);
+  fireSlot(s, 0);
+  advanceDuel(s, 15);
+  assert.ok(!s.effects.some((e) => e.type === "cinderPath"));
+});
+test("Saruske's wake remains after flight and burns only enemies crossing it", () => {
+  const s = equip(start(3, [16, 1, 1, 1]));
+  const [c, t, ally, b] = s.cats;
+  for (const [i, a] of s.cats.entries()) {
+    a.x = i ? 0 : -6;
+    a.y = i ? 6 + i : 0;
+  }
+  const wait = (n) => {
+    while (n-- > 0) step(s, [idle, idle, idle, idle]);
+  };
+  step(s, [[0, 0, 12, 0, 2], idle, idle, idle]);
+  wait(35);
+  t.y = 0;
+  ally.y = 0.8;
+  wait(4);
+  assert.equal(t.burnOwner, 0);
+  assert.ok(t.burn);
+  assert.equal(ally.burn, 0);
+  t.y = 5;
+  wait(49);
+  assert.equal(t.taken, 2);
+  assert.equal(c.dealt, 2);
+  wait(80);
+  b.y = 0;
+  wait(6);
+  assert.ok(!b.burn && !s.effects.some((e) => e.type === "cinderPath"));
+});
+test("Genki Dama tripled area matches the new visible boundary", () => {
+  const r = 11 * Math.sqrt(3);
+  const s = equip(start(3, [19, 1, 1, 1]));
+  const [c, t, ally, b] = s.cats;
+  c.ultimate = 0;
+  c.x = -3;
+  c.y = t.y = b.y = 0;
+  t.x = r + 0.49;
+  b.x = -r - 0.51;
+  ally.x = 0;
+  ally.y = 3;
+  step(s, [[0, 0, 3, 0, 10], idle, idle, idle]);
+  for (let i = 0; i < 300; i++) step(s, [idle, idle, idle, idle]);
+  assert.equal(s.effects.find((e) => e.type === "spiritFall").size, r);
+  for (let i = 0; i < 48; i++) step(s, [idle, idle, idle, idle]);
+  assert.ok(t.taken > 100);
+  assert.equal(b.taken, 0);
+  assert.equal(ally.taken, 0);
+});
+
+test("golden ki concentrates the old boosted five shots into four even when the form expires in flight", () => {
+  for (const id of [18, 19])
+    for (const def of [0, 9, 16, 25]) {
+      const plain = arenaDuel(id),
+        gold = arenaDuel(id);
+      for (const g of [plain, gold]) {
+        const [c, t] = g.cats;
+        t.def = def;
+        if (g === gold) c.goldTime = 3;
+        fireSlot(g, 0);
+        advanceDuel(g, 40);
+      }
+      assert.equal(plain.cats[1].hits, 5);
+      assert.equal(gold.cats[1].hits, 4);
+      assert.equal(gold.cats[1].taken, Math.round(plain.cats[1].taken * 1.18));
+    }
 });

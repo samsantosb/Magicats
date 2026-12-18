@@ -396,7 +396,16 @@ function play({ kind, pan, level, rank, c, enemy }) {
       if (!gesture(c.skin, false, 0.31, pan)) fire(2, 0.2, 1, 0.54);
       break;
     case "basic":
-      if (!gesture(c.skin, false, enemy ? 0.22 : 0.34, pan, pitch))
+      if (
+        !gesture(
+          c.skin,
+          false,
+          enemy ? 0.22 : 0.34,
+          pan,
+          pitch,
+          c.goldVolley ? 3 : 0,
+        )
+      )
         fire(c.skin, 0.2, pitch, 0.29);
       break;
     case "skill":

@@ -1065,7 +1065,9 @@ export function flourish(s, t, me, mouse, magic, sub = 0, lab = null) {
         paintField(e, u, e.total - e.life + sub);
       paintMagic(ctx, s, e, u, sub);
     }
-    for (const p of s.shots) if (p.type !== "flask") projectile(ctx, p, u, t);
+    for (const p of s.shots)
+      if (!p.inferno && p.type !== "blackSun" && p.type !== "flask")
+        projectile(ctx, p, u, t);
     accents(ctx, s, u, sub);
     drawNew(ctx, s, u, t, sub, screen, timeSource);
     edgeWarnings(s, me);

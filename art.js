@@ -1248,7 +1248,8 @@ function cat(g, id, kind = 0) {
     hat.clear();
     rod.clear();
   }
-  const arms = [];
+  const arms = [],
+    bandTails = [];
   if (id >= 16) {
     for (const side of [-1, 1]) {
       const arm = group(g, side * 0.41, 0.91, 0);
@@ -1377,13 +1378,55 @@ function cat(g, id, kind = 0) {
         ).rotation.z = -side * 0.29;
       limb("#fc9742", 0, 0.49, 0.4, 0.46, 0.11, 0.088);
     }
-    disc(hat, silk, 0.04, 0.587, 0.156, 0.98);
-    decorate(trim, 0, 0.04, 0.58, 0.101, 0.124, 0.055);
-    decorate(gold, 0, 0.04, 0.63, 0.042, 0.067, 0.021);
+    // Curved forehead guard with a dark inset, polished lip and a clan engraving.
+    hat.rotation.z = -0.026;
+    const cloth = id === 16 ? "#352748" : "#153b6a",
+      steel = "#cbdfed",
+      etched = "#202c46";
+    disc(hat, cloth, -0.013, 0.62, 0.226, 0.94);
+    disc(hat, silk, -0.114, 0.624, 0.024, 0.99);
+    const plate = (color, z, w, h, d) =>
+      decorate(color, 0, -0.014, z, w, h, d, "cone", 1, 40);
+    plate(etched, 0.566, 0.383, 0.206, 0.093);
+    plate(steel, 0.582, 0.363, 0.181, 0.094);
+    decorate("#f3ffff", 0, 0.06, 0.641, 0.273, 0.009, 0.035);
     for (const k of [-1, 1]) {
-      const tie = limb(silk, k * 0.22, 1, -0.72, 0.106, 0.081, 0.69);
-      tie.rotation.y = -k * 0.36;
-      tie.rotation.x = -0.23 * k;
+      for (const y of [-0.052, 0.026]) {
+        decorate(etched, 0.288 * k, y, 0.642, 0.022, 0.022, 0.02);
+        decorate("#ffffff", 0.288 * k, y + 0.004, 0.653, 0.012, 0.012, 0.012);
+      }
+      if (id === 16) {
+        decorate(
+          etched,
+          k * 0.073,
+          -0.006,
+          0.682,
+          0.022,
+          0.089,
+          0.013,
+        ).rotation.z = -k * 1.01;
+        decorate(
+          etched,
+          k * 0.041,
+          -0.05,
+          0.682,
+          0.016,
+          0.056,
+          0.011,
+        ).rotation.z = k * 0.75;
+      } else {
+        decorate(etched, 0, -0.014, 0.683, 0.12, 0.019, 0.011).rotation.z =
+          k * 0.71;
+      }
+    }
+    decorate(trim, 0, -0.014, 0.701, 0.031, 0.031, 0.012, "rock");
+    decorate(cloth, -0.27, 0, -0.51, 0.161, 0.152, 0.142);
+    for (const k of [-1, 1]) {
+      const tie = group(hat, -0.28, 0.02 * k, -0.56);
+      bandTails.push(tie);
+      const strip = shape(tie, k === 1 ? cloth : silk, 0, 0, 0, 1, 1, 1);
+      strip.geometry = tailoring.sash;
+      tie.scale.set(0.83, 0.84, k === 1 ? 1.23 : 0.98);
       limb("#232039", k * 0.38, 0.74, 0.28, 0.132, 0.22, 0.132);
     }
     limb(silk, 0, 1.1, 0, 0.535, 0.195, 0.52);
@@ -1633,6 +1676,17 @@ function cat(g, id, kind = 0) {
       phase = cast ? 1 - cast / 20 : 1,
       lift = Math.sin(Math.PI * phase) ** 2,
       prep = Math.sin(Math.min(phase * 4, 1) * Math.PI);
+    bandTails.forEach((tie, k) => {
+      tie.rotation.x =
+        -0.24 +
+        0.19 * k +
+        0.12 * Math.sin(time * 4.8 + 1.7 * k) +
+        run * 0.33 +
+        lift * 0.19;
+      tie.rotation.y =
+        0.68 + k * 0.46 + 0.16 * Math.sin(time * 3.6 + k) - run * 0.46;
+      tie.rotation.z = 0.16 * Math.sin(time * 5.8 + k);
+    });
     streamers.forEach((tie, k) => {
       tie.rotation.x =
         0.07 * Math.sin(time * 3.8 + k + id) +
@@ -1652,7 +1706,9 @@ function cat(g, id, kind = 0) {
           0.09 * lift);
     });
     rod.rotation.z = 0.16 + 0.71 * prep - 0.48 * lift;
-    hat.rotation.x = -0.11 + 0.24 * lift - 0.17 * prep;
+    hat.rotation.x = bandTails.length
+      ? -0.04 + 0.04 * lift
+      : -0.11 + 0.24 * lift - 0.17 * prep;
     const blink = Math.pow(
       Math.max(0, Math.cos(time * 1.43 + id + 0.38 * Math.sin(time * 0.79))),
       230,
@@ -2887,6 +2943,7 @@ export function draw(s, time, sub = 0) {
             "rock",
           );
       }
+      if (p.inferno) return;
       let b = balls.children[i];
       if (
         [

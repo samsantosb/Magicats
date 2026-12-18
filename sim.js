@@ -1115,7 +1115,7 @@ export const ultimates = [
   [
     "Genki Dama",
     36,
-    "Mire uma área. Reúna energia por 5 s com superarmadura. Se perder 25% da vida máxima, a carga falha. Impacto de 1,5× a queda do Bento.",
+    "Mire uma área de 19 m de raio. Reúna energia por 5 s com superarmadura. Se perder 25% da vida máxima, a carga falha. Impacto de 1,5× a queda do Bento.",
     "#56eaff",
     0,
   ],
@@ -1584,6 +1584,20 @@ function releaseSand(s, c, e, land) {
 function extraTick(s, e) {
   const age = e.total - e.life,
     c = s.cats[e.owner];
+  if (e.type === "cinderPath") {
+    if (age % 3 === 0)
+      for (const t of zoneTargets(s, e)) {
+        if (t.burn || t.wet || t.freeze || t.guard || t.mistUntil > s.t)
+          continue;
+        const dx = t.x - e.x,
+          dy = t.y - e.y,
+          d = Math.hypot(dx, dy);
+        if (clearDistance(s, e, Math.atan2(dx, dy), d) < d) continue;
+        t.burn = 46;
+        t.burnOwner = e.owner;
+      }
+    return;
+  }
   if (e.type === "spiritFall") {
     if (e.life === 1) {
       for (const t of zoneTargets(s, e))
@@ -1610,7 +1624,12 @@ function extraTick(s, e) {
       c.captive == null &&
       !c.sandHold
     )
-      volleyShot(s, c, arenaSpell(c.skin, 1), e.angle);
+      volleyShot(
+        s,
+        c,
+        { ...arenaSpell(c.skin, 1), goldVolley: e.goldVolley },
+        e.angle,
+      );
     return;
   }
   if (e.type === "blackBurn") {
@@ -2862,7 +2881,7 @@ export const kits = [
       "Bola de fogo",
       6,
       3,
-      "Grande esfera de fogo em linha reta. Explode e incendeia os rivais.",
+      "Esfera gigante que explode ao contato. O rastro permanece por 1,25 s e queima quem cruzar.",
     ],
     [
       3,
@@ -2901,7 +2920,7 @@ export const kits = [
       id === 18 ? "Ki imperial" : "Ki solar",
       0.85,
       2,
-      "Cinco esferas rápidas. A mira é definida no primeiro disparo.",
+      "Cinco esferas rápidas. Na forma dourada, quatro esferas concentram o dano da rajada.",
     ],
     id === 18
       ? [2, "Big Bang", 7, 2, "Uma esfera gigante que explode em área."]
@@ -2998,6 +3017,7 @@ export function arenaSpell(id, code) {
       ...kits[id][index],
       code,
       ids: [element],
+      ...(fire && index === 1 && { inferno: true, size: 1.23 * 3 }),
       type: (fire
         ? ["kunai", "fireball", "chidori"]
         : ["shuriken", "fuma", "rasengan"])[index],
@@ -3628,7 +3648,9 @@ function hit(c, t, p) {
                 ? "Vapor"
                 : null;
   damage += { Estilhaço: 14, Condução: 10, Labareda: 8 }[reaction] || 0;
-  if (c.goldTime && p.type !== "spiritBlast")
+  // Lock the volley at launch so the last projectile cannot lose its bonus mid-flight.
+  if (p.goldVolley) damage = percentDamage(c, t, damage, (118 * 5) / 4);
+  else if (c.goldTime && p.type !== "spiritBlast" && p.type !== "ki")
     damage = percentDamage(c, t, damage, 118);
   if (c.fixed && damagePercent(c.skin) !== 100) {
     damage = percentDamage(
@@ -4423,9 +4445,15 @@ function launch(s, c, i, p, ax, ay, release = false) {
     } else if (p.type === "kame") {
       startKiBeam(c, false);
     } else {
-      volleyShot(s, c, p, c.angle);
-      if (p.basic)
-        addMagic(s, c, p, "bladeVolley", c, 0, 21, { angle: c.angle });
+      const goldVolley = p.basic && !!c.goldTime;
+      volleyShot(s, c, { ...p, goldVolley }, c.angle);
+      if (p.basic) {
+        c.goldVolley = goldVolley;
+        addMagic(s, c, p, "bladeVolley", c, 0, goldVolley ? 16 : 21, {
+          angle: c.angle,
+          goldVolley,
+        });
+      }
     }
     return;
   }
@@ -6430,6 +6458,10 @@ export function step(s, inputs) {
     p.y += p.dy;
     const c = s.cats[p.i];
     if (stopMissile(s, c, p)) return false;
+    if (p.inferno && (s.t - p.born) % 3 === 0)
+      addMagic(s, c, p, "cinderPath", p, 1.05, 76, {
+        angle: Math.atan2(p.dy, p.dx),
+      });
     if (c.fixed && !p.infused && (p.type === "fireball" || p.type === "root")) {
       for (const e of s.effects) {
         if (
@@ -6628,6 +6660,13 @@ export function step(s, inputs) {
       for (const t of s.cats)
         if (
           Math.hypot(t.x - p.x, t.y - p.y) <= blast + bodyRadius &&
+          (!p.inferno ||
+            clearDistance(
+              s,
+              { x: p.x, y: p.y, team: c.team },
+              Math.atan2(t.x - p.x, t.y - p.y),
+              blast + bodyRadius,
+            ) >= Math.hypot(t.x - p.x, t.y - p.y)) &&
           !intercept(s, c.team, p, t.x - p.x, t.y - p.y)
         )
           hit(
@@ -6662,7 +6701,8 @@ export function step(s, inputs) {
       }
       effect(s, p, p, "spark", blast);
       if (p.basic) s.effects.at(-1).basicBlast = true;
-      if (p.type === "fireball") effect(s, p, p, "detonate", blast, 22);
+      if (p.inferno) addMagic(s, c, p, "infernoBurst", p, blast, 23);
+      else if (p.type === "fireball") effect(s, p, p, "detonate", blast, 22);
       if (p.type === "bigBang") addMagic(s, c, p, "spiritBloom", p, blast, 26);
       if (p.type === "moon") effect(s, p, p, "moonburst", blast, 18);
       if (p.type === "orb") effect(s, p, p, "iceburst", blast, 22);
@@ -7413,8 +7453,8 @@ function volleyShot(s, c, p, angle) {
     dy: Math.cos(angle) * speed,
     remaining: 72,
     life: Math.ceil(72 / speed),
-    size: p.type === "fireball" ? 1.23 : shotRadius(p.type),
-    ...(p.type === "fireball" && { blast: 3.6 }),
+    size: p.size ?? shotRadius(p.type),
+    ...(p.inferno && { blast: p.size + 0.65 }),
     ...(p.type === "bigBang" && { blast: 4.1 }),
   });
 }
@@ -7519,7 +7559,7 @@ function ninjaMove(s, c, v) {
   }
 }
 
-export const spiritRadius = 11;
+export const spiritRadius = 11 * Math.sqrt(3);
 function gatherSpirit(s, c) {
   if (c.taken - c.spiritStart >= c.spiritLimit) {
     c.spirit = 0;

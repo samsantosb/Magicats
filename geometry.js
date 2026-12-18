@@ -66,7 +66,7 @@ export function delivery(p, scale = 1) {
     width: sphere
       ? 1.85 * scale + bodyRadius
       : shot
-        ? shotRadius(p.type) + bodyRadius
+        ? (p.size ?? shotRadius(p.type)) + bodyRadius
         : p.basic && p.type === "beam"
           ? 1.05 + bodyRadius
           : p.type === "chain"
@@ -134,7 +134,7 @@ export function firstContact(cats, team, p, s) {
       bodyRadius + (p.size ?? shotRadius(p.type)),
     );
     if (hit <= distance) {
-      if (s && p.type === "snowball") {
+      if (s && (p.inferno || p.type === "snowball")) {
         const dx = t.x - p.x,
           dy = t.y - p.y,
           d = Math.hypot(dx, dy);

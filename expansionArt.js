@@ -399,6 +399,25 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
     }
   }
   for (const e of s.effects) {
+    if (e.type === "infernoBurst") {
+      const f = 1 - (e.life - sub) / e.total;
+      local(...screen(e.x, e.y, 0.53), () => {
+        const r =
+          e.size * (0.46 + 0.54 * Math.sin((Math.min(1, f * 2) * PI) / 2));
+        g.globalAlpha *= 1 - f;
+        halo(r, "#ff9324");
+        oval(0, 0, r, r * sy, "#ffe795", 0.19);
+        for (let j = 0; j < 14; j++) {
+          const a = (j * tau) / 14 + 0.42 * f;
+          g.save();
+          g.translate(r * cos(a) * 0.85, r * sy * sin(a) * 0.85);
+          g.rotate(a + PI / 2);
+          solarEmber(0.21 + 0.75 * (1 - f), j);
+          g.restore();
+        }
+      });
+      continue;
+    }
     if (e.type !== "spiritFall" && e.type !== "spiritBloom") continue;
     const f = 1 - (e.life - sub) / e.total;
     const at = screen(e.x, e.y);
@@ -439,7 +458,7 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
             0.16,
           );
         }
-        sphere(e.size * (1 - f) * 0.63, e.color);
+        sphere(Math.min(7, e.size * 0.63) * (1 - f), e.color);
       });
       inkBeat(at, "ドン", f * e.total, e.color, 1.53);
     }
@@ -486,9 +505,133 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
     oval(0, kunai ? 0.56 : 0, 0.144, 0.144, honey, 0.069);
     g.restore();
   }
+  function halo(r, tint) {
+    const grad = g.createRadialGradient(0, 0, 0, 0, 0, r);
+    grad.addColorStop(0, tint + "ef");
+    grad.addColorStop(0.52, tint + "84");
+    grad.addColorStop(1, tint + "00");
+    oval(0, 0, r, r, grad);
+  }
+  function solarEmber(r, seed) {
+    g.save();
+    g.scale(r, r);
+    const bend = 0.3 * sin(seed + now * 0.19);
+    for (const [col, f] of [
+      ["#df3722", 1],
+      ["#ff9224", 0.77],
+      ["#fff396", 0.46],
+    ]) {
+      g.beginPath();
+      g.moveTo(-0.48 * f, 0.08);
+      g.bezierCurveTo(
+        -0.98 * f,
+        -0.64 * f,
+        0.08 * f,
+        -0.75 * f,
+        bend,
+        -1.7 * f,
+      );
+      g.bezierCurveTo(0.77 * f, -0.9 * f, 1.12 * f, 0.6 * f, -0.48 * f, 0.08);
+      g.fillStyle = col;
+      g.fill();
+    }
+    g.restore();
+  }
+  for (const e of s.effects) {
+    if (e.type !== "cinderPath") continue;
+    const f = e.life / e.total;
+    local(...screen(e.x, e.y), () => {
+      g.globalAlpha *= Math.min(1, f * 4);
+      g.save();
+      g.scale(1, sy);
+      g.rotate(e.angle);
+      line(
+        [
+          [-0.77, 0],
+          [0.77, 0],
+        ],
+        "#9d322e70",
+        e.size * 1.85,
+      );
+      line(
+        [
+          [-0.8, 0],
+          [0.8, 0],
+        ],
+        "#ff641dc9",
+        0.92,
+      );
+      line(
+        [
+          [-0.81, 0],
+          [-0.3, 0.13 * sin(now * 0.19 + e.x)],
+          [0.81, 0],
+        ],
+        "#ffd350da",
+        0.32,
+      );
+      g.restore();
+      halo(1.35, "#ff6c19");
+      for (let j = 0; j < 3; j++) {
+        const a = e.angle + j * 2.12 + e.x * 2.15 + e.y * 1.95,
+          h = (now * 0.037 + j * 0.31 + e.x * 0.12 + 100) % 1;
+        g.save();
+        g.translate(0.63 * cos(a), 0.47 * sin(a));
+        solarEmber((0.29 + 0.52 * h) * (0.48 + f * 0.65), e.x + j + e.y);
+        oval(0.25 * sin(a + now * 0.14), -1.67 * h, 0.043, 0.101, "#fff399");
+        g.restore();
+      }
+    });
+  }
+  for (const p of s.shots) {
+    if (!p.inferno) continue;
+    local(...screen(p.x, p.y, 0.76), () => {
+      const r = p.size;
+      g.scale(1, sy);
+      g.rotate(Math.atan2(p.dy, p.dx));
+      g.scale(r, r);
+      halo(1.46, "#ff6227");
+      g.save();
+      g.rotate(-PI / 2);
+      for (let j = -3; j <= 3; j++) {
+        g.save();
+        g.translate(j * 0.231, 0.15);
+        solarEmber(0.94 + 0.14 * sin(now * 0.27 + j) - 0.12 * Math.abs(j), j);
+        g.restore();
+      }
+      g.restore();
+      const core = g.createRadialGradient(0.31, -0.22, 0.04, 0, 0, 1);
+      for (const [stop, col] of [
+        [0, "#fffdee"],
+        [0.33, "#fff68d"],
+        [0.68, "#ffad27"],
+        [0.94, "#f0491c"],
+        [1, "#9d231c"],
+      ])
+        core.addColorStop(stop, col);
+      oval(0, 0, 1, 1, core);
+      for (let j = 0; j < 8; j++) {
+        const a = j * 2.4 + now * 0.08;
+        oval(
+          0.03,
+          0,
+          0.98 - 0.08 * (j % 4),
+          0.94 - 0.083 * (j % 4),
+          j % 2 ? "#ffee65" : "#fffbd6",
+          0.042,
+          a,
+          0,
+          0.91 + 0.4 * sin(a),
+        );
+        oval(0.1, 0, 0.77, 0.29, "#fff6ad9c", 0.032, a * 0.7, a, a + 1.3);
+      }
+      oval(0, 0, 1, 1, "#ffeeb9", 0.022);
+    });
+  }
   function flame(r) {
     g.save();
     g.scale(r, r);
+    halo(1.74, "#ac36ff");
     for (let i = -1; i <= 1; i++) {
       const x = i * 0.42;
       g.beginPath();
@@ -503,7 +646,7 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
       g.closePath();
       g.fillStyle = "#191126";
       g.fill();
-      g.strokeStyle = "#d58aff";
+      g.strokeStyle = "#f8bbff";
       g.lineWidth = 0.06;
       g.stroke();
       oval(x, 0.07, 0.105, 0.21, "#b74afb", 0, 0.33);
@@ -643,7 +786,54 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
         );
       if (p.type === "blackSun") {
         g.rotate(PI);
-        flame(0.92);
+        halo(2.28, "#ed66ff");
+        for (let j = 0; j < 7; j++) {
+          const f = (now * 0.052 + j / 7) % 1;
+          oval(
+            0.36 * sin(f * 9 + now * 0.12),
+            -f * 3.73,
+            0.21 * (1 - f),
+            0.54 * (1 - f),
+            j % 2 ? "#371549" : "#e575ff",
+          );
+        }
+        for (const side of [-1, 1]) {
+          g.save();
+          g.scale(side, 1);
+          g.beginPath();
+          g.moveTo(0, 0.44);
+          g.bezierCurveTo(
+            1.64,
+            -0.03,
+            0.23,
+            -1.51,
+            0.94 + 0.34 * sin(now * 0.28),
+            -2.85,
+          );
+          g.bezierCurveTo(0.06, -2.23, 0.41, -1.07, 0, -0.73);
+          g.closePath();
+          g.fillStyle = "#2a0b38";
+          g.fill();
+          g.strokeStyle = "#fca2ff";
+          g.lineWidth = 0.064;
+          g.stroke();
+          g.restore();
+        }
+        flame(1.12);
+        oval(0, 0, 0.59, 0.59, "#170c2c");
+        oval(0, 0, 0.65, 0.65, "#ffecff", 0.084);
+        for (let j = 0; j < 3; j++)
+          oval(
+            0,
+            0,
+            1.06,
+            0.83,
+            "#ffb7ff",
+            0.082,
+            now * 0.13 + j * 2.094,
+            0,
+            1.55,
+          );
       } else blade(p.type === "fuma" ? 1.47 : 0.72, p.type === "kunai");
     });
   }
@@ -679,11 +869,41 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
     const victim = s.cats[e.target];
     local(...screen(victim.x, victim.y, 1 + grabHeight(victim, sub)), () => {
       if (e.type === "blackBurn") {
+        const age = e.total - e.life + sub,
+          pulse = Math.max(0, 1 - (age % 30) / 14);
+        g.save();
+        g.scale(1, sy);
+        halo(1.43 + 0.69 * pulse, "#bd37fa");
+        oval(0, 0, 1.06, 1.06, "#2b0c43", 0.119);
+        for (let j = 0; j < 3; j++)
+          oval(
+            0,
+            0,
+            1.13,
+            1.13,
+            "#fff0fb",
+            0.085,
+            now * 0.081 + (j * tau) / 3,
+            0,
+            1.32,
+          );
+        if (pulse) {
+          g.globalAlpha *= pulse;
+          oval(
+            0,
+            0,
+            2.36 - 1.35 * pulse,
+            2.36 - 1.35 * pulse,
+            "#ffb7ff",
+            0.122,
+          );
+        }
+        g.restore();
         for (let j = 0; j < 3; j++) {
           const a = now * 0.081 + (j * tau) / 3;
           g.save();
-          g.translate(cos(a) * 0.89, 0.48 * sin(a));
-          flame(0.59);
+          g.translate(cos(a) * 1.19, 0.13 + 0.76 * sin(a));
+          flame(0.46 + 0.13 * pulse);
           g.restore();
         }
       } else if (e.type === "bladeSpin") {
