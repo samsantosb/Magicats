@@ -1,5 +1,6 @@
 import {
   wallOverlap,
+  wallDepth,
   resolveWalls,
   wallShape,
   wallEntry,
@@ -379,6 +380,7 @@ export const passives = [
     "O R começa com 6 s de recarga. Perder 25% da vida máxima durante a carga interrompe a esfera.",
   ],
 ];
+export const ninjaRange = (skin) => (skin === 16 ? 16 : 12);
 export const routes = [
   [
     "Ressaca",
@@ -516,7 +518,7 @@ export const techniques = [
   ],
   [
     "Raio veloz",
-    "Segure E por até 1 s e solte para avançar até 12 m com superarmadura.",
+    "Segure E por até 1 s e solte para avançar até 16 m com superarmadura.",
   ],
   [
     "Expulsão",
@@ -2315,6 +2317,7 @@ function tendGrove(s, e, owner, age) {
     born: s.t,
     ids: [5],
     type: "thorn",
+    clashRank: clashRank.basic,
     color: "#a7ed68",
     petals: true,
     damage: 5,
@@ -2884,14 +2887,14 @@ export const kits = [
       "Bola de fogo",
       6,
       3,
-      "Esfera lenta que explode ao contato. O rastro permanece por 1,25 s e queima quem cruzar.",
+      "Esfera lenta que destrói projéteis básicos e explode ao atingir um rival. O rastro permanece por 1,25 s e queima quem cruzar.",
     ],
     [
       3,
       "Chidori",
       10,
       10,
-      "Segure E por até 1 s. Superarmadura na carga e no avanço de até 12 m. O choque derruba no lugar.",
+      "Segure E por até 1 s. Superarmadura na carga e no avanço de até 16 m. O choque derruba no lugar.",
     ],
   ],
   [
@@ -2998,6 +3001,9 @@ export const skies = [
   color: colors[affinity[i]],
   range: 17.5,
 }));
+// The input slot, not the element, sets the rank. Keep it on shots across rollback.
+const clashRank = { basic: 1, secondary: 2, utility: 3, ultimate: 4 };
+const slotRanks = [clashRank.basic, clashRank.secondary, clashRank.utility];
 export function arenaSpell(id, code) {
   if (id >= 16) {
     const index =
@@ -3006,6 +3012,7 @@ export function arenaSpell(id, code) {
     if (id >= 18)
       return {
         ...kits[id][index],
+        clashRank: slotRanks[index],
         code,
         ids: [2],
         basic: index === 0,
@@ -3018,13 +3025,14 @@ export function arenaSpell(id, code) {
       element = fire && index === 1 ? 3 : affinity[id];
     return {
       ...kits[id][index],
+      clashRank: slotRanks[index],
       code,
       ids: [element],
       ...(fire && index === 1 && { inferno: true, size: 2.35 }),
       type: (fire
         ? ["kunai", "fireball", "chidori"]
         : ["shuriken", "fuma", "rasengan"])[index],
-      range: index === 2 ? 12 : 72,
+      range: index === 2 ? ninjaRange(id) : 72,
       basic: index === 0,
       damage: (fire ? [4, 23, 42] : [3, 5, 39])[index],
       color: (fire
@@ -3041,6 +3049,7 @@ export function arenaSpell(id, code) {
     element = affinity[id];
   const p = {
     ...base,
+    clashRank: slotRanks[index],
     name: kits[id][index].name,
     ids: base.ids.map(() => element),
     color: colors[element],
@@ -4687,6 +4696,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
     Object.assign(s.effects.at(-1), {
       owner: i,
       sky: p.code === skyCode,
+      clashRank: p.clashRank,
       angle: c.angle,
       dx: dx * 0.28 * scale,
       dy: dy * 0.28 * scale,
@@ -4972,32 +4982,75 @@ function charge(c, cast, t) {
     }
   }
 }
-// Oriented bands share the wall geometry. A wave visits a target once,
-// a curtain burns again only if the enemy comes back into contact.
+// Summoned basics, waves and legacy spells can be emitted without a kit entry.
+function projectilePriority(p) {
+  return (
+    p.clashRank ??
+    (p.basic
+      ? clashRank.basic
+      : p.sky
+        ? clashRank.utility
+        : clashRank.secondary)
+  );
+}
+
+// Waves use their actual oriented front, not a circular hitbox around the centre.
+function waveClash(w, p) {
+  if (p.type !== "tsunami")
+    return wallEntry(
+      w,
+      p,
+      w.dx - p.dx,
+      w.dy - p.dy,
+      p.size || shotRadius(p.type),
+    );
+  const angle = w.angle - p.angle;
+  const sin = Math.abs(Math.sin(angle)),
+    cos = Math.abs(Math.cos(angle));
+  for (const [a, b] of [
+    [w, p],
+    [p, w],
+  ]) {
+    const x = a.x - b.x,
+      y = a.y - b.y,
+      u = Math.sin(a.angle),
+      v = Math.cos(a.angle);
+    if (
+      Math.abs(x * u + y * v) > wallDepth * (1 + cos) + b.size * sin ||
+      Math.abs(x * v - y * u) > a.size + b.size * cos + wallDepth * sin
+    )
+      return Infinity;
+  }
+  return 0;
+}
+function advanceWave(s, e) {
+  const owner = s.cats[e.owner];
+  if (stopMissile(s, owner, { ...e, x: e.x + e.dx, y: e.y + e.dy })) {
+    e.life = 1;
+    return false;
+  }
+  e.x += e.dx;
+  e.y += e.dy;
+  if (
+    owner.skin === 14 &&
+    !e.gathered &&
+    s.effects.some(
+      (zone) =>
+        zone.type === "sandstorm" &&
+        zone.owner === e.owner &&
+        Math.hypot(zone.x - e.x, zone.y - e.y) <= zone.size,
+    )
+  ) {
+    e.gathered = true;
+    e.size *= 1.35;
+  }
+
+  return true;
+}
+// Resolve contact only after opposing projectiles have had a chance to clash.
 function sweep(s, e) {
   const wave = e.type === "tsunami",
     owner = s.cats[e.owner];
-  if (wave) {
-    if (stopMissile(s, owner, { ...e, x: e.x + e.dx, y: e.y + e.dy })) {
-      e.life = 1;
-      return;
-    }
-    e.x += e.dx;
-    e.y += e.dy;
-    if (
-      owner.skin === 14 &&
-      !e.gathered &&
-      s.effects.some(
-        (zone) =>
-          zone.type === "sandstorm" &&
-          zone.owner === e.owner &&
-          Math.hypot(zone.x - e.x, zone.y - e.y) <= zone.size,
-      )
-    ) {
-      e.gathered = true;
-      e.size *= 1.35;
-    }
-  }
   for (const [i, t] of s.cats.entries()) {
     if (
       !t.hp ||
@@ -5396,6 +5449,7 @@ function playNote(s, c, e, beat) {
   const speed = (solo ? 0.72 : 0.51) * projectilePace;
   const note = {
     type: solo ? "jigNote" : "note",
+    clashRank: solo ? clashRank.ultimate : clashRank.basic,
     i: c.seat,
     ids: [11],
     color: beat % 2 ? "#91f9d9" : "#ffc0d6",
@@ -5469,11 +5523,7 @@ function flyNote(s, p) {
   p.x += p.dx;
   p.y += p.dy;
   if (stopMissile(s, c, p)) return false;
-  if (k === 1) {
-    hit(c, t, p);
-    effect(s, t, p, "spark", 1);
-    return false;
-  }
+  p.arrived = k === 1;
   return true;
 }
 // Recovery gates the next action, independent of the spell cooldown.
@@ -6049,6 +6099,7 @@ export function step(s, inputs) {
           c,
           {
             type: "blackSun",
+            clashRank: clashRank.ultimate,
             color: "#b76aff",
             ids: [14],
             damage: meteorDamage(16),
@@ -6345,8 +6396,9 @@ export function step(s, inputs) {
       );
     }
   });
-  for (const e of s.effects)
-    if (e.type === "tsunami" && e.born < s.t) sweep(s, e);
+  const waves = s.effects.filter(
+    (e) => e.type === "tsunami" && e.born < s.t && advanceWave(s, e),
+  );
   // Living bodies separate; dashes pass through, dummies stay anchored.
   for (let i = 0; i < s.cats.length; i++) {
     const a = s.cats[i];
@@ -6535,6 +6587,7 @@ export function step(s, inputs) {
   const flying = [
     ...s.shots,
     ...s.effects.filter((e) => e.type === "sphere" && e.life > 1),
+    ...waves,
   ];
   const spent = new Set();
   for (let i = 0; i < flying.length; i++) {
@@ -6543,8 +6596,6 @@ export function step(s, inputs) {
     for (const b of flying.slice(i + 1)) {
       if (
         spent.has(b) ||
-        a.type === "jigNote" ||
-        b.type === "jigNote" ||
         (a.type === "snowball" && b.type === "snowball") ||
         s.cats[a.i ?? a.owner].team === s.cats[b.i ?? b.owner].team
       )
@@ -6553,15 +6604,23 @@ export function step(s, inputs) {
         vy = a.dy - b.dy,
         x = a.x - b.x,
         y = a.y - b.y;
-      const k = Math.min(
-        1,
-        Math.max(0, (x * vx + y * vy) / (vx * vx + vy * vy || 1)),
-      );
+      // Waves are appended last, so only b can be the sole wave.
+      const band = b.type === "tsunami";
+      const k = band
+        ? waveClash(b, a)
+        : Math.min(
+            1,
+            Math.max(0, (x * vx + y * vy) / (vx * vx + vy * vy || 1)),
+          );
       if (
-        Math.hypot(x - vx * k, y - vy * k) >
-        (a.size || shotRadius(a.type)) + (b.size || shotRadius(b.type))
+        band
+          ? k > 1
+          : Math.hypot(x - vx * k, y - vy * k) >
+            (a.size || shotRadius(a.type)) + (b.size || shotRadius(b.type))
       )
         continue;
+      const priority = projectilePriority(a) - projectilePriority(b);
+      const winner = priority > 0 ? a : priority < 0 ? b : null;
       const vapor =
         (a.ids.includes(3) && b.ids.includes(0)) ||
         (a.ids.includes(0) && b.ids.includes(3));
@@ -6577,6 +6636,10 @@ export function step(s, inputs) {
         32,
       );
       Object.assign(s.effects.at(-1), {
+        ...(winner && {
+          pierceAngle: Math.atan2(winner.dy * 0.79, winner.dx),
+          pierceColor: winner.color,
+        }),
         second: b.color,
         elements: [a.ids[0], b.ids[0]].sort((x, y) => x - y),
         vapor,
@@ -6593,24 +6656,27 @@ export function step(s, inputs) {
         s.items.push(spark);
         s.nextSpark = s.t + 360;
       }
-      if (a.type === "snowball" && b.type !== "snowball") {
-        spent.add(b);
-        continue;
-      }
-      if (b.type === "snowball" && a.type !== "snowball") {
+      if (priority >= 0) spent.add(b);
+      if (priority <= 0) {
         spent.add(a);
         break;
       }
-      spent.add(a);
-      spent.add(b);
-      break;
     }
   }
   if (spent.size) s.effects = s.effects.filter((e) => !spent.has(e));
+  for (const wave of waves) if (!spent.has(wave)) sweep(s, wave);
   s.shots = s.shots.filter((p) => {
-    if (p.type === "jigNote") return true;
     if (spent.has(p)) return false;
     const c = s.cats[p.i];
+    if (p.type === "jigNote") {
+      if (!p.arrived) return true;
+      const target = s.cats[p.target];
+      if (target.hp) {
+        hit(c, target, p);
+        effect(s, target, p, "spark", 1);
+      }
+      return false;
+    }
     const contact = firstContact(s.cats, c.team, p, s);
     // The roll's starting position is the silhouette the missile would have hit.
     for (const t of s.cats) {
@@ -7131,7 +7197,8 @@ export function bot(s, i) {
       return command(ready(0) && !blockedLane ? 1 : 0);
     }
     if (c.skin >= 16) {
-      if (ready(2) && d < 11 && !blockedLane) return command(3);
+      if (ready(2) && d < ninjaRange(c.skin) - 1 && !blockedLane)
+        return command(3);
       if (ready(1) && d < 19 && !blockedLane) return command(2);
       return command(ready(0) && !blockedLane ? 1 : 0);
     }
@@ -7510,19 +7577,20 @@ function ninjaMove(s, c, v) {
     const point = { x: c.x + c.ninjaAimX, y: c.y + c.ninjaAimY };
     c.ninjaPower = c.ninjaCharge / 60;
     c.ninjaCharge = 0;
+    const range = ninjaRange(c.skin);
     c.ninjaSeat = selectTarget(
       s,
       c,
       point,
-      12,
-      (t) => Math.hypot(t.x - c.x, t.y - c.y) <= 12,
+      range,
+      (t) => Math.hypot(t.x - c.x, t.y - c.y) <= range,
     ).id;
-    c.ninjaDash = 12;
+    c.ninjaDash = range;
   }
   const t = s.cats[c.ninjaSeat];
   c.cd = c.recovery = 18;
   if (
-    !canMark(s, c, t, 14) ||
+    !canMark(s, c, t, ninjaRange(c.skin)) ||
     Math.hypot(t.x - c.x, t.y - c.y) > c.ninjaDash + 0.001
   ) {
     c.ninjaDash = 0;

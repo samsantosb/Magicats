@@ -4399,7 +4399,7 @@ test("fire jutsu ignites, Big Bang splashes, Fuma locks and cuts nearby enemies"
     if (id === 17) assert.ok(t.stun && t.bleed && t.hits >= 3);
   }
 });
-test("ninja releases scale with charge, respect trees and dodge and stop after 12 metres", () => {
+test("ninja releases scale with charge, respect trees and dodge and respect individual reach", () => {
   for (const id of [16, 17]) {
     const damage = [];
     for (const hold of [1, 30, 60]) {
@@ -4419,7 +4419,7 @@ test("ninja releases scale with charge, respect trees and dodge and stop after 1
     }
     assert.ok(damage[0] < damage[1] && damage[1] < damage[2]);
     for (const [x, y, d, dodge] of [
-      [-3, 0, 12.2, 0],
+      [-3, 0, id === 16 ? 16.2 : 12.2, 0],
       [9, 8, 6, 0],
       [-3, 0, 6, 12],
     ]) {
@@ -4703,5 +4703,79 @@ test("golden ki concentrates the old boosted five shots into four even when the 
       assert.equal(plain.cats[1].hits, 5);
       assert.equal(gold.cats[1].hits, 4);
       assert.equal(gold.cats[1].taken, Math.round(plain.cats[1].taken * 1.18));
+    }
+});
+
+test("Chidori connects at 16 m and Rasengan keeps its 12 m reach", () => {
+  for (const id of [16, 17]) {
+    const s = arenaDuel(id),
+      [a, b] = s.cats;
+    const range = id === 16 ? 16 : 12;
+    assert.equal(arenaSpell(id, 3).range, range);
+    a.x = -range / 2;
+    b.x = range / 2;
+    fireSlot(s, 2, range);
+    advanceDuel(s, 22);
+    assert.ok(b.hits);
+  }
+});
+function crossfire(left, right, slot, otherSlot, reverse) {
+  const s = equip(start(0, reverse ? [right, left] : [left, right]));
+  const i = Number(reverse),
+    a = s.cats[i],
+    b = s.cats[1 - i];
+  Object.assign(a, { x: -7, y: 0 });
+  Object.assign(b, { x: 7, y: 0 });
+  const inputs = [
+    [0, 0, 14, 0, slot === 3 ? 10 : kits[left][slot].code, 1 - i],
+    [0, 0, -14, 0, otherSlot === 3 ? 10 : kits[right][otherSlot].code, i],
+  ];
+  step(s, reverse ? inputs.reverse() : inputs);
+  let clash = false;
+  for (let j = 0; j < 50; j++) {
+    advanceDuel(s, 1);
+    if (s.effects.some((e) => e.type === "clash")) clash = true;
+  }
+  return { a, b, clash, s };
+}
+test("Saruske M2 breaks every ranged projectile basic including fans, homing missiles and waves in either seat", () => {
+  for (const id of [0, 1, 3, 4, 6, 8, 10, 11, 12, 14, 16, 17, 18, 19]) {
+    for (const reverse of [false, true]) {
+      const { a, b, clash } = crossfire(16, id, 1, 0, reverse);
+      assert.ok(
+        clash && a.taken === 0 && b.taken > 0,
+        JSON.stringify({ id, reverse, clash, taken: a.taken, dealt: b.taken }),
+      );
+    }
+  }
+});
+test("Matching skill shots cancel and snowball breaks a secondary shot", () => {
+  for (const reverse of [false, true]) {
+    const tie = crossfire(16, 18, 1, 1, reverse);
+    assert.ok(tie.clash && !tie.a.taken && !tie.b.taken);
+    const ice = crossfire(8, 16, 2, 1, reverse);
+    assert.ok(
+      ice.clash &&
+        ice.s.shots.some((p) => p.type === "snowball") &&
+        !ice.a.taken,
+    );
+  }
+});
+test("Every kit ranks M1 below M2 below E by slot", () => {
+  for (const [id, kit] of kits.entries())
+    assert.deepEqual(
+      kit.map((k) => arenaSpell(id, k.code).clashRank),
+      [1, 2, 3],
+    );
+});
+test("Both projectile ultimates pierce E in either seat", () => {
+  for (const id of [10, 16])
+    for (const reverse of [true, false]) {
+      const { a, b, clash, s } = crossfire(id, 8, 3, 2, reverse);
+      assert.ok(
+        clash && !a.taken && !s.shots.some((p) => p.type === "snowball"),
+      );
+      advanceDuel(s, 30);
+      assert.ok(b.taken);
     }
 });

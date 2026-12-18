@@ -79,6 +79,7 @@ import {
   validRoster,
   woundThreshold,
   staffRange,
+  ninjaRange,
   teamRoles,
   count,
   start,
@@ -1496,6 +1497,8 @@ function cursorTarget(range, hook = false, aerial = false) {
     c = s.cats[me];
   if (!mouse) return world();
   const visible = (t, p) =>
+    (!c.ninjaCharge ||
+      Math.hypot(t.x - c.x, t.y - c.y) <= ninjaRange(c.skin)) &&
     (!hook || grabbable(t)) &&
     (!aerial || canPursue(c, t) || (c.cd <= 1 && grabbable(t))) &&
     p.x >= 0 &&
@@ -1906,7 +1909,7 @@ function tick() {
       if (repeat?.source === "secondary" || repeat?.slot === 1) v[5] = -2;
     }
     if (c.ninjaCharge) {
-      const aim = cursorTarget(12);
+      const aim = cursorTarget(ninjaRange(skin));
       v[2] = aim.x - c.x;
       v[3] = aim.y - c.y;
       v[4] = eDown !== null ? 3 : 0;
@@ -2408,13 +2411,16 @@ function hud(s, now, aimPoint) {
         ? " · " + c.airHits + (c.shadowAir ? "/6" : c.staffAir ? "/10" : "/5")
         : "");
   if (c.ninjaCharge) {
+    const range = ninjaRange(skin);
     $("combo").textContent =
       kits[skin][2].name +
       " · Superarmadura · " +
       Math.round((100 * c.ninjaCharge) / 60) +
       "%";
     $("quick").textContent =
-      cursorTarget(12).id != null ? "Solte E para avançar" : "Sem alvo em 12 m";
+      cursorTarget(range).id != null
+        ? "Solte E para avançar"
+        : `Sem alvo em ${range} m`;
   }
   if (c.goldTime)
     $("quick").textContent =

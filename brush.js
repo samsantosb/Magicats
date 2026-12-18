@@ -180,6 +180,7 @@ const pigments = [
   "#7de8a6",
   "#6ccfff",
   "#f7c276",
+  "#8deaff",
 ];
 const pigment = (e, fallback) =>
   pigments[e.ids?.find((id) => id !== fallback)] ||
@@ -2346,13 +2347,31 @@ export function paintMagic(ctx, s, e, u, sub) {
   if (e.type === "wall") wall(e, age, u);
   if (["tsunami", "firewall"].includes(e.type)) surge(e, age, u);
   if (e.type === "clash") {
-    scatter(x, y - u * 0.6, r, f, [
+    const ids = e.elements || [
       colors.indexOf(e.color),
       colors.indexOf(e.second),
-    ]);
-    const ids = e.elements || [];
+    ];
+    scatter(x, y - u * 0.6, r, f, ids);
     g.save();
     g.globalAlpha *= 1 - f;
+    if (e.pierceColor && f < 0.6) {
+      // Two short brush strokes point along the surviving projectile.
+      g.save();
+      g.translate(x, y - u * 0.6);
+      g.rotate(e.pierceAngle);
+      const fade = 1 - f / 0.6;
+      for (const side of [-1, 1]) {
+        const tip = r * (0.45 + f * 1.45);
+        const path = [
+          [tip - r * 0.75, side * r * 0.32],
+          [tip - r * 0.35, side * r * 0.15],
+          [tip, 0],
+        ];
+        stroke(path, u * 0.21 * fade, e.pierceColor);
+        stroke(path, u * 0.07 * fade, paper);
+      }
+      g.restore();
+    }
     if (e.vapor) {
       for (let j = -2; j <= 2; j++)
         puff(
