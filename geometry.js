@@ -166,20 +166,13 @@ export const trunks = [
 // Each pair of flanks has the same sightlines, with clear paths along
 // both main boulevards. Artwork, combat and radar share each landmark footprint.
 export const cityCover = [
-  [11, 7, 1.35, "pillar"],
-  [6, 14, 2.55, "fountain"],
-  [18, 5, 1.65, "bench"],
-  [35, 5, 2.12, "market"],
-  [31, 26, 2.85, "shop"],
-  [6, 29, 2.08, "cherry"],
-  [22, 13, 1.55, "guardian"],
-  [14, 26, 1.65, "cherry"],
-  [7, 40, 1.35, "pillar"],
+  [12.5, 11.5, 2.1, "fountain"],
+  [24, 10, 1.45, "guardian"],
   [40, 9, 1.65, "pillar"],
-  [43, 23, 1.92, "market"],
-  [29, 35, 1.8, "bench"],
-  [21, 49, 1.9, "cherry"],
-  [52, 12, 1.65, "bench"],
+  [9, 31, 1.95, "cherry"],
+  [31, 26, 2.6, "shop"],
+  [44, 23, 1.8, "market"],
+  [20, 40, 1.6, "bench"],
 ].flatMap(([x, y, size, monument]) =>
   [1, -1].flatMap((a) =>
     [1, -1].map((b) => ({ x: a * x, y: b * y, size, monument })),

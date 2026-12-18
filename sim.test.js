@@ -4322,12 +4322,14 @@ test("Duna dying before launch releases the entire group", () => {
 test("Belaflora landmarks leave both boulevards and all six arrivals clear", () => {
   const s = cityMatch();
   assert.equal(cityCover.filter((p) => p.monument === "fountain").length, 4);
+  assert.ok(cityCover.length <= 28);
   for (const p of cityCover) {
-    assert.ok(Math.min(Math.abs(p.x), Math.abs(p.y)) - p.size > 2.8);
+    assert.ok(Math.hypot(p.x, p.y) - p.size > 14);
+    assert.ok(Math.min(Math.abs(p.x), Math.abs(p.y)) - p.size > 7);
     for (const cat of s.cats)
       assert.ok(Math.hypot(p.x - cat.x, p.y - cat.y) > p.size + 2);
     for (const q of cityCover)
       if (q !== p)
-        assert.ok(Math.hypot(p.x - q.x, p.y - q.y) > p.size + q.size + 2);
+        assert.ok(Math.hypot(p.x - q.x, p.y - q.y) > p.size + q.size + 8);
   }
 });

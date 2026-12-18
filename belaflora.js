@@ -49,23 +49,24 @@ export function buildPlaza(parent, breeze) {
       vec3 cobble=texture2D(paving,floorUV).rgb;
       float street=1.-smoothstep(3.55,4.45,min(abs(p.x),abs(p.y)));
       float garden=smoothstep(19.,29.,radius)*(1.-street);
-      vec3 stoneInk=cobble*vec3(.75,.81,.88);
+      vec3 stoneInk=mix(cobble,vec3(.81,.69,.56),.24)*vec3(.75,.81,.88);
       float outdoors=(1.-smoothstep(59.,64.,radius));
-      float weight=.16+.45*smoothstep(16.,30.,radius)+street*.13;
+      float weight=.85-.19*smoothstep(24.,40.,radius)+street*.045;
       paint=mix(paint,stoneInk*diffuse,weight*outdoors);
       // The inlaid sun is painted at a higher resolution than the skyline.
       vec2 disk=(vec2(939.,947.)+p*24.)/1254.;
       vec3 seal=texture2D(gardenAtlas,clamp(disk,vec2(.504),vec2(.998))).rgb;
-      float stoneBand=smoothstep(10.,12.,radius)*(1.-smoothstep(14.,18.,radius));
-      paint=mix(paint,stoneInk*diffuse,stoneBand*.79);
-      paint=mix(paint,(seal*.81+stoneInk*.23)*diffuse,1.-smoothstep(11.33,11.47,radius));
-      paint*=mix(vec3(.70,.81,1.03),vec3(1.18,1.075,.92),sun);
-      paint+=vec3(.074,.058,.026)*smoothstep(1.75,2.11,cloud+fleck*.59)*(1.-lantern);
-      paint*=1.+.095*(grain(floor(p*28.))-.5);
-      float trim=abs(min(abs(p.x),abs(p.y))-4.);
-      float edge=(1.-smoothstep(.03,.11,abs(trim-.19)))*smoothstep(22.,25.,radius)*outdoors;
-      paint=mix(paint,diffuse*vec3(.39,.27,.18),.56*edge);
-      paint*=1.-garden*.045;
+      // A single quiet medallion with a slender brass inlay and a broad apron.
+      float border=1.-smoothstep(.07,.15,abs(radius-12.08));
+      float brass=1.-smoothstep(.025,.068,abs(radius-12.08));
+      paint=mix(paint,(seal*.65+stoneInk*.37)*diffuse,1.-smoothstep(11.34,11.48,radius));
+      paint=mix(paint,diffuse*mix(vec3(.25,.36,.38),vec3(.92,.63,.24),brass),border*.84);
+      float shade=smoothstep(14.,34.,radius);
+      float light=mix(.52,sun,.42+.58*shade);
+      paint*=mix(vec3(.69,.83,1.02),vec3(1.18,1.075,.92),light);
+      paint+=vec3(.083,.061,.028)*smoothstep(1.66,2.14,cloud+fleck*.52)*(1.-lantern)*shade;
+      paint*=1.+.055*(grain(floor(p*28.))-.5);
+      paint*=1.-garden*.075;
       // Moving highlights on the canals and light in the ochre windows.
       vec3 pigment=texture2D(map,vMapUv).rgb;
       float water=smoothstep(.11,.34,pigment.g-pigment.r)*smoothstep(69.,79.,radius);
@@ -85,7 +86,7 @@ export function buildPlaza(parent, breeze) {
   const petals = new T.InstancedMesh(
     new T.OctahedronGeometry(1),
     new T.MeshBasicMaterial(),
-    480,
+    210,
   );
   for (let i = 0; i < petals.count; i++)
     petals.setColorAt(i, new T.Color(rand() < 0.5 ? "#ffadab" : "#fff2cb"));
@@ -255,20 +256,20 @@ function streets(parent, breeze, dusk, garden) {
     );
   }
   // The outer neighbourhood sits beyond the combat boundary.
-  for (let i = 0; i < 36; i++) {
-    const a = (i * Math.PI) / 18 + 0.052;
+  for (let i = 0; i < 24; i++) {
+    const a = (i * Math.PI) / 12 + 0.052;
     const rad = 68 + 2 * Math.sin(i * 2);
     add(
       Math.cos(a) * rad,
       Math.sin(a) * rad,
-      3.75 + (i % 3) * 0.45,
+      3.38 + (i % 3) * 0.36,
       ["bakery", "tower", "cherry", "bakery", "cherry", "tower"][i % 6],
     );
   }
   const sm = new T.MeshBasicMaterial({
     color: 0x251935,
     transparent: true,
-    opacity: 0.56,
+    opacity: 0.46,
     depthWrite: false,
   });
   sm.onBeforeCompile = (shader) => {
@@ -340,7 +341,7 @@ function neighbours(parent, chimneys, wells) {
   const birds = new T.InstancedMesh(
     new T.SphereGeometry(1, 8, 5),
     new T.MeshBasicMaterial(),
-    wells.length * 3 * 5,
+    wells.length * 2 * 5,
   );
   const transform = new T.Object3D();
   for (const mesh of [puff, birds]) {
@@ -355,7 +356,7 @@ function neighbours(parent, chimneys, wells) {
     mesh.setMatrixAt(i, transform.matrix);
   }
   const flock = wells.flatMap(([x, z]) =>
-    [0, 1, 2].map((j) => ({ x, z, j, flee: 0 })),
+    [0, 1].map((j) => ({ x, z, j, flee: 0 })),
   );
   for (let i = 0; i < birds.count; i++)
     birds.setColorAt(
@@ -470,7 +471,7 @@ function plantGardens(parent, atlas, displays) {
     const size =
       r *
       (lush
-        ? 4.55
+        ? 4.12
         : key === "fountain"
           ? 2.44
           : key === "pillar"
@@ -480,7 +481,8 @@ function plantGardens(parent, atlas, displays) {
     p.rotation.set(-Math.PI / 2, 0, x + z);
     p.scale.set(size, size * 0.92, 1);
     p.updateMatrix();
-    lawns.setMatrixAt(n++, p.matrix);
+    if (!["fountain", "guardian", "pillar", "fruit", "flowers"].includes(key))
+      lawns.setMatrixAt(n++, p.matrix);
     if (lush) {
       p.position.set(x - 1.3 * r, 0.019, z + 0.28 * r);
       p.scale.set(size * 0.55, size * 0.44, 1);
@@ -496,7 +498,7 @@ function plantGardens(parent, atlas, displays) {
       lampSpots.push([x, z, r]);
     const nap = key === "bench";
     if (!nap && key !== "fruit" && key !== "flowers") continue;
-    if (nap && x * z < 0) continue;
+    if ((nap && x * z < 0) || key === "flowers") continue;
     const cat = new T.Mesh(
       nap ? kitten : baker,
       new T.MeshBasicMaterial({
@@ -627,60 +629,52 @@ function festival(parent, clock, dusk) {
   }
   pattern.colorSpace = T.SRGBColorSpace;
   const ribbon = new T.PlaneGeometry(1, 1, 48, 3);
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1]) {
-      for (const [ax, az, h, bx, bz, k] of [
-        [31, 26, 5.6, 43, 23, 3.6],
-        [6, 29, 3.2, 14, 26, 3],
-        [35, 5, 3.6, 40, 9, 4.9],
-        [18, 5, 3, 22, 13, 3.2],
-      ]) {
-        const span = new T.Vector3((bx - ax) * sx, k - h, (bz - az) * sz);
-        const m = new T.MeshBasicMaterial({
-          map: pattern,
-          transparent: true,
-          depthWrite: false,
-          side: T.DoubleSide,
-        });
-        m.forceSinglePass = true;
-        m.onBeforeCompile = (shader) => {
-          Object.assign(shader.uniforms, {
-            span: { value: span },
-            clock,
-            dusk,
-          });
-          shader.vertexShader =
-            "uniform vec3 span;uniform float clock;\n" +
-            shader.vertexShader.replace(
-              "#include <begin_vertex>",
-              `
+  for (const shop of cityCover.filter((p) => p.monument === "shop")) {
+    const market = cityCover.find(
+      (p) => p.monument === "market" && p.x * shop.x > 0 && p.y * shop.y > 0,
+    );
+    if (!market) continue;
+    const span = new T.Vector3(market.x - shop.x, -2, market.y - shop.y);
+    const m = new T.MeshBasicMaterial({
+      map: pattern,
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+    });
+    m.forceSinglePass = true;
+    m.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, {
+        span: { value: span },
+        clock,
+        dusk,
+      });
+      shader.vertexShader =
+        "uniform vec3 span;uniform float clock;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          `
           vec3 transformed=span*position.x;
           float sag=1.-4.*position.x*position.x;
           float flutter=sin(position.x*15.+clock*2.8+span.z);
           transformed.y-=sag*(.76+.06*flutter);
           transformed+=vec3(.13*flutter,-.86,.74+.19*flutter)*(.5-position.y);
         `,
-            );
-          shader.fragmentShader =
-            "uniform float dusk;\n" +
-            shader.fragmentShader.replace(
-              "#include <map_fragment>",
-              `#include <map_fragment>
+        );
+      shader.fragmentShader =
+        "uniform float dusk;\n" +
+        shader.fragmentShader.replace(
+          "#include <map_fragment>",
+          `#include <map_fragment>
           vec3 ink=diffuseColor.rgb;
           diffuseColor.rgb=mix(ink,ink*vec3(.54,.58,.79),dusk)+smoothstep(.67,.92,ink.g)*dusk*vec3(1.55,.95,.22);`,
-            );
-        };
-        const cord = new T.Mesh(ribbon, m);
-        cord.position.set(
-          (sx * (ax + bx)) / 2,
-          (h + k) / 2,
-          (sz * (az + bz)) / 2,
         );
-        cord.frustumCulled = false;
-        parent.add(cord);
-        strings.push({ cord, span });
-      }
-    }
+    };
+    const cord = new T.Mesh(ribbon, m);
+    cord.position.set(shop.x, 5.6, shop.y).addScaledVector(span, 0.5);
+    cord.frustumCulled = false;
+    parent.add(cord);
+    strings.push({ cord, span });
+  }
   return (cats, blend) => {
     for (const { cord, span } of strings) {
       const pos = cord.position,
