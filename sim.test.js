@@ -1149,7 +1149,8 @@ test("arena skills use the native school and M1 is repeatable without spending a
     const s = arenaDuel(id);
     s.cats[1].x = -1;
     const interval = kit[0].ticks;
-    assert.ok(interval >= 12 && interval <= 51);
+    if (id === 14) assert.equal(interval, 57);
+    else assert.ok(interval >= 12 && interval <= 51);
     for (let i = 0; i <= interval * 2; i++) {
       fireSlot(s, 0);
       const frame = [5, 7, 9, 15].includes(id)
@@ -3916,11 +3917,23 @@ test("Tique hits at 60% and the pair of echoes doubles the new output", () => {
     assert.equal(target.taken, ult ? 24 : 12);
   }
 });
+test("Sand travels slower than water with the same reach and a longer recovery between waves", () => {
+  const waves = [0, 14].map((id) => {
+    const s = arenaDuel(id);
+    fireSlot(s, 0);
+    const wave = s.effects.find((e) => e.type === "tsunami");
+    const speed = Math.hypot(wave.dx, wave.dy);
+    assert.ok(Math.abs(speed * (wave.total - 1) - 72) < 1e-6);
+    return { speed, lock: s.cats[0].slots[0].lock };
+  });
+  assert.ok(waves[1].speed < waves[0].speed);
+  assert.equal(waves[1].lock, 57);
+});
 test("Duna repeats three complete wave strings without a nonfinite cooldown", () => {
   const s = arenaDuel(14),
     c = s.cats[0],
     stages = [];
-  for (let i = 0; i < 556; i++) {
+  for (let i = 0; i < 630; i++) {
     fireSlot(s, 0);
     if (c.castTick === s.t) stages.push(c.chain);
     assert.ok(
@@ -4397,8 +4410,9 @@ test("ninja releases scale with charge, respect trees and dodge and stop after 1
       assert.equal(t.hits, 0);
       advanceDuel(s, 8);
       assert.ok(t.stun);
-      assert.ok(!superArmor(c));
+      assert.equal(superArmor(c), id === 17);
       advanceDuel(s, 65);
+      assert.ok(!superArmor(c));
       assert.equal(t.hits, id === 16 ? 1 : 6);
       assert.ok(id === 16 ? t.x === 3 : t.x > 8);
       damage.push(t.taken);
@@ -4468,6 +4482,33 @@ test("solar form accelerates attacks, increases damage and mobility without acce
     assert.ok(c.dealt > b.dealt);
     assert.ok(c.slots[0].lock < b.slots[0].lock);
     assert.equal(c.slots[2].lock, 1320 - s.t + 1);
+  }
+});
+test("Charged ninja attacks and Boku's beam resist control without preventing damage", () => {
+  for (const id of [16, 17, 19]) {
+    const s = arenaDuel(id),
+      [c, t] = s.cats;
+    const beam = id === 19;
+    fireSlot(s, beam ? 1 : 2);
+    const hp = c.hp;
+    for (let i = 0; i < (beam ? 60 : 12); i++) {
+      assert.ok(superArmor(c));
+      Object.assign(c, {
+        stun: 9,
+        freeze: 10,
+        lift: 7,
+        push: 6,
+        burn: 23,
+        burnOwner: 1,
+      });
+      step(s, [[0, 0, 6, 0, beam ? 0 : 3, beam ? -2 : 1], idle]);
+      assert.equal(c.stun + c.freeze + c.lift + c.push, 0);
+    }
+    assert.ok(c.hp < hp);
+    if (beam) assert.ok(t.hits > 0);
+    advanceDuel(s, 48);
+    assert.ok(!superArmor(c));
+    assert.ok(t.hits > 0);
   }
 });
 test("Kamehameha needs continuous hold, fires earlier in gold and Final Flash can turn", () => {

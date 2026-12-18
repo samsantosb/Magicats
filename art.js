@@ -357,19 +357,25 @@ function cat(g, id, kind = 0) {
   const limb = (...args) => shape(g, ...args);
   const tail = makeTail(kind, fur, stripe, toe, tailWidth);
   g.add(tail);
+  const suit = ["#302c4c", "#ff8831", "#25489f", "#f06a29"][id - 16];
+  const cuff = ["#9287bc", "#163963", cream, "#193872"][id - 16];
   const feet = [];
   for (let i of [-1, 1]) {
     feet.push(limb(ink, i * 0.22, 0.125, 0.12, 0.158, 0.13, 0.21));
-    feet.push(limb(toe, i * 0.22, 0.14, 0.24, 0.14, 0.105, 0.12));
+    feet.push(limb(cuff ?? toe, i * 0.22, 0.14, 0.24, 0.14, 0.105, 0.12));
   }
   const fabric = (parent, color, geometry) => {
     const mesh = shape(parent, color, 0, 0, 0, 1, 1, 1);
     mesh.geometry = geometry;
   };
-  fabric(g, coat, tailoring.robe);
-  fabric(g, trim, tailoring.hem);
-  limb(ink, 0, 0.59, 0.353, 0.155, 0.38, 0.09);
-  if (id < 16)
+  if (suit) {
+    fabric(g, suit, tailoring.jacket);
+    for (const side of [-1, 1])
+      limb(id === 16 ? ink : suit, side * 0.217, 0.365, 0, 0.228, 0.235, 0.277);
+  } else {
+    fabric(g, coat, tailoring.robe);
+    fabric(g, trim, tailoring.hem);
+    limb(ink, 0, 0.59, 0.353, 0.155, 0.38, 0.09);
     for (let i of [-1, 1]) {
       limb(coat, i * 0.41, 0.64, 0, 0.19, 0.32, 0.22).rotation.z = i * 0.45;
       limb(
@@ -384,12 +390,13 @@ function cat(g, id, kind = 0) {
       limb(trim, i * 0.155, 0.57, 0.424, 0.02, 0.35, 0.02).rotation.z =
         -i * 0.17;
     }
-  limb(coat, 0, 0.96, 0, 0.55, 0.19, 0.48);
-  limb(trim, 0, 0.878, 0.463, 0.136, 0.143, 0.07, "rock");
-  limb(gem, 0, 0.88, 0.52, 0.08, 0.095, 0.038);
+    limb(coat, 0, 0.96, 0, 0.55, 0.19, 0.48);
+    limb(trim, 0, 0.878, 0.463, 0.136, 0.143, 0.07, "rock");
+    limb(gem, 0, 0.88, 0.52, 0.08, 0.095, 0.038);
+  }
   // Two wind-blown ties trail the shoulder opposite the staff.
   const streamers = [];
-  if (![5, 7, 9].includes(id))
+  if (!suit && ![5, 7, 9].includes(id))
     for (const side of [-1, 1]) {
       const tie = group(g, side * 0.29, 0.94, -0.27);
       const sash = shape(tie, side < 0 ? trim : coat, 0, 0, 0, 1, 1, 1);
@@ -1254,17 +1261,8 @@ function cat(g, id, kind = 0) {
     for (const side of [-1, 1]) {
       const arm = group(g, side * 0.41, 0.91, 0);
       arms.push(arm);
-      shape(arm, id === 17 ? "#e77a32" : coat, 0, -0.24, 0, 0.166, 0.309, 0.17);
-      shape(
-        arm,
-        id === 19 ? "#1f4888" : trim,
-        0,
-        -0.393,
-        0.018,
-        0.147,
-        0.093,
-        0.156,
-      );
+      shape(arm, id === 19 ? cuff : suit, 0, -0.24, 0, 0.166, 0.309, 0.17);
+      shape(arm, cuff, 0, -0.393, 0.018, 0.147, 0.093, 0.156);
       shape(arm, id === 18 ? cream : fur, 0, -0.56, 0.044, 0.144, 0.158, 0.165);
       arm.rotation.z = side * 0.29;
       arm.rotation.x = -0.44;
@@ -1303,80 +1301,173 @@ function cat(g, id, kind = 0) {
       }
     };
   }
+  // Curved locks share a single mesh across both transformation states.
+  function lock(parent, color, x, y, z, w, h, roll) {
+    const o = shape(parent, color, x, y, z, w, h, w * 0.89);
+    o.geometry = tailoring.tuft;
+    o.rotation.set(-0.24, 0, roll);
+  }
   if (id >= 18) {
     const royal = id === 18;
-    const locks = [];
-    for (const shining of [false, true]) {
-      const crest = group(hat, 0, 0.01, 0.18);
-      locks.push(crest);
+    g.userData.crest = [false, true].map((shining) => {
+      const crest = group(hat, 0, -0.083, 0.19);
       crest.visible = !shining;
+      const base = shining ? "#ffb322" : royal ? "#161831" : "#3a202a";
+      const light = shining ? "#fff589" : royal ? "#383e64" : "#774237";
       for (let k = -2; k <= 2; k++) {
-        const h =
-          (royal ? 0.58 : 0.45) + 0.07 * Math.cos(k * 2) + (shining ? 0.24 : 0);
-        const tuft = shape(
+        const height =
+          (royal ? 0.58 : 0.48) +
+          0.085 * Math.cos(k * 2) +
+          (shining ? 0.17 : 0);
+        const roll = royal ? 0.17 - k * 0.28 : 0.52 - k * 0.47;
+        lock(
           crest,
-          shining
-            ? k % 2
-              ? "#ffba23"
-              : "#fff286"
-            : royal
-              ? "#191b31"
-              : "#452c34",
-          k * 0.135,
-          h * 0.32,
-          0.18 - 0.035 * Math.abs(k),
-          0.176,
-          h,
-          0.17,
-          "cone",
-          0.02,
-          6,
+          base,
+          k * 0.127,
+          0,
+          0.15 - 0.03 * Math.abs(k),
+          0.177,
+          height,
+          roll,
         );
-        tuft.rotation.z = -k * (royal ? 0.27 : 0.39) + (royal ? 0 : 0.28);
-        tuft.rotation.x = -0.24;
+        lock(
+          crest,
+          light,
+          k * 0.127,
+          0.085,
+          0.264 - 0.03 * Math.abs(k),
+          0.064,
+          height * 0.71,
+          roll,
+        );
       }
-    }
-    g.userData.crest = locks;
-    if (royal) {
-      limb(cream, 0, 0.71, 0.33, 0.486, 0.32, 0.19);
       for (const side of [-1, 1]) {
-        limb(cream, 0.46 * side, 0.93, 0, 0.269, 0.155, 0.303);
-        limb(gold, 0.49 * side, 0.98, 0.04, 0.24, 0.122, 0.29);
-        limb(
-          "#385693",
-          0.21 * side,
-          0.77,
-          0.491,
-          0.176,
-          0.118,
-          0.043,
-        ).rotation.z = side * 0.27;
+        lock(crest, base, side * 0.23, 0.08, 0.09, 0.13, 0.36, -side * 1.16);
+        lock(
+          crest,
+          base,
+          side * 0.135,
+          0.14,
+          0.32,
+          0.108,
+          royal ? 0.24 : side < 0 ? 0.31 : 0.18,
+          side * 2.61,
+        );
+      }
+      return crest;
+    });
+    if (royal) {
+      disc(g, cream, 0.795, 0.459, 0.31, 1.08);
+      for (const side of [-1, 1]) {
+        limb(gold, side * 0.5, 0.885, 0, 0.25, 0.144, 0.277);
+        limb(cream, side * 0.5, 0.93, 0, 0.265, 0.142, 0.288);
+        limb(gold, side * 0.165, 0.78, 0.446, 0.189, 0.043, 0.038).rotation.z =
+          side * 0.4;
       }
       for (let j = 0; j < 3; j++)
-        limb(gold, 0, 0.45 + j * 0.084, 0.49, 0.23, 0.048, 0.049);
+        disc(
+          g,
+          j === 2 ? cream : gold,
+          0.48 + j * 0.075,
+          0.459 + j * 0.008,
+          0.062,
+        );
+      for (const side of [-1, 1]) {
+        limb(gold, 0, 0.76, side * 0.477, 0.108, 0.147, 0.05, "rock");
+        limb("#3171c5", 0, 0.76, side * 0.518, 0.072, 0.098, 0.035, "rock");
+      }
     } else {
+      for (const side of [-1, 1]) {
+        limb(cuff, side * 0.144, 0.821, 0.42, 0.079, 0.285, 0.052).rotation.z =
+          -side * 0.6;
+        limb(
+          "#ffa34e",
+          side * 0.205,
+          0.821,
+          0.396,
+          0.046,
+          0.288,
+          0.049,
+        ).rotation.z = -side * 0.6;
+      }
+      disc(g, cuff, 0.55, 0.478, 0.138);
+      limb(cuff, -0.136, 0.54, 0.461, 0.124, 0.084, 0.066);
       for (const side of [-1, 1])
-        limb(trim, 0.15 * side, 0.79, 0.412, 0.086, 0.28, 0.054).rotation.z =
-          -side * 0.57;
-      disc(g, trim, 0.565, 0.505, 0.126);
-      limb(cream, 0.282, 0.801, 0.43, 0.134, 0.134, 0.052);
-      limb("#23375a", 0.282, 0.801, 0.483, 0.067, 0.084, 0.025, "rock");
+        limb(
+          cuff,
+          -0.135 + side * 0.084,
+          0.374,
+          0.437,
+          0.066,
+          0.195,
+          0.039,
+        ).rotation.z = side * 0.48;
+      // Paw school crest on the lapel and back.
+      for (const side of [-1, 1]) {
+        const badge = group(
+          g,
+          side === 1 ? 0.25 : 0,
+          0.785,
+          side === 1 ? 0.39 : -0.466,
+        );
+        badge.rotation.y = side === 1 ? 0.49 : Math.PI;
+        badge.scale.setScalar(side === 1 ? 0.58 : 1);
+        shape(badge, cuff, 0, 0, 0, 0.207, 0.207, 0.035);
+        shape(badge, cream, 0, 0, 0.019, 0.182, 0.182, 0.029);
+        shape(badge, ink, 0, -0.04, 0.05, 0.091, 0.063, 0.018);
+        for (let k = -1; k <= 1; k++)
+          shape(
+            badge,
+            ink,
+            k * 0.082,
+            0.085 - 0.03 * Math.abs(k),
+            0.05,
+            0.032,
+            0.043,
+            0.019,
+          );
+      }
     }
   }
   if (id === 16 || id === 17) {
     const silk = id === 16 ? "#a01f42" : "#144884";
-    if (id === 17) {
-      for (const side of [-1, 1])
-        limb(
-          "#fb8b30",
-          side * 0.24,
-          0.72,
-          0.335,
-          0.207,
-          0.37,
-          0.136,
-        ).rotation.z = -side * 0.29;
-      limb("#fc9742", 0, 0.49, 0.4, 0.46, 0.11, 0.088);
+    const night = id === 16;
+    for (let k = -1; k <= 1; k++)
+      lock(
+        hat,
+        night ? "#202034" : "#ffb13b",
+        k * 0.119,
+        0.061,
+        0.305,
+        0.115,
+        0.21 + 0.075 * Math.cos(k * 2),
+        0.51 - k * 0.59,
+      );
+    const pack = group(g, 0, 0.84, -0.494);
+    pack.rotation.z = -1.03;
+    if (night) {
+      disc(g, ink, 1, 0.483, 0.263, 1.2);
+      ring(g, silk, 1.113, 0.575, 0.026);
+      limb("#625782", 0, 0.783, 0.447, 0.081, 0.325, 0.04).rotation.z = -0.91;
+      for (let k = -1; k <= 1; k++)
+        ring(g, k === 0 ? "#7961ac" : cuff, 0.526 + k * 0.064, 0.449, 0.042);
+      limb(cuff, 0.187, 0.53, 0.441, 0.104, 0.115, 0.083);
+      disc(pack, ink, 0, 0.066, 1.76);
+      disc(pack, gold, 0.63, 0.146, 0.04);
+      for (let k = 0; k < 5; k++)
+        disc(pack, silk, 0.685 + k * 0.055, 0.074, 0.027);
+    } else {
+      disc(g, cuff, 0.931, 0.491, 0.184);
+      for (let k = 0; k < 3; k++)
+        ring(g, cream, 0.984 + k * 0.047, 0.515, 0.049);
+      limb(ink, 0, 0.769, 0.471, 0.037, 0.235, 0.021);
+      limb(gold, 0, 0.815, 0.5, 0.038, 0.066, 0.02);
+      disc(g, cuff, 0.53, 0.47, 0.105);
+      disc(pack, cream, 0, 0.174, 1.25);
+      for (const side of [-1, 1]) {
+        disc(pack, silk, 0.57 * side, 0.192, 0.113);
+        disc(pack, gold, 0.467 * side, 0.179, 0.041);
+      }
     }
     // Curved forehead guard with a dark inset, polished lip and a clan engraving.
     hat.rotation.z = -0.026;
@@ -1427,9 +1518,8 @@ function cat(g, id, kind = 0) {
       const strip = shape(tie, k === 1 ? cloth : silk, 0, 0, 0, 1, 1, 1);
       strip.geometry = tailoring.sash;
       tie.scale.set(0.83, 0.84, k === 1 ? 1.23 : 0.98);
-      limb("#232039", k * 0.38, 0.74, 0.28, 0.132, 0.22, 0.132);
     }
-    limb(silk, 0, 1.1, 0, 0.535, 0.195, 0.52);
+
     disc(rod, "#322941", -0.05, 0.061, 0.54);
     ring(rod, gold, -0.37, 0.093, 0.028);
     disc(rod, trim, 0.19, 0.135, 0.066);
@@ -1606,13 +1696,17 @@ function cat(g, id, kind = 0) {
   }
   const accentStart = g.children.length;
   for (const side of [-1, 1]) {
-    limb(trim, side * 0.137, 1.673, 0.472, 0.018, 0.084, 0.018).rotation.z =
-      side * 0.49;
+    if (suit)
+      limb(ink, side * 0.238, 1.58, 0.489, 0.106, 0.022, 0.03).rotation.z =
+        side * (id % 2 ? 0.13 : 0.28);
+    else
+      limb(trim, side * 0.137, 1.673, 0.472, 0.018, 0.084, 0.018).rotation.z =
+        side * 0.49;
     if (!bare)
       limb(muzzle, side * 0.48, 1.155, 0.302, 0.108, 0.04, 0.073).rotation.z =
         side * 0.36;
   }
-  limb(gem, 0, 1.658, 0.493, 0.042, 0.067, 0.023, "rock");
+  if (!suit) limb(gem, 0, 1.658, 0.493, 0.042, 0.067, 0.023, "rock");
 
   g.traverse(paintCoat);
   const eyes = g.children.filter(
@@ -1676,6 +1770,15 @@ function cat(g, id, kind = 0) {
       phase = cast ? 1 - cast / 20 : 1,
       lift = Math.sin(Math.PI * phase) ** 2,
       prep = Math.sin(Math.min(phase * 4, 1) * Math.PI);
+    if (!playing)
+      arms.forEach((arm, i) => {
+        arm.rotation.x =
+          (i ? [-0.44, -1.36, -0.66, -0.86] : [-1.22, -0.59, -0.66, -1.51])[
+            id - 16
+          ] +
+          0.045 * Math.sin(time * 3 + i);
+        arm.rotation.z = (i ? 1 : -1) * (id === 18 ? 0.18 : 0.31);
+      });
     bandTails.forEach((tie, k) => {
       tie.rotation.x =
         -0.24 +

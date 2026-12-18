@@ -1163,6 +1163,8 @@ export const superArmor = (c) =>
     (c.spirit ||
       c.ninjaCharge ||
       c.ninjaDash ||
+      c.palmArmor ||
+      (c.skin === 19 && c.kiBeam) ||
       c.rushing ||
       c.sandCast ||
       c.hookAt ||
@@ -1652,6 +1654,7 @@ function extraTick(s, e) {
   if (e.type === "bladeSpin" || e.type === "palmSpin") {
     const victim = s.cats[e.target];
     if (!victim.hp) {
+      if (e.type === "palmSpin") c.palmArmor = 0;
       e.life = 1;
       return;
     }
@@ -2826,7 +2829,7 @@ export const kits = [
     [
       1,
       "Maré de areia",
-      0.8,
+      0.95,
       14,
       "Empurra rivais. Atravessar sua tempestade alarga a onda em 35%. Acertar com a onda ampliada reduz a recarga do Caixão em 1 s.",
     ],
@@ -2888,7 +2891,7 @@ export const kits = [
       "Chidori",
       10,
       10,
-      "Segure E por até 1 s. Avance com superarmadura até 12 m. Um choque derruba no lugar.",
+      "Segure E por até 1 s. Superarmadura na carga e no avanço de até 12 m. O choque derruba no lugar.",
     ],
   ],
   [
@@ -2911,7 +2914,7 @@ export const kits = [
       "Rasengan",
       11,
       15,
-      "Segure E por até 1 s. Avance com superarmadura até 12 m. Seis impactos e um arremesso.",
+      "Segure E por até 1 s e avance até 12 m. Superarmadura da carga ao sexto impacto, que arremessa o alvo.",
     ],
   ],
   ...[18, 19].map((id) => [
@@ -2929,7 +2932,7 @@ export const kits = [
           "Kamehameha",
           9,
           2,
-          "Segure M2 durante a preparação e o feixe. Guie com o cursor. Soltar cancela.",
+          "Segure M2 e guie com o cursor. Superarmadura durante a preparação e o feixe. Soltar cancela.",
         ],
     [
       3,
@@ -2954,8 +2957,8 @@ export const kits = [
 // carries the release; aiming is local and never predicts another cast.
 const projectilePace = 0.94;
 const waveLife = 154,
-  waveSpeed = 72 / (waveLife - 1);
-export const waveReach = (waveLife - 1) * waveSpeed;
+  sandWaveLife = 188;
+export const waveReach = 72;
 export const waveWidth = 2.2;
 export const bandMargin = bodyRadius + 0.16;
 export const skyCode = 50;
@@ -4615,6 +4618,8 @@ function launch(s, c, i, p, ax, ay, release = false) {
   }
   if (p.type === "tsunami" || p.type === "firewall") {
     const wave = p.type === "tsunami";
+    const life = wave && c.skin === 14 ? sandWaveLife : waveLife;
+    const waveSpeed = waveReach / (life - 1);
     const source = wave ? c : wallShape(c, c.angle, 3, scale);
     effect(
       s,
@@ -4622,7 +4627,7 @@ function launch(s, c, i, p, ax, ay, release = false) {
       p,
       p.type,
       (wave ? waveWidth : 3.65) * scale,
-      wave ? waveLife : 181,
+      wave ? life : 181,
     );
     Object.assign(s.effects.at(-1), {
       owner: i,
@@ -5684,6 +5689,7 @@ export function step(s, inputs) {
       "heavySlow",
       "tempo",
       "electric",
+      "palmArmor",
       "blind",
       "resonance",
       "confuse",
@@ -6712,6 +6718,7 @@ export function step(s, inputs) {
         const spin = addMagic(s, c, p, "bladeSpin", target, 2.9, 36, {
           target: target.seat,
         });
+        c.palmArmor = spin.total;
         spinBeat(s, c, spin, 0);
       } else {
         const burn = hit(c, target, p);
@@ -7555,6 +7562,7 @@ function ninjaMove(s, c, v) {
       36,
       { target: t.seat, angle: c.angle },
     );
+    c.palmArmor = spin.total;
     spinBeat(s, c, spin, 0);
   }
 }

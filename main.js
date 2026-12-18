@@ -2409,7 +2409,10 @@ function hud(s, now, aimPoint) {
         : "");
   if (c.ninjaCharge) {
     $("combo").textContent =
-      kits[skin][2].name + " · " + Math.round((100 * c.ninjaCharge) / 60) + "%";
+      kits[skin][2].name +
+      " · Superarmadura · " +
+      Math.round((100 * c.ninjaCharge) / 60) +
+      "%";
     $("quick").textContent =
       cursorTarget(12).id != null ? "Solte E para avançar" : "Sem alvo em 12 m";
   }
@@ -2419,9 +2422,10 @@ function hud(s, now, aimPoint) {
   if (c.kiBeam) {
     const wait = c.kiBeam - c.beamDuration + c.beamPrep;
     $("combo").textContent =
-      wait > 0
+      (skin === 19 ? "Superarmadura · " : "") +
+      (wait > 0
         ? "Preparando · " + (wait / 60).toFixed(1) + "s"
-        : "Guie o raio · " + (c.kiBeam / 60).toFixed(1) + "s";
+        : "Guie o raio · " + (c.kiBeam / 60).toFixed(1) + "s");
   }
   if (armed === skyCode || (armed === 2 && aimedE(skin))) {
     $("combo").textContent = "M1 confirma · M2 ou C cancela";
@@ -2848,11 +2852,12 @@ function loop() {
     view,
     now / 1000,
     me,
-    mouse &&
+    aimPoint &&
+      mouse &&
       !view.cats[me]?.kiBeam &&
       !view.cats[me]?.spirit &&
       !view.cats[me]?.ninjaCharge
-      ? (aimPoint ?? null)
+      ? aimPoint
       : null,
     spell(skin, activeSkill().code),
     alpha,

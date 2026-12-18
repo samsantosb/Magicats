@@ -186,15 +186,16 @@ export function portrait(i) {
     ...["M25 22l5 3 5-3-5 5Z", "M26 22l8 5m0-5-8 5"].map(
       (symbol, k) =>
         (k ? '<path fill="#fff2c4" d="M12 43L30 30L48 43Q30 58 12 43"/>' : "") +
-        `<path fill="${k ? "#144884" : "#352748"}" d="M6 18Q30 22 54 18L52 28H8Z"/><rect x="16" y="20" width="28" height="9" rx="2" fill="#cfdeeb" stroke="#28364f"/><path stroke="#233650" stroke-width="1.7" fill="none" d="${symbol}M19 24h2m18 0h2"/>`,
+        `<path fill="${k ? "#ffb239" : "#242039"}" d="M16 21Q18 14 13 11L25 16Q23 10 29 6L34 15L44 11L41 21Z"/><path fill="${k ? "#144884" : "#352748"}" d="M6 18Q30 22 54 18L52 28H8Z"/><rect x="16" y="20" width="28" height="9" rx="2" fill="#cfdeeb" stroke="#28364f"/><path stroke="#233650" stroke-width="1.7" fill="none" d="${symbol}M19 24h2m18 0h2"/>`,
     ),
-    '<path fill="#222336" d="M15 19L10 8L24 14L30 3L36 14L49 9L42 20L30 28Z"/><path fill="#f9cf77" d="M15 22L30 25L45 22L30 28Z"/>',
-    '<path fill="#4d3133" d="M10 20L21 15L16 6L32 13L41 5L39 15L53 18L31 24L22 19L12 25Z"/><path fill="#ffe5b2" d="M12 42L30 29L48 42Q30 59 12 42"/>',
+    '<path fill="#222336" d="M15 19Q18 13 13 8L24 14Q24 7 32 2L36 14Q40 8 49 8L42 20L30 28Z"/><path fill="#f9cf77" d="M15 22L30 25L45 22L30 28Z"/>',
+    '<path fill="#4d3133" d="M10 20L21 15Q18 10 14 6Q23 5 32 13Q33 7 43 4L39 15L53 18L31 24L22 19L12 25Z"/><path fill="#ffe5b2" d="M12 42L30 29L48 42Q30 59 12 42"/>',
   ][i];
   return `<svg viewBox="0 0 60 56" aria-hidden="true"><path d="${ear}" fill="${i === 7 ? mark : fur}" stroke="#452e35" stroke-width="2"/><path fill="#e78780" d="M11 14L14 26L20 21ZM49 14L46 26L40 21Z"/><ellipse cx="30" cy="33" rx="${i === 2 ? 19 : i === 5 ? 25 : 23}" ry="18" fill="${fur}"/>${pattern}
  ${[1, 4].includes(i) ? `<path fill="${mark}" d="M19 18L25 16L25 26ZM27 15H33L30 27ZM35 16L41 18L35 26ZM7 31L15 34L7 36ZM53 31L45 34L53 36Z"/>` : ""}
  <ellipse cx="30" cy="42" rx="10" ry="6" fill="${bib}"/>
  ${[19, 41].map((x) => `<ellipse cx="${x}" cy="33" rx="4.3" ry="5.6" fill="#251f30" stroke="${i === 6 && x === 41 ? "#e49c3d" : eye}" stroke-width="1.7"/><circle cx="${x - 1}" cy="31" r="1.5" fill="white"/>`).join("")}
+ ${i >= 16 ? `<path d="M12 27L23 30M48 27L37 30" stroke="#302138" stroke-width="2" stroke-linecap="round"/><path fill="${["#504064", "#f98e30", "#fff1db", "#fa732c"][i - 16]}" stroke="${["#ad3050", "#18386e", "#e9b34d", "#184992"][i - 16]}" stroke-width="2" d="M7 52L13 46Q30 56 47 46L53 52Q30 59 7 52Z"/>` : ""}
  <path d="M26 38H34L30 42Z" fill="${i === 5 ? "#363642" : "#88434b"}"/><path d="M25 43Q27 45 30 42Q33 45 35 43" fill="none" stroke="#56333e" stroke-width="1.4"/></svg>`;
 }
 
