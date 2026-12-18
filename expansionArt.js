@@ -328,22 +328,6 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
     }
     if (now - c.shockAt < 30)
       inkBeat(screen(c.x, c.y, 1), "バチッ", now - c.shockAt, ice);
-    if (now - c.fizzleAt < 28)
-      local(...screen(c.x, c.y, 4), () => {
-        const f = (now - c.fizzleAt) / 28;
-        g.globalAlpha = 1 - f;
-        for (let j = 0; j < 18; j++) {
-          g.rotate(2.4);
-          line(
-            [
-              [f * 2, 0],
-              [f * 4 + 0.32, 0.28],
-            ],
-            ice,
-            0.095,
-          );
-        }
-      });
     if (c.spirit) {
       const f = 1 - c.spirit / 300,
         at = screen(c.x, c.y, 4.7 + 2.8 * f);
@@ -379,19 +363,18 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
         );
       });
       const [x, y] = screen(c.x, c.y, 0);
-      const left = Math.max(0, c.spiritLimit - c.taken + c.spiritStart);
       g.save();
       g.translate(x, y + u * 0.94);
       g.fillStyle = "#142037ed";
       g.fillRect(-79, 0, 158, 23);
-      g.fillStyle = "#ff9161";
-      g.fillRect(-78, 19, (156 * left) / c.spiritLimit, 3);
+      g.fillStyle = ice;
+      g.fillRect(-78, 19, 156 * f, 3);
       g.fillStyle = milk;
       g.font = "bold 12px system-ui";
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.fillText(
-        (c.spirit / 60).toFixed(1) + "s · " + left + " p/ interromper",
+        "Genki Dama · " + (Math.ceil(c.spirit / 6) / 10).toFixed(1) + "s",
         0,
         10,
       );

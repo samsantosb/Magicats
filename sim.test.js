@@ -4535,8 +4535,8 @@ test("Kamehameha needs continuous hold, fires earlier in gold and Final Flash ca
   assert.ok(t.hits > 10);
   assert.equal(c.kiBeam, 0);
 });
-test("Boku starts gated, charge breaks at 25% and completed sphere hits both enemies only", () => {
-  for (const broken of [false, true]) {
+test("Boku starts gated, survives sustained damage and hits both enemies only", () => {
+  for (const damage of [0, 65, 180]) {
     const s = equip(start(3, [19, 1, 4, 1])),
       [c, t, ally, b] = s.cats;
     assert.equal(c.ultimate, 360);
@@ -4547,25 +4547,39 @@ test("Boku starts gated, charge breaks at 25% and completed sphere hits both ene
     });
     step(s, [[0, 0, 6, 0, 10], idle, idle, idle]);
     assert.ok(superArmor(c));
-    c.taken = broken ? 65 : 64;
-    for (let i = 0; i < 299; i++) step(s, [[0, 1, 1, 0, 1], idle, idle, idle]);
-    assert.equal(t.taken, 0);
-    if (!broken) {
-      assert.equal(c.spirit, 1);
-      assert.equal(c.y, 0);
+    for (let i = 0; i < 299; i++) {
+      if (i < damage) {
+        c.burn = 23;
+        c.burnOwner = 1;
+      }
+      step(s, [[0, 1, 1, 0, 1], idle, idle, idle]);
     }
+    assert.equal(c.taken, damage);
+    assert.equal(t.taken, 0);
+    assert.equal(c.spirit, 1);
+    assert.equal(c.y, 0);
     for (let i = 0; i < 55; i++) step(s, [idle, idle, idle, idle]);
     assert.equal(ally.taken, 0);
     assert.equal(t.taken, b.taken);
-    if (broken) assert.equal(t.taken, 0);
-    else {
-      const d = arenaDuel(5);
-      d.cats[1].x = 0;
-      step(d, [[0, 0, 3, 0, 10], idle]);
-      advanceDuel(d, 60);
-      assert.ok(Math.abs(t.taken - 1.5 * d.cats[1].taken) <= 1);
-    }
+    const d = arenaDuel(5);
+    d.cats[1].x = 0;
+    step(d, [[0, 0, 3, 0, 10], idle]);
+    advanceDuel(d, 60);
+    assert.ok(Math.abs(t.taken - 1.5 * d.cats[1].taken) <= 1);
   }
+});
+test("A lethal burn on the final charge frame prevents the sphere from launching", () => {
+  const s = equip(start(3, [19, 1, 4, 1])),
+    c = s.cats[0];
+  c.ultimate = 0;
+  step(s, [[0, 0, 6, 0, 10], idle, idle, idle]);
+  for (let i = 0; i < 299; i++) step(s, [idle, idle, idle, idle]);
+  assert.equal(c.spirit, 1);
+  Object.assign(c, { hp: 1, burn: 23, burnOwner: 1 });
+  step(s, [idle, idle, idle, idle]);
+  assert.equal(c.hp, 0);
+  assert.equal(c.spirit, 0);
+  assert.ok(!s.effects.some((e) => e.type === "spiritFall"));
 });
 test("delayed ninja releases, shadow grabs, beams and spirit channels converge", () => {
   for (const [id, code] of [

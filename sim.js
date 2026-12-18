@@ -377,7 +377,7 @@ export const passives = [
   ],
   [
     "Espírito coletivo",
-    "O R começa com 6 s de recarga. Perder 25% da vida máxima durante a carga interrompe a esfera.",
+    "O R começa com 6 s de recarga. Durante a carga, Boku fica imóvel e só a derrota interrompe a esfera.",
   ],
 ];
 export const ninjaRange = (skin) => (skin === 16 ? 16 : 12);
@@ -615,6 +615,7 @@ function hurt(t, damage, source, spell) {
   const dealt = t.dummy ? damage : Math.min(t.hp, damage);
   t.hp = Math.max(0, t.hp - dealt);
   if (dealt && !t.hp && !t.dummy) {
+    if (t.spirit) t.spirit = 0;
     t.fellAt = t.tick;
     t.killer = source?.team !== t.team ? source?.seat : undefined;
     if (t.killer != null) {
@@ -1117,7 +1118,7 @@ export const ultimates = [
   [
     "Genki Dama",
     36,
-    "Mire uma área de 19 m de raio. Reúna energia por 5 s com superarmadura. Se perder 25% da vida máxima, a carga falha. Impacto de 1,5× a queda do Bento.",
+    "Mire uma área de 19 m de raio. Reúna energia por 5 s com superarmadura. A carga continua enquanto Boku estiver vivo. Impacto de 1,5× a queda do Bento.",
     "#56eaff",
     0,
   ],
@@ -1927,8 +1928,6 @@ function special(s, c, i, ax, ay) {
   if (c.fixed && c.skin === 19) {
     const point = aim(c.x, c.y, ax, ay, 1, s);
     c.spirit = 300;
-    c.spiritStart = c.taken;
-    c.spiritLimit = Math.ceil(c.max * 0.25);
     c.spiritX = point.x;
     c.spiritY = point.y;
     c.glide = c.push = 0;
@@ -6881,9 +6880,6 @@ export function bot(s, i) {
   if (c.spirit) return idle;
   if (c.ninjaCharge)
     return [0, 0, b.x - c.x, b.y - c.y, c.ninjaCharge < 44 ? 3 : 0];
-  // Nearby bots can try the damage check instead of fleeing a stationary caster.
-  const channel = s.cats.find((t) => t.hp && t.spirit && canMark(s, c, t, 17));
-  if (channel) b = channel;
   const role = builds[c.skin].role;
   const squad =
     s.mode === 4
@@ -7637,12 +7633,6 @@ function ninjaMove(s, c, v) {
 
 export const spiritRadius = 11 * Math.sqrt(3);
 function gatherSpirit(s, c) {
-  if (c.taken - c.spiritStart >= c.spiritLimit) {
-    c.spirit = 0;
-    c.fizzleAt = s.t;
-    signal(c, "Carga rompida");
-    return;
-  }
   if (--c.spirit) return;
   addMagic(
     s,
