@@ -207,7 +207,7 @@ function gesture(id, contact, level, pan, rate = 1, slot = 0) {
     !ac.sampleRate ||
     !Number.isInteger(id) ||
     id < 0 ||
-    id > 15
+    id > 19
   )
     return false;
   pending = pending.filter((t) => t > ac.currentTime);
@@ -238,7 +238,7 @@ function play({ kind, pan, level, rank, c, enemy }) {
     case "route": {
       const root = [
         523, 392, 659, 294, 784, 196, 587, 330, 698, 440, 659, 932, 622, 1047,
-        123, 587,
+        123, 587, 370, 740, 415, 494,
       ][c.skin];
       voice(root * 0.93, root, 0.115, 0.083, "triangle", 0, pan);
       voice(root * 1.5, root * 1.5, 0.225, 0.084, "sine", 0.066, pan);
@@ -254,6 +254,12 @@ function play({ kind, pan, level, rank, c, enemy }) {
       gesture(c.skin, false, 0.22, pan, pitch * 0.84, 2);
       break;
     case "channel":
+      if (c.kiBeam || c.spirit) {
+        const hz = c.spirit ? 220 + (300 - c.spirit) * 1.5 : 116;
+        voice(hz, hz * 1.04, 0.37, 0.046, "triangle", 0, pan);
+        voice(hz * 1.49, hz * 1.52, 0.4, 0.028, "sine", 0.023, pan);
+        break;
+      }
       gesture(c.skin, false, 0.16, pan, 0.84, c.skin === 12 ? 4 : 0);
       break;
     case "capture":
@@ -272,6 +278,26 @@ function play({ kind, pan, level, rank, c, enemy }) {
       );
       break;
     case "airCut": {
+      if (c.skin === 17) {
+        const end = c.airHits === 6;
+        gesture(
+          17,
+          true,
+          end ? 0.44 : 0.23,
+          pan,
+          end ? 0.67 : 1 + c.airHits * 0.068,
+        );
+        voice(
+          end ? 175 : 330,
+          end ? 49 : 108,
+          end ? 0.22 : 0.068,
+          0.091,
+          "triangle",
+          0,
+          pan,
+        );
+        break;
+      }
       if (c.skin === 15) {
         const note =
           [294, 330, 392, 440, 523, 587, 659, 784, 880, 1046][c.airHits - 1] ??
@@ -553,7 +579,9 @@ export function sounds(s, me, finished) {
     if (c.cageAt > lastTick) cue("capture", c, 6, 16, near);
     if (
       c.hp &&
-      ((c.rayHeld && c.action === "beam" && s.t - c.castTick < 13) ||
+      (c.kiBeam ||
+        c.spirit ||
+        (c.rayHeld && c.action === "beam" && s.t - c.castTick < 13) ||
         spraying(c))
     ) {
       if (!old.sustain) old.sustain = s.t;

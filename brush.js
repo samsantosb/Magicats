@@ -3601,7 +3601,7 @@ export function accents(ctx, s, u, sub) {
           );
       }
     }
-    if (c.aerial && !c.staffAir && c.grabbing != null)
+    if (c.aerial && !c.shadowAir && !c.staffAir && c.grabbing != null)
       constellation(s, c, u, sub);
     else if (c.skin === 9) swordLight(c, s.t + sub, u);
     const finishAge = s.t + sub - c.finishAt;

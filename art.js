@@ -313,6 +313,10 @@ const gaitProfiles = [
   [1.24, 0.06, 0.04, 0.18],
   [1.37, 0.09, 0.15, 0.23],
   [1.8, 0.16, 0.21, 0.34],
+  [2.04, 0.084, 0.29, 0.37],
+  [2.12, 0.15, 0.24, 0.36],
+  [1.84, 0.11, 0.21, 0.27],
+  [1.99, 0.16, 0.18, 0.33],
 ];
 function cat(g, id, kind = 0) {
   const [, bounce, lean, reach] = gaitProfiles[id];
@@ -345,6 +349,10 @@ function cat(g, id, kind = 0) {
       "#ffdf75",
       "#ffea9c",
       "#ffcd72",
+      "#ff526a",
+      "#73fff2",
+      "#ffce68",
+      "#163e7d",
     ][id];
   const limb = (...args) => shape(g, ...args);
   const tail = makeTail(kind, fur, stripe, toe, tailWidth);
@@ -361,19 +369,21 @@ function cat(g, id, kind = 0) {
   fabric(g, coat, tailoring.robe);
   fabric(g, trim, tailoring.hem);
   limb(ink, 0, 0.59, 0.353, 0.155, 0.38, 0.09);
-  for (let i of [-1, 1]) {
-    limb(coat, i * 0.41, 0.64, 0, 0.19, 0.32, 0.22).rotation.z = i * 0.45;
-    limb(
-      kind === 7 || kind === 3 ? toe : fur,
-      i * 0.51,
-      0.49,
-      0.14,
-      0.135,
-      0.146,
-      0.145,
-    );
-    limb(trim, i * 0.155, 0.57, 0.424, 0.02, 0.35, 0.02).rotation.z = -i * 0.17;
-  }
+  if (id < 16)
+    for (let i of [-1, 1]) {
+      limb(coat, i * 0.41, 0.64, 0, 0.19, 0.32, 0.22).rotation.z = i * 0.45;
+      limb(
+        kind === 7 || kind === 3 ? toe : fur,
+        i * 0.51,
+        0.49,
+        0.14,
+        0.135,
+        0.146,
+        0.145,
+      );
+      limb(trim, i * 0.155, 0.57, 0.424, 0.02, 0.35, 0.02).rotation.z =
+        -i * 0.17;
+    }
   limb(coat, 0, 0.96, 0, 0.55, 0.19, 0.48);
   limb(trim, 0, 0.878, 0.463, 0.136, 0.143, 0.07, "rock");
   limb(gem, 0, 0.88, 0.52, 0.08, 0.095, 0.038);
@@ -1238,6 +1248,150 @@ function cat(g, id, kind = 0) {
     hat.clear();
     rod.clear();
   }
+  const arms = [];
+  if (id >= 16) {
+    for (const side of [-1, 1]) {
+      const arm = group(g, side * 0.41, 0.91, 0);
+      arms.push(arm);
+      shape(arm, id === 17 ? "#e77a32" : coat, 0, -0.24, 0, 0.166, 0.309, 0.17);
+      shape(
+        arm,
+        id === 19 ? "#1f4888" : trim,
+        0,
+        -0.393,
+        0.018,
+        0.147,
+        0.093,
+        0.156,
+      );
+      shape(arm, id === 18 ? cream : fur, 0, -0.56, 0.044, 0.144, 0.158, 0.165);
+      arm.rotation.z = side * 0.29;
+      arm.rotation.x = -0.44;
+    }
+    g.userData.strike = (c, frame) => {
+      const phase = frame - c.castTick;
+      const charge = c.kiBeam && c.beamDuration - c.kiBeam < c.beamPrep;
+      const f = c.spirit ? Math.min(1, (301 - c.spirit) / 26) : 0;
+      for (const [i, arm] of arms.entries()) {
+        const side = i ? 1 : -1;
+        const throwBeat =
+          phase >= 0 && phase < 24
+            ? Math.pow(Math.max(0, Math.cos(phase * 0.628 + Math.PI * i)), 2)
+            : 0;
+        arm.rotation.x = f
+          ? -0.44 - f * 2.65
+          : c.kiBeam
+            ? charge
+              ? -1.18
+              : -1.61
+            : c.ninjaCharge
+              ? -1.09
+              : c.ninjaDash
+                ? -1.65
+                : -0.44 - throwBeat * 1.48;
+        arm.rotation.z = side * (f ? 0.4 : c.kiBeam ? -0.37 : 0.32);
+        arm.position.x = side * (c.kiBeam ? 0.19 : f ? 0.6 : 0.43);
+        arm.position.z = c.kiBeam ? (charge ? 0.16 : 0.36) : throwBeat * 0.19;
+        arm.position.y = f
+          ? 0.98 + f * 0.46
+          : c.kiBeam
+            ? charge
+              ? 0.65
+              : 1
+            : 0.91;
+      }
+    };
+  }
+  if (id >= 18) {
+    const royal = id === 18;
+    const locks = [];
+    for (const shining of [false, true]) {
+      const crest = group(hat, 0, 0.01, 0.18);
+      locks.push(crest);
+      crest.visible = !shining;
+      for (let k = -2; k <= 2; k++) {
+        const h =
+          (royal ? 0.58 : 0.45) + 0.07 * Math.cos(k * 2) + (shining ? 0.24 : 0);
+        const tuft = shape(
+          crest,
+          shining
+            ? k % 2
+              ? "#ffba23"
+              : "#fff286"
+            : royal
+              ? "#191b31"
+              : "#452c34",
+          k * 0.135,
+          h * 0.32,
+          0.18 - 0.035 * Math.abs(k),
+          0.176,
+          h,
+          0.17,
+          "cone",
+          0.02,
+          6,
+        );
+        tuft.rotation.z = -k * (royal ? 0.27 : 0.39) + (royal ? 0 : 0.28);
+        tuft.rotation.x = -0.24;
+      }
+    }
+    g.userData.crest = locks;
+    if (royal) {
+      limb(cream, 0, 0.71, 0.33, 0.486, 0.32, 0.19);
+      for (const side of [-1, 1]) {
+        limb(cream, 0.46 * side, 0.93, 0, 0.269, 0.155, 0.303);
+        limb(gold, 0.49 * side, 0.98, 0.04, 0.24, 0.122, 0.29);
+        limb(
+          "#385693",
+          0.21 * side,
+          0.77,
+          0.491,
+          0.176,
+          0.118,
+          0.043,
+        ).rotation.z = side * 0.27;
+      }
+      for (let j = 0; j < 3; j++)
+        limb(gold, 0, 0.45 + j * 0.084, 0.49, 0.23, 0.048, 0.049);
+    } else {
+      for (const side of [-1, 1])
+        limb(trim, 0.15 * side, 0.79, 0.412, 0.086, 0.28, 0.054).rotation.z =
+          -side * 0.57;
+      disc(g, trim, 0.565, 0.505, 0.126);
+      limb(cream, 0.282, 0.801, 0.43, 0.134, 0.134, 0.052);
+      limb("#23375a", 0.282, 0.801, 0.483, 0.067, 0.084, 0.025, "rock");
+    }
+  }
+  if (id === 16 || id === 17) {
+    const silk = id === 16 ? "#a01f42" : "#144884";
+    if (id === 17) {
+      for (const side of [-1, 1])
+        limb(
+          "#fb8b30",
+          side * 0.24,
+          0.72,
+          0.335,
+          0.207,
+          0.37,
+          0.136,
+        ).rotation.z = -side * 0.29;
+      limb("#fc9742", 0, 0.49, 0.4, 0.46, 0.11, 0.088);
+    }
+    disc(hat, silk, 0.04, 0.587, 0.156, 0.98);
+    decorate(trim, 0, 0.04, 0.58, 0.101, 0.124, 0.055);
+    decorate(gold, 0, 0.04, 0.63, 0.042, 0.067, 0.021);
+    for (const k of [-1, 1]) {
+      const tie = limb(silk, k * 0.22, 1, -0.72, 0.106, 0.081, 0.69);
+      tie.rotation.y = -k * 0.36;
+      tie.rotation.x = -0.23 * k;
+      limb("#232039", k * 0.38, 0.74, 0.28, 0.132, 0.22, 0.132);
+    }
+    limb(silk, 0, 1.1, 0, 0.535, 0.195, 0.52);
+    disc(rod, "#322941", -0.05, 0.061, 0.54);
+    ring(rod, gold, -0.37, 0.093, 0.028);
+    disc(rod, trim, 0.19, 0.135, 0.066);
+    disc(rod, "#c1e4fa", 0.5, 0.14, 0.59, 0.015, 4);
+  }
   if (id === 12) {
     disc(hat, coat, 0.06, 0.59, 0.21, 0.89);
     ring(hat, trim, 0.08, 0.58, 0.039);
@@ -1445,6 +1599,7 @@ function cat(g, id, kind = 0) {
       new Set([
         g.userData.shimmer,
         g.userData.cannon,
+        ...arms,
         ...eyes,
         ...feet,
         ...ears,
@@ -1455,7 +1610,7 @@ function cat(g, id, kind = 0) {
         ...(id === 9 ? g.children.filter((o) => o.isGroup) : []),
       ]),
     );
-  const pose = id < 12 ? id : [1, 2, 5, 7][id - 12];
+  const pose = id < 12 ? id : [1, 2, 5, 7, 3, 4, 1, 8][id - 12];
   g.userData.animate = (time, moving, cast, hit) => {
     const cycle = g.userData.stride || 0,
       stride = Math.sin(cycle),
@@ -2416,6 +2571,13 @@ export function draw(s, time, sub = 0) {
         c.sandCast ? 10 : channelPose,
         kick,
       );
+      body.userData.strike?.(c, s.t + sub);
+      if (body.userData.crest) {
+        body.userData.crest[0].visible = !c.goldTime;
+        body.userData.crest[1].visible = !!c.goldTime;
+      }
+      if (s.effects.some((e) => e.type === "spiritFall"))
+        body.rotation.x -= 0.48;
       if (body.userData.cannon) {
         const gun = body.userData.cannon;
         gun.rotation.x += ((c.form ? 1.57 : -0.38) - gun.rotation.x) * blend;
@@ -2598,23 +2760,23 @@ export function draw(s, time, sub = 0) {
             body.position.y +=
               arc *
               [0.45, 0, 0.85, 0.52, 1.05, 0.05, 0, 0.56, 0.08, 0.3, 0, 0][
-                id < 12 ? id : [1, 2, 5, 7][id - 12]
+                id < 12 ? id : [1, 2, 5, 7, 3, 4, 1, 8][id - 12]
               ];
             body.rotation.x +=
               arc *
               [0.56, 0, -0.14, 0.42, 0.18, 0.36, 0, 0.71, -0.18, 0.2, 0, 0][
-                id < 12 ? id : [1, 2, 5, 7][id - 12]
+                id < 12 ? id : [1, 2, 5, 7, 3, 4, 1, 8][id - 12]
               ];
             body.rotation.z +=
               arc *
               [0.12, 0, -0.2, 0.28, 0.52, 0.05, 0, -0.15, 0.32, 0.3, 0, 0][
-                id < 12 ? id : [1, 2, 5, 7][id - 12]
+                id < 12 ? id : [1, 2, 5, 7, 3, 4, 1, 8][id - 12]
               ];
             body.scale.y *=
               1 -
               arc *
                 [0.18, 0, -0.04, 0.17, 0.1, 0.2, 0, 0.21, 0.06, 0.18, 0, 0][
-                  id < 12 ? id : [1, 2, 5, 7][id - 12]
+                  id < 12 ? id : [1, 2, 5, 7, 3, 4, 1, 8][id - 12]
                 ];
             if (id === 4) body.rotation.y += spin;
             if (id === 8) body.rotation.y -= 1.27 * arc;
@@ -2636,6 +2798,20 @@ export function draw(s, time, sub = 0) {
         body.position.z = d.z;
         body.position.y += d.h;
         body.rotation.z += 0.45 * d.sweep;
+      }
+      if (c.shadowAir && c.grabbing != null) {
+        const f = s.t + sub - c.grabStart;
+        body.rotation.z += Math.PI * 2 * T.MathUtils.clamp((f - 58) / 17, 0, 1);
+        body.position.y +=
+          1.76 * Math.sin(Math.PI * T.MathUtils.clamp((f - 53) / 24, 0, 1));
+        body.rotation.x -= 0.84 * Math.max(0, 1 - Math.abs(f - 11) / 9);
+      }
+      if (c.ninjaCharge) body.rotation.x += 0.3;
+      if (c.ninjaDash) body.rotation.x += 0.72;
+      if (s.t - c.shockAt < 27) body.rotation.z += 0.18 * Math.sin(s.t * 2);
+      if (s.t - c.knockdownAt < 27 && c.stun) {
+        const phase = (s.t + sub - c.knockdownAt) / 27;
+        body.rotation.z += 1.36 * Math.min(1, phase * 4, (1 - phase) * 4);
       }
       if (c.aerial) {
         if (c.captive != null) {
@@ -2712,7 +2888,18 @@ export function draw(s, time, sub = 0) {
           );
       }
       let b = balls.children[i];
-      if (p.type === "flask") return;
+      if (
+        [
+          "flask",
+          "kunai",
+          "shuriken",
+          "blackSun",
+          "fuma",
+          "ki",
+          "bigBang",
+        ].includes(p.type)
+      )
+        return;
       b.visible = true;
       b.position.set(p.x, 0.72, p.y);
       b.rotation.y = Math.atan2(p.dx, p.dy);

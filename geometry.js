@@ -4,6 +4,12 @@ export const arenaRadius = 36,
   halfCone = Math.acos(0.83),
   fanAngles = [-0.19, 0, 0.19];
 export const shotTypes = [
+  "kunai",
+  "shuriken",
+  "fuma",
+  "blackSun",
+  "ki",
+  "bigBang",
   "flask",
   "missile",
   "note",
@@ -22,6 +28,12 @@ export const cones = ["cone", "steam", "gust"];
 export const shotRadius = (type) =>
   ({
     flask: 0.55,
+    ki: 0.44,
+    bigBang: 1.58,
+    kunai: 0.48,
+    shuriken: 0.46,
+    fuma: 1.3,
+    blackSun: 0.78,
     missile: 0.38,
     note: 0.55,
     jigNote: 0.4,

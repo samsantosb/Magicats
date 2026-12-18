@@ -105,6 +105,34 @@ export const breeds = [
     bib: "#ffe9bd",
     eye: "#98edb8",
   },
+  {
+    name: "Bombaim",
+    fur: "#211e31",
+    mark: "#100f1e",
+    bib: "#373346",
+    eye: "#ff254a",
+  },
+  {
+    name: "Abissínio dourado",
+    fur: "#efab57",
+    mark: "#a35332",
+    bib: "#fff0c7",
+    eye: "#40fff4",
+  },
+  {
+    name: "Korat",
+    fur: "#393951",
+    mark: "#232437",
+    bib: "#d6d6e6",
+    eye: "#a4edff",
+  },
+  {
+    name: "Somali",
+    fur: "#c2733e",
+    mark: "#52333a",
+    bib: "#ffe4b6",
+    eye: "#73deed",
+  },
 ];
 export const validBreed = (i) =>
   Number.isInteger(i) && i >= 0 && i < breeds.length;
@@ -126,6 +154,10 @@ export const identities = [
   ["Tique", "Chega amanhã, mas nunca se atrasa."],
   ["Duna", "Paciente como uma pedra ao sol."],
   ["Sakat", "Calmo no passo, veloz no bastão."],
+  ["Saruske", "Silencioso. Espera a esquiva e ataca num clarão."],
+  ["Batuto", "Impulsivo. Uma sombra nunca vem sozinha."],
+  ["Benedita", "Altiva. Uma rainha nunca recua."],
+  ["Boku", "Coração de sol. A energia vem da turma."],
 ];
 export const mageLooks = (roster) => roster.map((id) => signatureCats[id]);
 export function portrait(i) {
@@ -151,6 +183,10 @@ export function portrait(i) {
     '<path fill="#776785" d="M10 29L27 20L30 34L35 20L51 29L42 39L30 36L16 40Z"/>',
     '<path fill="#943729" d="M19 19L28 25L30 16L33 25L41 18L30 31Z"/>',
     '<path fill="#583b30" d="M8 29l10 2-9 3m42-5-9 2 9 3M10 37l8 1-6 3m38-4-8 1 6 3"/><path fill="#e9b65e" stroke="#773e30" stroke-width="2" d="M2 22Q16 15 30 3Q42 14 58 22Q31 29 2 22Z"/><path fill="#18645a" d="M5 21Q30 25 55 21L58 24Q30 29 2 24Z"/><path stroke="#ad3925" stroke-width="3" d="M50 23L54 36"/>',
+    '<path fill="#841732" d="M6 23Q32 18 55 23L52 29Q28 24 7 29Z"/><path fill="#ffb574" d="M30 18L34 24L30 28L26 24Z"/>',
+    '<path fill="#fff2c4" d="M12 43L30 30L48 43Q30 58 12 43"/><path fill="#19687f" d="M6 20Q30 25 54 20L51 27H9Z"/><path fill="#78ffef" d="M30 17L33 22L38 24L33 25L30 30L27 25L22 24L27 22Z"/>',
+    '<path fill="#222336" d="M15 19L10 8L24 14L30 3L36 14L49 9L42 20L30 28Z"/><path fill="#f9cf77" d="M15 22L30 25L45 22L30 28Z"/>',
+    '<path fill="#4d3133" d="M10 20L21 15L16 6L32 13L41 5L39 15L53 18L31 24L22 19L12 25Z"/><path fill="#ffe5b2" d="M12 42L30 29L48 42Q30 59 12 42"/>',
   ][i];
   return `<svg viewBox="0 0 60 56" aria-hidden="true"><path d="${ear}" fill="${i === 7 ? mark : fur}" stroke="#452e35" stroke-width="2"/><path fill="#e78780" d="M11 14L14 26L20 21ZM49 14L46 26L40 21Z"/><ellipse cx="30" cy="33" rx="${i === 2 ? 19 : i === 5 ? 25 : 23}" ry="18" fill="${fur}"/>${pattern}
  ${[1, 4].includes(i) ? `<path fill="${mark}" d="M19 18L25 16L25 26ZM27 15H33L30 27ZM35 16L41 18L35 26ZM7 31L15 34L7 36ZM53 31L45 34L53 36Z"/>` : ""}
@@ -161,7 +197,7 @@ export function portrait(i) {
 
 // Index by mage. An explicit zero keeps the original class-colored coat.
 export const signatureCats = [
-  7, 4, 6, 2, 9, 1, 8, 3, 0, 5, 10, 11, 12, 13, 14, 15,
+  7, 4, 6, 2, 9, 1, 8, 3, 0, 5, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
 ];
 export function magePortrait(id, coat, fur, icon) {
   const face = portrait(id).replace(

@@ -323,6 +323,65 @@ export function synthesize(skin, contact, slot = 0) {
       }
       layer(0.005, span, second ? 1120 : 290, second ? 220 : 735, 0.11);
       break;
+    case 18:
+    case 19: {
+      const solar = skin === 19;
+      if (contact) {
+        thump(solar ? 208 : 177);
+        hiss(0.01, 0.15, 1900, 130, 0.48, 0.002);
+        ring(0.01, 0.14, solar ? 863 : 712, 0.11);
+      } else if (field) {
+        gust(0, 0.6, 170, 2200, 0.46);
+        for (const [i, hz] of [330, 494, 660, 988].entries())
+          ring(i * 0.072, 0.42, hz, 0.25);
+        shards(0.08, 9, 0.39, 1600);
+      } else if (ultimate && solar) {
+        for (const [i, hz] of [220, 330, 494, 554, 659, 988].entries())
+          ring(0.134 * i, 0.38, hz, 0.27);
+        gust(0.01, 0.96, 110, 2400, 0.52);
+      } else if (second || ultimate) {
+        const rise = solar ? 0.39 : ultimate ? 0.27 : 0.075;
+        layer(0, rise, 190, 990, 0.42, 0, 0.05);
+        gust(0, rise, 250, 3350, 0.48);
+        layer(rise, span, 200, 49, 0.61);
+        hiss(rise, span, 1710, 210, 0.5, 0.007);
+      } else {
+        for (let j = 0; j < 5; j++) {
+          layer(j / 12, 0.11, (solar ? 1060 : 870) + j * 37, 161, 0.31);
+          gust(j / 12, 0.087, 1740, 510, 0.22);
+        }
+      }
+      break;
+    }
+    case 16:
+    case 17: {
+      const dark = skin === 16;
+      if (ultimate) {
+        gust(0, 0.54, 1700, 110, 0.56);
+        layer(0.03, 0.52, dark ? 190 : 85, dark ? 42 : 280, 0.41);
+        for (let j = 0; j < 4; j++)
+          ring(
+            j * 0.123,
+            0.32,
+            (dark ? 880 : 440) * 2 ** (((dark ? -1 : 1) * j) / 4),
+            0.2,
+          );
+      } else if (field) {
+        gust(0, 0.62, 380, 3100, 0.56);
+        layer(0, 0.62, 170, dark ? 1090 : 660, 0.22);
+        if (dark) shards(0.06, 11, 0.4, 1270);
+      } else if (second && dark) {
+        gust(0, 0.46, 2400, 140, 0.72);
+        layer(0.02, 0.38, 190, 45, 0.49);
+      } else
+        for (let j = 0; j < (contact ? 1 : second ? 5 : dark ? 3 : 4); j++) {
+          const at = j * 0.083;
+          gust(at, 0.082, 3300, 810, 0.37);
+          ring(at, 0.107, (dark ? 1680 : 1270) + j * 134, 0.17);
+          layer(at, 0.076, contact ? 207 : 630, 98, 0.29);
+        }
+      break;
+    }
     case 15:
       if (second) {
         gust(0, 0.42, 350, 2900, 0.64);

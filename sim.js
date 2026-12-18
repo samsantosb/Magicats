@@ -55,7 +55,9 @@ export const colors = [
   "#66efcd",
 ];
 
-export const affinity = [7, 3, 2, 4, 8, 6, 5, 9, 0, 10, 11, 1, 12, 13, 14, 15];
+export const affinity = [
+  7, 3, 2, 4, 8, 6, 5, 9, 0, 10, 11, 1, 12, 13, 14, 15, 10, 15, 2, 2,
+];
 export const stab = (skin, ids) => (ids.includes(affinity[skin]) ? 1.15 : 1);
 export const seasons = [
   ["✿ Primavera", [5, 2], "#ffd6df"],
@@ -262,6 +264,54 @@ export const builds = [
     basic: 1,
     rite: 111,
   },
+  {
+    role: "DPS",
+    style: "Ninja de emboscada",
+    difficulty: 3,
+    plan: "Desgaste com kunais e fogo. Carregue o E sob pressão e solte quando o alvo gastar a esquiva.",
+    hp: 244,
+    def: 8,
+    speed: 108,
+    power: 100,
+    basic: 1,
+    rite: 111,
+  },
+  {
+    role: "DPS",
+    style: "Ninja de controle",
+    difficulty: 2,
+    plan: "Prenda com M2. Use E para afastar ou R para perseguir. As sombras atacam no ar.",
+    hp: 254,
+    def: 10,
+    speed: 106,
+    power: 98,
+    basic: 1,
+    rite: 111,
+  },
+  {
+    role: "DPS",
+    style: "Artilheira de ki",
+    difficulty: 2,
+    plan: "Ative o E, force o desvio com o Big Bang e varra a rota de fuga com o R.",
+    hp: 253,
+    def: 10,
+    speed: 100,
+    power: 100,
+    basic: 1,
+    rite: 111,
+  },
+  {
+    role: "DPS",
+    style: "Guardião do sol",
+    difficulty: 3,
+    plan: "Encurte a carga do M2 com E. Peça cobertura para reunir energia durante 5 s.",
+    hp: 260,
+    def: 9,
+    speed: 102,
+    power: 100,
+    basic: 1,
+    rite: 111,
+  },
 ];
 export const allowed = (skin, code) =>
   !!builds[skin] && /^-?[1-4]{1,3}$/.test(code);
@@ -314,6 +364,19 @@ export const passives = [
   [
     "Ritmo de bambu",
     "Cada acerto de bastão interrompe brevemente. Os quatro primeiros passos acompanham o rival.",
+  ],
+  ["Fio rubro", "As kunais causam hitstun e renovam o sangramento."],
+  [
+    "Lâminas gêmeas",
+    "As shurikens renovam o sangramento sem acumular por lâmina.",
+  ],
+  [
+    "Pulso real",
+    "A forma dourada acelera as recargas de M1 e M2, inclusive as que já começaram.",
+  ],
+  [
+    "Espírito coletivo",
+    "O R começa com 6 s de recarga. Perder 25% da vida máxima durante a carga interrompe a esfera.",
   ],
 ];
 export const routes = [
@@ -381,6 +444,22 @@ export const routes = [
     "M2 → E → M1 ×5",
     "Entre em esquiva e mantenha o alvo no círculo. Use R depois que ele rolar.",
   ],
+  ["Emboscada", "R → M2 → E", "Avance com a chama negra já queimando o alvo."],
+  [
+    "Redemoinho",
+    "M2 → E",
+    "Carregue o golpe enquanto a lâmina mantém o rival preso.",
+  ],
+  [
+    "Coroa solar",
+    "E → M2 → R",
+    "Abra espaço com a explosão e guie o raio com o cursor.",
+  ],
+  [
+    "Maré celeste",
+    "E → M2 → M1",
+    "Segure M2 e acompanhe o adversário com a mira.",
+  ],
 ];
 export const techniques = [
   [
@@ -435,6 +514,16 @@ export const techniques = [
     "Passo do tigre",
     "Espere a rolagem do rival antes de usar o R. A investida segue em linha reta.",
   ],
+  [
+    "Raio veloz",
+    "Segure E por até 1 s e solte para avançar até 12 m com superarmadura.",
+  ],
+  [
+    "Expulsão",
+    "Segure E e solte para disparar o combo. O último impacto arremessa.",
+  ],
+  ["Ascensão", "E aumenta o movimento em 25% e o dano em 18% por 7 s."],
+  ["Ascensão", "E reduz a preparação do M2 de 0,7 para 0,35 s."],
 ];
 export const charms = [
   ["Rubi", "Dano direto +30%", "#ff6959"],
@@ -653,6 +742,10 @@ export const classes = [
   ["Chrono", "#32519a", "#bed4f6", [13, 2, 1, 8]],
   ["Sand", "#b96438", "#db994b", [14, 6, 3, 8]],
   ["Monge", "#126358", "#a57848", [15, 8, 6, 2]],
+  ["Saruske", "#353451", "#201d2d", [10, 3, 1, 4]],
+  ["Batuto", "#13758c", "#f5b461", [15, 8, 1, 7]],
+  ["Benedita", "#304392", "#302d42", [2, 0, 7, 6]],
+  ["Boku", "#d85629", "#cf8348", [2, 0, 7, 6]],
 ];
 // Preserve stable kit IDs (especially Sand at 14) when retiring a fighter.
 export const playable = Object.freeze(
@@ -876,6 +969,8 @@ export const damagePercent = (skin) =>
         : skin === 13
           ? 60
           : 100;
+const meteorDamage = (skin) =>
+  (slamDamage * 0.8 * builds[5].power) / builds[skin].power;
 const slamDamage = 82 * 1.1,
   jigDamage = 82 * 0.8,
   jigNotes = 18;
@@ -996,6 +1091,34 @@ export const ultimates = [
     "#ffe39c",
     0,
   ],
+  [
+    "Amaterasu",
+    32,
+    "Chama negra teleguiada. O dano de um Sol do deserto em oito pulsos de meio segundo. Não pode ser purificada.",
+    "#cc80ff",
+    0,
+  ],
+  [
+    "Rendan das sombras",
+    32,
+    "Avance até 12 m, lance o rival ao ar e ataque com quatro sombras. Finalize com um chute descendente.",
+    "#66eaff",
+    0,
+  ],
+  [
+    "Final Flash",
+    33,
+    "Guie um raio colossal por 3 s com o cursor. Atravessa inimigos até encontrar cobertura.",
+    "#ffdc62",
+    0,
+  ],
+  [
+    "Genki Dama",
+    36,
+    "Mire uma área. Reúna energia por 5 s com superarmadura. Se perder 25% da vida máxima, a carga falha. Impacto de 1,5× a queda do Bento.",
+    "#56eaff",
+    0,
+  ],
 ];
 // 1 point of special recovery removes one second from a 37 s baseline.
 export const specialScore = (skin) => 37 - ultimates[skin][1];
@@ -1016,6 +1139,10 @@ export const specialTypes = [
   "timelord",
   "sandMeteor",
   "skyStaff",
+  "blackSun",
+  "shadowRush",
+  "finalFlash",
+  "genki",
 ];
 export const rollCode = 30,
   rollDistance = 10.5,
@@ -1033,7 +1160,10 @@ export const grabFrames = 51;
 export const superArmor = (c) =>
   !!(
     c.hp &&
-    (c.rushing ||
+    (c.spirit ||
+      c.ninjaCharge ||
+      c.ninjaDash ||
+      c.rushing ||
       c.sandCast ||
       c.hookAt ||
       c.grabbing != null ||
@@ -1082,7 +1212,7 @@ function startGrab(s, c, ax, ay, hook = false) {
     best = Infinity;
   for (const t of s.cats) {
     if (
-      (c.skin === 15 && t.seat !== c.staffTarget) ||
+      ([15, 17].includes(c.skin) && t.seat !== c.staffTarget) ||
       !canMark(s, c, t, hook ? hookReach : reachFor(5)) ||
       !(canPursue(c, t) || (grabbable(t) && !(c.skin === 9 && c.cd))) ||
       (hook && t.seat !== c.hookTarget)
@@ -1096,7 +1226,7 @@ function startGrab(s, c, ax, ay, hook = false) {
   }
   if (!target) return false;
   const t = target;
-  const aerial = c.skin === 9 || c.skin === 15;
+  const aerial = [9, 15, 17].includes(c.skin);
   const linked = canPursue(c, t);
   if (c.skin === 9 && c.cd && !linked) return false;
   if (linked) c.routeAt = s.t;
@@ -1111,6 +1241,7 @@ function startGrab(s, c, ax, ay, hook = false) {
     cat.tethered = hook;
     cat.aerial = aerial;
     cat.staffAir = c.skin === 15;
+    cat.shadowAir = c.skin === 17;
     cat.launchLift = lift;
     cat.uppercut = false;
     if (cat.whirl) cat.whirl = 0;
@@ -1128,11 +1259,13 @@ function startGrab(s, c, ax, ay, hook = false) {
     c.airHits = 0;
     signal(
       c,
-      c.staffAir
-        ? "Dez voltas do céu"
-        : linked
-          ? "Perseguição"
-          : "Constelação Real",
+      c.shadowAir
+        ? "Rendan das sombras"
+        : c.staffAir
+          ? "Dez voltas do céu"
+          : linked
+            ? "Perseguição"
+            : "Constelação Real",
     );
     return true;
   }
@@ -1196,17 +1329,27 @@ function grips(s) {
         resolveWalls(s, c);
         resolveWalls(s, t);
         if (c.aerial) {
-          const cuts = c.staffAir ? staffCuts : skyCuts;
+          const cuts = c.shadowAir
+            ? shadowCuts
+            : c.staffAir
+              ? staffCuts
+              : skyCuts;
           const index = cuts.indexOf(age);
           if (index >= 0) {
-            const damage = c.staffAir
-              ? index === 9
-                ? 13
-                : 6
-              : [10, 10, 11, 11, 20][index];
+            const damage = c.shadowAir
+              ? [9, 9, 9, 9, 9, 22][index]
+              : c.staffAir
+                ? index === 9
+                  ? 13
+                  : 6
+                : [10, 10, 11, 11, 20][index];
             hit(c, t, {
-              type: c.staffAir ? "skyStaff" : "sword",
-              ids: [c.staffAir ? 15 : 10],
+              type: c.shadowAir
+                ? "shadowKick"
+                : c.staffAir
+                  ? "skyStaff"
+                  : "sword",
+              ids: [c.shadowAir || c.staffAir ? 15 : 10],
               damage,
               swing: (index % 2) + 1,
               finisher: index === cuts.length - 1,
@@ -1233,6 +1376,12 @@ function grips(s) {
       }
     }
     c.grabbing = t.captive = null;
+    if (c.shadowAir && t.hp && age >= shadowCuts.at(-1)) {
+      stunTarget(t, 20);
+      effect(s, t, { ids: [15], color: "#70faff" }, "tremorArt", 5, 22);
+      c.slamAt = s.t;
+    }
+    c.shadowAir = t.shadowAir = false;
     c.staffAir = t.staffAir = false;
     c.aerial = t.aerial = false;
     c.cd = c.recovery = c.tethered ? 9 : 24;
@@ -1252,9 +1401,16 @@ export function grabHeight(c, sub = 0) {
     );
     const fall = Math.min(
       1,
-      Math.max(0, (age - (c.staffAir ? staffCuts : skyCuts).at(-1)) / 14),
+      Math.max(
+        0,
+        (age -
+          (c.shadowAir ? shadowCuts : c.staffAir ? staffCuts : skyCuts).at(
+            -1,
+          )) /
+          14,
+      ),
     );
-    const h = victim ? 4.2 : 3.45;
+    const h = c.shadowAir ? (victim ? 5.8 : 5.1) : victim ? 4.2 : 3.45;
     return (
       (victim ? c.launchLift * (1 - rise) : 0) +
       (h + 0.14 * Math.sin(age * 0.67)) *
@@ -1415,9 +1571,7 @@ function releaseSand(s, c, e, land) {
         type: "sandBurst",
         ids: [14],
         slam: true,
-        damage: meteor
-          ? (slamDamage * 0.8 * builds[5].power) / builds[14].power
-          : 23,
+        damage: meteor ? meteorDamage(14) : 23,
       });
       if (!meteor) effect(s, t, e, "sandBurst", 3.1, 29);
     }
@@ -1430,6 +1584,63 @@ function releaseSand(s, c, e, land) {
 function extraTick(s, e) {
   const age = e.total - e.life,
     c = s.cats[e.owner];
+  if (e.type === "spiritFall") {
+    if (e.life === 1) {
+      for (const t of zoneTargets(s, e))
+        hit(c, t, {
+          ids: [6],
+          type: "spiritBlast",
+          slam: true,
+          damage:
+            (1.5 * slamDamage * builds[5].power * stab(5, [6])) /
+            builds[19].power,
+        });
+      addMagic(s, c, e, "spiritBloom", e, e.size, 43);
+      c.slamAt = s.t;
+    }
+    return;
+  }
+  if (e.type === "bladeVolley") {
+    if (
+      c.hp &&
+      age % 5 === 0 &&
+      !c.stun &&
+      !c.freeze &&
+      !c.rolling &&
+      c.captive == null &&
+      !c.sandHold
+    )
+      volleyShot(s, c, arenaSpell(c.skin, 1), e.angle);
+    return;
+  }
+  if (e.type === "blackBurn") {
+    const victim = s.cats[e.target];
+    if (!victim.hp) {
+      e.life = 1;
+      return;
+    }
+    if (age % 30 === 0) {
+      const beat = age / 30;
+      hurt(
+        victim,
+        Math.round((e.damage * beat) / 8) -
+          Math.round((e.damage * (beat - 1)) / 8),
+        c,
+      );
+    }
+    return;
+  }
+  if (e.type === "bladeSpin" || e.type === "palmSpin") {
+    const victim = s.cats[e.target];
+    if (!victim.hp) {
+      e.life = 1;
+      return;
+    }
+    e.x = victim.x;
+    e.y = victim.y;
+    if (age % 7 === 0) spinBeat(s, c, e, age / 7);
+    return;
+  }
   if (e.type === "volley") {
     if (
       c.hp &&
@@ -1632,12 +1843,17 @@ function beginStaffRush(s, c, ax, ay) {
   c.glide = 0;
   c.pouncing = false;
   c.staffTarget = target.seat;
-  c.staffLeft = Math.hypot(target.x - c.x, target.y - c.y);
+  c.staffLeft =
+    c.skin === 17 ? staffRange : Math.hypot(target.x - c.x, target.y - c.y);
   c.angle = Math.atan2(target.x - c.x, target.y - c.y);
   c.rushing = true;
   return true;
 }
 function staffRush(s, c) {
+  if (c.skin === 17) {
+    const mark = s.cats[c.staffTarget];
+    if (mark?.hp) c.angle = Math.atan2(mark.x - c.x, mark.y - c.y);
+  }
   const step = Math.min(0.88, Math.max(0, c.staffLeft - 0.95));
   const path = clearDistance(s, c, c.angle, step);
   c.x += Math.sin(c.angle) * path;
@@ -1683,6 +1899,16 @@ function special(s, c, i, ax, ay) {
   c.skill = 4;
   c.ultimate = seconds * 60;
   c.form = duration;
+  if (c.fixed && c.skin === 18) startKiBeam(c, true);
+  if (c.fixed && c.skin === 19) {
+    const point = aim(c.x, c.y, ax, ay, 1, s);
+    c.spirit = 300;
+    c.spiritStart = c.taken;
+    c.spiritLimit = Math.ceil(c.max * 0.25);
+    c.spiritX = point.x;
+    c.spiritY = point.y;
+    c.glide = c.push = 0;
+  }
   if (c.skin === 12) {
     c.hidden = 0;
     c.angle = Math.atan2(ax, ay);
@@ -1889,7 +2115,7 @@ function natureBeam(s, c, ax, ay) {
 // A committed approach. Aim is sampled once and the strike checks contact
 // only on landing, so a sidestep, roll or interruption can beat it.
 export const pounceRange = [
-  0, 0, 0, 0, 0, 9, 0, 11.5, 0, 10, 0, 0, 0, 0, 0, 8.5,
+  0, 0, 0, 0, 0, 9, 0, 11.5, 0, 10, 0, 0, 0, 0, 0, 8.5, 0, 0, 0, 0,
 ];
 function findPounce(s, c, ax, ay) {
   const reach = pounceRange[c.skin];
@@ -2623,6 +2849,77 @@ export const kits = [
       "Por 6 s, cause dano por segundo e lentidão em um raio de 4 m. Recupere metade do dano causado.",
     ],
   ],
+  [
+    [
+      1,
+      "Três kunais",
+      0.8,
+      10,
+      "Três lâminas em sequência. Interrompem brevemente e aplicam sangramento.",
+    ],
+    [
+      2,
+      "Bola de fogo",
+      6,
+      3,
+      "Grande esfera de fogo em linha reta. Explode e incendeia os rivais.",
+    ],
+    [
+      3,
+      "Chidori",
+      10,
+      10,
+      "Segure E por até 1 s. Avance com superarmadura até 12 m. Um choque derruba no lugar.",
+    ],
+  ],
+  [
+    [
+      1,
+      "Quatro shurikens",
+      0.85,
+      15,
+      "Quatro estrelas em rajada. Renovam o sangramento.",
+    ],
+    [
+      2,
+      "Fūma shuriken",
+      8,
+      15,
+      "Lâmina gigante que gira sobre o primeiro alvo. Seis golpes em área com hitstun e sangramento.",
+    ],
+    [
+      3,
+      "Rasengan",
+      11,
+      15,
+      "Segure E por até 1 s. Avance com superarmadura até 12 m. Seis impactos e um arremesso.",
+    ],
+  ],
+  ...[18, 19].map((id) => [
+    [
+      1,
+      id === 18 ? "Ki imperial" : "Ki solar",
+      0.85,
+      2,
+      "Cinco esferas rápidas. A mira é definida no primeiro disparo.",
+    ],
+    id === 18
+      ? [2, "Big Bang", 7, 2, "Uma esfera gigante que explode em área."]
+      : [
+          2,
+          "Kamehameha",
+          9,
+          2,
+          "Segure M2 durante a preparação e o feixe. Guie com o cursor. Soltar cancela.",
+        ],
+    [
+      3,
+      "Super Saiyajin",
+      22,
+      2,
+      "Por 7 s, +25% de movimento, +18% de dano e recargas duas vezes mais rápidas nos ataques.",
+    ],
+  ]),
 ].map((row) =>
   row.map(([code, name, seconds, icon, description]) => ({
     code,
@@ -2660,6 +2957,14 @@ export const skies = [
   ["cage", "Prisão do tempo", "Imobiliza um alvo por 2,2 s", 10],
   ["sandstorm", "Tempestade de areia", "Cega e desacelera", 11],
   ["yin", "Yin-Yang", "Lentidão e dreno de vida", 13],
+  ["chidori", "Chidori", "Segure para carregar e solte para atingir", 10],
+  ["rasengan", "Rasengan", "Segure para carregar e solte para arremessar", 11],
+  ...["Benedita", "Boku"].map(() => [
+    "golden",
+    "Super Saiyajin",
+    "Ascensão dourada",
+    22,
+  ]),
 ].map(([type, name, description, seconds], i) => ({
   type,
   name,
@@ -2672,6 +2977,38 @@ export const skies = [
   range: 17.5,
 }));
 export function arenaSpell(id, code) {
+  if (id >= 16) {
+    const index =
+      code === skyCode ? 2 : kits[id]?.findIndex((k) => k.code === code);
+    if (!(index >= 0)) return null;
+    if (id >= 18)
+      return {
+        ...kits[id][index],
+        code,
+        ids: [2],
+        basic: index === 0,
+        range: index === 2 ? 0 : 72,
+        type: ["ki", id === 18 ? "bigBang" : "kame", "golden"][index],
+        color: id === 18 ? "#ffdd6d" : "#68ebff",
+        damage: index === 0 ? 3 : index === 1 ? 29 : 0,
+      };
+    const fire = id === 16,
+      element = fire && index === 1 ? 3 : affinity[id];
+    return {
+      ...kits[id][index],
+      code,
+      ids: [element],
+      type: (fire
+        ? ["kunai", "fireball", "chidori"]
+        : ["shuriken", "fuma", "rasengan"])[index],
+      range: index === 2 ? 12 : 72,
+      basic: index === 0,
+      damage: (fire ? [4, 23, 42] : [3, 5, 39])[index],
+      color: (fire
+        ? ["#ff829b", "#ff7642", "#9abaff"]
+        : ["#79eadb", "#ffd274", "#62ecff"])[index],
+    };
+  }
   if (code === skyCode && id >= 12)
     return { ...arenaSpell(id, 3), ...skies[id] };
   if (code === skyCode) return skies[id];
@@ -2947,6 +3284,7 @@ export function selectTarget(
 }
 export function equip(state) {
   for (const c of state.cats) {
+    if (c.skin === 19 && !state.practice && !c.fixed) c.ultimate = 360;
     c.fixed = true;
     c.duelSupport =
       state.mode === 0 && !state.practice && builds[c.skin].role === "Support";
@@ -2976,14 +3314,23 @@ export function spell(skin, code) {
     has = (i) => ids.includes(i),
     unique = new Set(ids).size;
   const dominant = unique === 2 && n === 3 ? ids[1] : ids[0];
+  if (skin >= 16 && Math.abs(code) === 1)
+    return {
+      ids,
+      type: "orb",
+      name: kits[skin][0].name,
+      color: colors[dominant],
+      damage: 9,
+      range: 16,
+    };
   if (skin >= 12 && dominant >= 12)
     return {
       ids,
       name: kits[skin][0].name,
       type:
         n === 3 && unique === 1
-          ? ["garden", "sun", "crag", "garden"][skin - 12]
-          : ["orb", "beam", "orb", "orb"][skin - 12],
+          ? ["garden", "sun", "crag", "garden", "crag", "garden"][skin - 12]
+          : ["orb", "beam", "orb", "orb", "orb", "orb"][skin - 12],
       color: colors[dominant],
       damage: 9,
       range: 16,
@@ -3116,6 +3463,10 @@ export const finishers = [
   ["Fluxo", "Segure para disparar. Solte para recuperar energia. Não cura."],
   ["Maré seca", "O terceiro paredão de areia empurra mais longe."],
   ["Sino de jade", "O quinto golpe causa mais dano e empurra o alvo."],
+  ["Fio rubro", "Cada kunai renova o sangramento."],
+  ["Estrela", "As quatro lâminas seguem a mira inicial."],
+  ["Órbita", "Cinco pulsos de ki."],
+  ["Cometa", "Cinco pulsos de ki."],
 ];
 export const chainSize = (skin) => (skin === 15 ? 5 : 3);
 function advanceChain(c, t) {
@@ -3236,7 +3587,7 @@ function hit(c, t, p) {
   const scaled =
     (((damage *
       (t.exposed ? 1.2 : 1) *
-      stab(c.skin, p.ids) *
+      stab(p.type === "blackSun" ? 14 : c.skin, p.ids) *
       seasonBoost(c.season, p.ids) *
       (c.form && c.skin === 3 ? (c.fixed ? 1.1 : 1.45) : 1) *
       (c.weather & 1 && (has(7) || has(1) || has(0)) ? 1.25 : 1) *
@@ -3277,6 +3628,8 @@ function hit(c, t, p) {
                 ? "Vapor"
                 : null;
   damage += { Estilhaço: 14, Condução: 10, Labareda: 8 }[reaction] || 0;
+  if (c.goldTime && p.type !== "spiritBlast")
+    damage = percentDamage(c, t, damage, 118);
   if (c.fixed && damagePercent(c.skin) !== 100) {
     damage = percentDamage(
       c,
@@ -3299,6 +3652,7 @@ function hit(c, t, p) {
     damage -= blocked;
     if (!damage) return;
   }
+  if (p.type === "blackSun") return damage;
   if (reaction) {
     t.reaction = reaction;
     t.reactionTime = 40;
@@ -4062,6 +4416,33 @@ function launch(s, c, i, p, ax, ay, release = false) {
   c.glow = p.color;
   if (c.skin === 4 && (!c.fixed || !p.basic)) c.proc = 60;
   const scale = c.buff === 2 ? 1.25 : 1;
+  if (c.fixed && c.skin >= 18) {
+    if (p.type === "golden") {
+      c.goldTime = 420;
+      signal(c, "Ascensão");
+    } else if (p.type === "kame") {
+      startKiBeam(c, false);
+    } else {
+      volleyShot(s, c, p, c.angle);
+      if (p.basic)
+        addMagic(s, c, p, "bladeVolley", c, 0, 21, { angle: c.angle });
+    }
+    return;
+  }
+  if (c.fixed && c.skin >= 16) {
+    if (p.type === "chidori" || p.type === "rasengan") {
+      c.ninjaCharge = 1;
+      c.ninjaAimX = ax;
+      c.ninjaAimY = ay;
+    } else {
+      volleyShot(s, c, p, c.angle);
+      if (p.basic)
+        addMagic(s, c, p, "bladeVolley", c, 0, c.skin === 16 ? 12 : 17, {
+          angle: c.angle,
+        });
+    }
+    return;
+  }
   if (c.skin === 12) c.hidden = 0;
   if (
     ["flask", "bomb", "elixir", "warp", "cage", "sandstorm", "coffin"].includes(
@@ -4525,6 +4906,10 @@ function basicRhythm(c, t) {
   c.resetChain = t + primary.lock + (finish ? 0 : 45);
 }
 function cool(c, t) {
+  if (c.goldTime) {
+    c.goldTime--;
+    for (const slot of c.slots.slice(0, 2)) if (slot.lock > 1) slot.lock--;
+  }
   if (c.chain && t >= c.resetChain) {
     c.chain = 0;
     c.linkUntil = 0;
@@ -4786,7 +5171,7 @@ function stride(c, x, y) {
       0.58 *
         [
           0.26, 0.49, -0.18, 0.53, 0.35, -0.45, 0.18, 0.46, -0.32, -0.08, 0.09,
-          0.57, 0.29, -0.11, 0.12, 0.39,
+          0.57, 0.29, -0.11, 0.12, 0.39, 0.43, -0.24, 0.14, 0.23,
         ][c.skin] *
         (1 - 2 * phase)
     );
@@ -5126,7 +5511,7 @@ export function step(s, inputs) {
     if (!c.hp || !c.bleeds) continue;
     for (const [owner, wound] of Object.entries(c.bleeds)) {
       if (s.t === wound.next) {
-        hurt(c, 5, s.cats[owner]);
+        hurt(c, wound.damage ?? 5, s.cats[owner]);
         c.bleeds[owner] = { ...wound, next: s.t + 30 };
       }
       if (s.t >= wound.until) {
@@ -5312,6 +5697,18 @@ export function step(s, inputs) {
     if (c.dummy) return;
     if (c.yinStart && s.t - c.yinStart < 360) yinPulse(s, c);
     cool(c, s.t);
+    if (c.ninjaCharge || c.ninjaDash) {
+      ninjaMove(s, c, inputs[i]);
+      return;
+    }
+    if (c.spirit) {
+      gatherSpirit(s, c);
+      return;
+    }
+    if (c.kiBeam) {
+      kiChannel(s, c, inputs[i]);
+      return;
+    }
     if (c.rushing) {
       staffRush(s, c);
       return;
@@ -5454,6 +5851,7 @@ export function step(s, inputs) {
         (c.confuse ? -1 : 1) *
         (c.cuirassUntil >= s.t || c.tempo ? 1.3 : 1) *
         (c.mistUntil > s.t ? 1.3 : 1) *
+        (c.goldTime ? 1.25 : 1) *
         (c.hidden ? 1.35 : 1) *
         (c.fury ? 1.2 : c.haste ? 1.18 : 1) *
         (c.buff === 4 ? 1.25 : 1) *
@@ -5594,13 +5992,37 @@ export function step(s, inputs) {
       !c.armor &&
       !c.form
     ) {
-      if (c.fixed && c.skin === 15 && !beginStaffRush(s, c, ax, ay)) {
+      if (
+        c.fixed &&
+        [15, 17].includes(c.skin) &&
+        !beginStaffRush(s, c, ax, ay)
+      ) {
         signal(c, "Sem alvo");
         return;
       }
       if (c.fixed && [5, 9].includes(c.skin) && !startGrab(s, c, ax, ay)) {
         signal(c, "Sem alvo para agarrar");
         return;
+      }
+      if (c.fixed && c.skin === 16) {
+        const mark = selectTarget(s, c, { x: c.x + ax, y: c.y + ay }, 40);
+        if (mark.id == null) {
+          signal(c, "Sem alvo");
+          return;
+        }
+        volleyShot(
+          s,
+          c,
+          {
+            type: "blackSun",
+            color: "#b76aff",
+            ids: [14],
+            damage: meteorDamage(16),
+            slam: true,
+            target: mark.id,
+          },
+          c.angle,
+        );
       }
       special(s, c, i, ax, ay);
       if (c.fixed) {
@@ -5932,7 +6354,7 @@ export function step(s, inputs) {
       return true;
     }
     const speed = Math.hypot(p.dx, p.dy);
-    if (p.type === "missile" || p.homingWind) {
+    if (p.type === "blackSun" || p.type === "missile" || p.homingWind) {
       const target = s.cats[p.target];
       if (!target?.hp || target.hidden || target.team === s.cats[p.i].team)
         return false;
@@ -6241,11 +6663,33 @@ export function step(s, inputs) {
       effect(s, p, p, "spark", blast);
       if (p.basic) s.effects.at(-1).basicBlast = true;
       if (p.type === "fireball") effect(s, p, p, "detonate", blast, 22);
+      if (p.type === "bigBang") addMagic(s, c, p, "spiritBloom", p, blast, 26);
       if (p.type === "moon") effect(s, p, p, "moonburst", blast, 18);
       if (p.type === "orb") effect(s, p, p, "iceburst", blast, 22);
     } else {
       const before = target.hits;
-      hit(c, target, p);
+      if (p.type === "fuma") {
+        const spin = addMagic(s, c, p, "bladeSpin", target, 2.9, 36, {
+          target: target.seat,
+        });
+        spinBeat(s, c, spin, 0);
+      } else {
+        const burn = hit(c, target, p);
+        if (p.type === "blackSun" && burn > 0) {
+          addMagic(s, c, p, "blackBurn", target, 1, 241, {
+            target: target.seat,
+            damage: burn,
+          });
+          signal(target, "Chama negra");
+        }
+        if (
+          (p.type === "kunai" || p.type === "shuriken") &&
+          target.hits > before
+        ) {
+          wound(s, c, target);
+          if (p.type === "kunai") stagger(target, 5);
+        }
+      }
       if (p.type === "flask" && target.hits > before) mixHit(s, c, target, p);
       if (p.type === "snowball" && target.hits > before) {
         target.heavySlow = 150;
@@ -6320,6 +6764,13 @@ export function bot(s, i) {
     .filter((b) => b.team !== c.team && !b.hidden && b.hp)
     .sort((a, b) => dist(a) - dist(b))[0];
   if (!b) return idle;
+  if (c.kiBeam) return [0, 0, b.x - c.x, b.y - c.y, 0, -2];
+  if (c.spirit) return idle;
+  if (c.ninjaCharge)
+    return [0, 0, b.x - c.x, b.y - c.y, c.ninjaCharge < 44 ? 3 : 0];
+  // Nearby bots can try the damage check instead of fleeing a stationary caster.
+  const channel = s.cats.find((t) => t.hp && t.spirit && canMark(s, c, t, 17));
+  if (channel) b = channel;
   const role = builds[c.skin].role;
   const squad =
     s.mode === 4
@@ -6604,7 +7055,8 @@ export function bot(s, i) {
     (d < 16 || c.skin === 1 || c.skin === 4) &&
     (c.skin !== 5 || canMark(s, c, b, reachFor(5))) &&
     (c.skin !== 9 || (canMark(s, c, b, reachFor(9)) && grabbable(b))) &&
-    (c.skin !== 15 || (canMark(s, c, b, staffRange) && grabbable(b))) &&
+    (![15, 17].includes(c.skin) ||
+      (canMark(s, c, b, staffRange) && grabbable(b))) &&
     (c.skin !== 12 || d < 10) &&
     (c.skin !== 7 || (d < 10 && !blockedLane)) &&
     (!c.fixed || !c.cd) &&
@@ -6621,10 +7073,21 @@ export function bot(s, i) {
     canMark(s, c, b, reachFor(9))
   )
     return command(10);
+
   if (c.cd || c.freeze || c.stun || c.lift || c.dodge) return command();
   if (c.fixed && c.skin >= 12) {
     if (c.sandHold || c.sandCast || (c.skin === 12 && c.form)) return command();
     const ready = (n) => !c.slots[n].lock;
+    if (c.skin >= 18) {
+      if (ready(2) && d < 19) return command(3);
+      if (ready(1) && d < 20 && !blockedLane) return command(2);
+      return command(ready(0) && !blockedLane ? 1 : 0);
+    }
+    if (c.skin >= 16) {
+      if (ready(2) && d < 11 && !blockedLane) return command(3);
+      if (ready(1) && d < 19 && !blockedLane) return command(2);
+      return command(ready(0) && !blockedLane ? 1 : 0);
+    }
     if (c.skin === 15) {
       if (ready(1) && d < 9) return command(2);
       if (ready(2) && d < yinRange + bodyRadius) return command(3);
@@ -6927,4 +7390,214 @@ export class Rollback {
     this.frames.delete(t - 121);
     return true;
   }
+}
+
+export const shadowCuts = [11, 23, 34, 45, 56, 71];
+function volleyShot(s, c, p, angle) {
+  const speed = {
+    ki: 0.68,
+    bigBang: 0.47,
+    kunai: 0.64,
+    shuriken: 0.6,
+    fireball: 0.49,
+    fuma: 0.47,
+    blackSun: 0.53,
+  }[p.type];
+  s.shots.push({
+    ...p,
+    i: c.seat,
+    born: s.t,
+    x: c.x,
+    y: c.y,
+    dx: Math.sin(angle) * speed,
+    dy: Math.cos(angle) * speed,
+    remaining: 72,
+    life: Math.ceil(72 / speed),
+    size: p.type === "fireball" ? 1.23 : shotRadius(p.type),
+    ...(p.type === "fireball" && { blast: 3.6 }),
+    ...(p.type === "bigBang" && { blast: 4.1 }),
+  });
+}
+function wound(s, c, t) {
+  t.bleeds ??= {};
+  const old = t.bleeds[c.seat];
+  t.bleeds[c.seat] = {
+    last: s.t,
+    marks: 3,
+    next: old?.next || s.t + 30,
+    until: s.t + 90,
+    damage: 2,
+  };
+  if (!old?.next) t.bleed = (t.bleed || 0) + 1;
+}
+function spinBeat(s, c, e, beat) {
+  const blade = e.type === "bladeSpin";
+  for (const t of blade ? zoneTargets(s, e) : [s.cats[e.target]]) {
+    if (!t.hp || t.dodge) continue;
+    const before = t.hits;
+    hit(c, t, { type: e.type, ids: e.ids, damage: e.damage });
+    if (t.hits === before) continue;
+    if (blade) wound(s, c, t);
+    if (superArmor(t)) continue;
+    if (!blade && beat === 5)
+      displace(
+        { x: t.x - Math.sin(e.angle), y: t.y - Math.cos(e.angle) },
+        t,
+        24,
+        7,
+      );
+    else stagger(t, 9);
+  }
+}
+function ninjaMove(s, c, v) {
+  if (c.ninjaCharge) {
+    if (v[2] || v[3]) {
+      c.ninjaAimX = v[2];
+      c.ninjaAimY = v[3];
+      c.angle = Math.atan2(v[2], v[3]);
+    }
+    if (v?.[4] === 3 && c.ninjaCharge < 60) {
+      c.ninjaCharge++;
+      return;
+    }
+    const point = { x: c.x + c.ninjaAimX, y: c.y + c.ninjaAimY };
+    c.ninjaPower = c.ninjaCharge / 60;
+    c.ninjaCharge = 0;
+    c.ninjaSeat = selectTarget(
+      s,
+      c,
+      point,
+      12,
+      (t) => Math.hypot(t.x - c.x, t.y - c.y) <= 12,
+    ).id;
+    c.ninjaDash = 12;
+  }
+  const t = s.cats[c.ninjaSeat];
+  c.cd = c.recovery = 18;
+  if (
+    !canMark(s, c, t, 14) ||
+    Math.hypot(t.x - c.x, t.y - c.y) > c.ninjaDash + 0.001
+  ) {
+    c.ninjaDash = 0;
+    signal(c, "Fora de alcance");
+    return;
+  }
+  const d = Math.hypot(t.x - c.x, t.y - c.y);
+  c.angle = Math.atan2(t.x - c.x, t.y - c.y);
+  const stride = Math.min(0.94, Math.max(0, d - 1.2));
+  c.x += Math.sin(c.angle) * stride;
+  c.y += Math.cos(c.angle) * stride;
+  c.ninjaDash -= stride;
+  for (const tree of coverFor(s)) separate(c, tree);
+  resolveWalls(s, c);
+  if (Math.hypot(c.x - t.x, c.y - t.y) > 1.5) return;
+  c.ninjaDash = 0;
+  if (c.skin === 16) {
+    const before = t.hits;
+    hit(c, t, { type: "chidori", ids: [10], damage: 15 + 27 * c.ninjaPower });
+    if (t.hits > before) {
+      t.shockAt = s.t;
+      if (!superArmor(t)) {
+        stunTarget(t, 27);
+        t.knockdownAt = s.t;
+        t.push = t.glide = 0;
+      }
+    }
+  } else {
+    c.cd = c.recovery = 36;
+    const spin = addMagic(
+      s,
+      c,
+      { ids: [15], damage: 3 + 3.5 * c.ninjaPower, color: "#5dedff" },
+      "palmSpin",
+      t,
+      1.8,
+      36,
+      { target: t.seat, angle: c.angle },
+    );
+    spinBeat(s, c, spin, 0);
+  }
+}
+
+export const spiritRadius = 11;
+function gatherSpirit(s, c) {
+  if (c.taken - c.spiritStart >= c.spiritLimit) {
+    c.spirit = 0;
+    c.fizzleAt = s.t;
+    signal(c, "Carga rompida");
+    return;
+  }
+  if (--c.spirit) return;
+  addMagic(
+    s,
+    c,
+    { ids: [6], color: "#77f4ff" },
+    "spiritFall",
+    { x: c.spiritX, y: c.spiritY },
+    spiritRadius,
+    46,
+  );
+  c.cd = c.recovery = 42;
+}
+function startKiBeam(c, ultimate) {
+  c.beamPrep = ultimate ? 18 : c.goldTime ? 21 : 42;
+  c.kiBeam = c.beamDuration = c.beamPrep + (ultimate ? 180 : 90);
+  c.beamWidth = ultimate ? 2.8 : 1.55;
+  c.beamRange = 0;
+  c.glide = 0;
+}
+function kiChannel(s, c, v) {
+  const final = c.skin === 18;
+  if (
+    c.stun ||
+    c.freeze ||
+    c.lift ||
+    c.captive != null ||
+    c.sandHold ||
+    (!final && v[5] !== -2)
+  ) {
+    c.kiBeam = 0;
+    c.cd = c.recovery = 14;
+    return;
+  }
+  const age = c.beamDuration - c.kiBeam;
+  if (v[2] || v[3]) {
+    const turn = Math.atan2(v[2], v[3]) - c.angle;
+    const limit = age < c.beamPrep ? 0.19 : final ? 0.045 : 0.065;
+    c.angle += Math.max(
+      -limit,
+      Math.min(limit, Math.atan2(Math.sin(turn), Math.cos(turn))),
+    );
+  }
+  const pulse = age - c.beamPrep;
+  c.beamRange = clearDistance(s, c, c.angle, final ? 44 : 34);
+  if (pulse >= 0 && pulse % 9 === 0) {
+    const x = Math.sin(c.angle),
+      y = Math.cos(c.angle);
+    for (const t of s.cats) {
+      const dx = t.x - c.x,
+        dy = t.y - c.y,
+        front = dx * x + dy * y;
+      if (
+        t.team === c.team ||
+        !t.hp ||
+        front < 0 ||
+        front > c.beamRange ||
+        Math.abs(dx * y - dy * x) > c.beamWidth + bodyRadius
+      )
+        continue;
+      if (
+        clearDistance(s, c, Math.atan2(dx, dy), Math.hypot(dx, dy)) <
+        Math.hypot(dx, dy)
+      )
+        continue;
+      hit(c, t, {
+        ids: [2],
+        type: final ? "finalFlash" : "kame",
+        damage: final && pulse % 18 === 0 ? 4 : 5,
+        beam: true,
+      });
+    }
+  }
+  if (!--c.kiBeam) c.cd = c.recovery = 18;
 }

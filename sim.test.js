@@ -285,6 +285,10 @@ test("number keys resolve to the current mage and never accept legacy slots", ()
     "sun",
     "crag",
     "garden",
+    "crag",
+    "garden",
+    "sun",
+    "sun",
   ];
   for (const [i, b] of builds.entries()) {
     assert.equal(classes[i][3].length, 4);
@@ -353,7 +357,7 @@ test("expired uses, mixed casts and rollback of overheat", () => {
   assert.deepEqual(a.s, b.s);
 });
 import { footprint } from "./patterns.js";
-test("nine different triple footprints and nine distinct 123 recipes", () => {
+test("nine different triple footprints and ten distinct 123 recipes", () => {
   const pure = new Set(),
     mixed = new Set();
   for (let i = 0; i < builds.length; i++) {
@@ -362,7 +366,7 @@ test("nine different triple footprints and nine distinct 123 recipes", () => {
       pure.add(JSON.stringify(footprint(spell(i, k * 111).type, 18)));
   }
   assert.equal(pure.size, 9);
-  assert.equal(mixed.size, 9);
+  assert.equal(mixed.size, 10);
 });
 test("crown has an empty center and overlapping petals hit only once", () => {
   const s = practice(2);
@@ -1014,6 +1018,7 @@ test("every arena kit has three independent skills plus R", () => {
       const s = arenaDuel(i),
         c = s.cats[0];
       if (key === 0) s.cats[1].x = -1;
+      if (i === 19) c.ultimate = 0;
       step(s, [[0, 0, 6, 0, code, 1], idle]);
       assert.equal(c.slots[key].lock, ticks, i + " slot " + key);
       assert.ok(locked(c, code));
@@ -1024,7 +1029,14 @@ test("every arena kit has three independent skills plus R", () => {
         continue;
       }
       assert.equal(c.ultimate, 0);
-      while (c.grabbing != null || c.hookAt || c.sandCast) advanceDuel(s, 1);
+      while (
+        c.kiBeam ||
+        c.ninjaDash ||
+        c.grabbing != null ||
+        c.hookAt ||
+        c.sandCast
+      )
+        advanceDuel(s, 1);
       advanceDuel(s, c.cd - 1);
       if (i === 5 || i === 9) s.cats[1].x = 0;
       step(s, [[0, 0, 6, 0, 10], idle]);
@@ -1129,11 +1141,9 @@ const advanceDuel = (s, n) => {
 test("arena skills use the native school and M1 is repeatable without spending a second slot", () => {
   for (const [id, kit] of kits.entries()) {
     for (const move of kit) {
-      assert.equal(move.icon, affinity[id]);
-      assert.deepEqual(
-        [...new Set(arenaSpell(id, move.code).ids)],
-        [affinity[id]],
-      );
+      const school = id === 16 && move.code === 2 ? 3 : affinity[id];
+      assert.equal(move.icon, school);
+      assert.deepEqual([...new Set(arenaSpell(id, move.code).ids)], [school]);
     }
     assert.equal(arenaSpell(id, 222), null);
     const s = arenaDuel(id);
@@ -1539,7 +1549,9 @@ test("both E branches share a lock and Metal leaps", () => {
       c = s.cats[0];
     step(s, [[0, 0, 6, 0, skyCode], idle]);
     assert.equal(c.slots[2].lock, sky.ticks);
-    assert.ok(s.effects.some((e) => e.sky && e.type === sky.type));
+    if (id >= 18) assert.equal(c.goldTime, 420);
+    else if (id >= 16) assert.equal(c.ninjaCharge, 1);
+    else assert.ok(s.effects.some((e) => e.sky && e.type === sky.type));
     if (id === 9) assert.ok(c.leap);
     else assert.ok(!c.dodge && !c.glide && !c.shade);
     advanceDuel(s, 24);
@@ -1554,6 +1566,7 @@ test("both E branches share a lock and Metal leaps", () => {
 });
 test("all field edges match the first pulse within .01 units", () => {
   for (const [id, sky] of skies.entries()) {
+    if (id >= 16) continue; // Charged dashes have no ground field.
     for (const inside of [false, true]) {
       const s = arenaDuel(id),
         t = s.cats[1];
@@ -2644,7 +2657,10 @@ test("held M1 strings expose their real startup, recovery and impact in training
     assert.equal(s.startup, startup);
     assert.equal(
       s.recovery,
-      [27, 27, 0, 8, 27, 26, 27, 23, 27, 31, 20, 8, 0, 0, 27, 30][id],
+      [
+        27, 27, 0, 8, 27, 26, 27, 23, 27, 31, 20, 8, 0, 0, 27, 30, 27, 27, 27,
+        27,
+      ][id],
     );
     if (startup) {
       const n = t.hits;
@@ -2762,15 +2778,15 @@ test("late penultimate input and woven E converge through the third ice projecti
 });
 
 test("retired Chrono is absent from every bot draw and rejected in rooms, Sand keeps its ID", () => {
-  assert.equal(playable.length, 15);
+  assert.equal(playable.length, 19);
   assert.equal(classes[14][0], "Sand");
   assert.ok(validRoster([14, 0, 14, 1, 4, 2]));
-  for (const ids of [[0, 13], [13], [14, "13"], [14, , 1], [16], []])
+  for (const ids of [[0, 13], [13], [14, "13"], [14, , 1], [20], []])
     assert.equal(validRoster(ids), false);
   const draws = playable.map(
     (_, i) => botRoster(0, 14, () => (i + 0.5) / playable.length)[1],
   );
-  assert.deepEqual(draws, [...Array(13).keys(), 14, 15]);
+  assert.deepEqual(draws, [...Array(13).keys(), 14, 15, 16, 17, 18, 19]);
 });
 test("every local bot seat draws independently, including mirrors and allies", () => {
   for (const mode of [0, 1, 2, 3, 4]) {
@@ -3651,7 +3667,7 @@ test("Rollback replays a late aerial grab with exactly five hits", () => {
 });
 
 test("Opening M1 hitstun for all kits, including zero on guided and continuous hits", () => {
-  const opening = [6, 8, 0, 0, 0, 9, 0, 4, 5, 5, 0, 0, 0, 0, 6, 5];
+  const opening = [6, 8, 0, 0, 0, 9, 0, 4, 5, 5, 0, 0, 0, 0, 6, 5, 5, 0, 0, 0];
   for (const id of kits.keys()) {
     const s = arenaDuel(id),
       t = s.cats[1];
@@ -4331,5 +4347,219 @@ test("Belaflora landmarks leave both boulevards and all six arrivals clear", () 
     for (const q of cityCover)
       if (q !== p)
         assert.ok(Math.hypot(p.x - q.x, p.y - q.y) > p.size + q.size + 8);
+  }
+});
+
+test("special volleys emit 3/4/5/5 distinct projectiles and refresh a single wound", () => {
+  for (const [id, count] of [
+    [16, 3],
+    [17, 4],
+    [18, 5],
+    [19, 5],
+  ]) {
+    const s = arenaDuel(id),
+      t = s.cats[1];
+    fireSlot(s, 0);
+    advanceDuel(s, 30);
+    assert.equal(t.hits, count);
+    assert.equal(t.bleed || 0, id < 18 ? 1 : 0);
+    if (id < 18) {
+      advanceDuel(s, 100);
+      assert.equal(t.bleed, 0);
+      assert.equal(t.hits, count + 3);
+    }
+  }
+});
+test("fire jutsu ignites, Big Bang splashes, Fuma locks and cuts nearby enemies", () => {
+  for (const id of [16, 17, 18]) {
+    const s = equip(start(3, [id, 0, 1, 4]));
+    s.cats.forEach((c, i) => {
+      c.x = i ? 3 : -3;
+      c.y = [0, 0, -1, 1][i];
+    });
+    step(s, [[0, 0, 6, 0, 2], idle, idle, idle]);
+    for (let i = 0; i < 27; i++) step(s, [idle, idle, idle, idle]);
+    const [, t, ally, b] = s.cats;
+    assert.equal(ally.taken, 0);
+    assert.ok(b.taken && t.taken);
+    if (id === 16) assert.ok(t.burn);
+    if (id === 17) assert.ok(t.stun && t.bleed && t.hits >= 3);
+  }
+});
+test("ninja releases scale with charge, respect trees and dodge and stop after 12 metres", () => {
+  for (const id of [16, 17]) {
+    const damage = [];
+    for (const hold of [1, 30, 60]) {
+      const s = arenaDuel(id),
+        [c, t] = s.cats;
+      for (let i = 0; i < hold; i++) fireSlot(s, 2);
+      assert.ok(superArmor(c));
+      assert.equal(t.hits, 0);
+      advanceDuel(s, 8);
+      assert.ok(t.stun);
+      assert.ok(!superArmor(c));
+      advanceDuel(s, 65);
+      assert.equal(t.hits, id === 16 ? 1 : 6);
+      assert.ok(id === 16 ? t.x === 3 : t.x > 8);
+      damage.push(t.taken);
+    }
+    assert.ok(damage[0] < damage[1] && damage[1] < damage[2]);
+    for (const [x, y, d, dodge] of [
+      [-3, 0, 12.2, 0],
+      [9, 8, 6, 0],
+      [-3, 0, 6, 12],
+    ]) {
+      const s = arenaDuel(id),
+        [c, t] = s.cats;
+      c.x = x;
+      t.x = x + d;
+      t.y = c.y = y;
+      t.dodge = dodge;
+      fireSlot(s, 2);
+      advanceDuel(s, 50);
+      assert.equal(t.taken, 0);
+      assert.equal(c.x, x);
+    }
+  }
+});
+test("eight independent Amaterasu pulses match Duna and leave the caster free", () => {
+  const s = arenaDuel(16),
+    d = arenaDuel(14),
+    [c, t] = s.cats;
+  for (const g of [s, d]) step(g, [[0, 0, 6, 0, 10], idle]);
+  advanceDuel(s, 22);
+  assert.equal(t.taken, 0);
+  for (let i = 0; i < 12; i++) step(s, [[0, 1, 0, 1, 0], idle]);
+  assert.ok(c.y > 0);
+  assert.ok(!c.cd);
+  for (let i = 0; i < 224; i++) {
+    t.burn = 0;
+    step(s, [idle, idle]);
+  }
+  advanceDuel(d, 265);
+  assert.equal(t.hits, 8);
+  assert.equal(t.taken, d.cats[1].taken);
+});
+test("Batuto launches, strikes with four shadows and lands after the kick", () => {
+  const s = arenaDuel(17),
+    [c, t] = s.cats;
+  step(s, [[0, 0, 6, 0, 10], idle]);
+  advanceDuel(s, 35);
+  assert.ok(c.shadowAir && t.shadowAir && t.captive === 0 && superArmor(c));
+  advanceDuel(s, 63);
+  assert.equal(t.hits, 6);
+  assert.equal(t.captive, null);
+  assert.ok(t.stun);
+});
+test("solar form accelerates attacks, increases damage and mobility without accelerating its own timer", () => {
+  for (const id of [18, 19]) {
+    const s = arenaDuel(id),
+      base = arenaDuel(id);
+    fireSlot(s, 2);
+    advanceDuel(s, s.cats[0].cd);
+    for (const g of [base, s]) {
+      fireSlot(g, 0);
+      advanceDuel(g, 22);
+      for (let i = 0; i < 6; i++) step(g, [[0, 1, 0, 0, 0], idle]);
+    }
+    const c = s.cats[0],
+      b = base.cats[0];
+    assert.ok(c.y > b.y);
+    assert.ok(c.dealt > b.dealt);
+    assert.ok(c.slots[0].lock < b.slots[0].lock);
+    assert.equal(c.slots[2].lock, 1320 - s.t + 1);
+  }
+});
+test("Kamehameha needs continuous hold, fires earlier in gold and Final Flash can turn", () => {
+  for (const gold of [0, 300]) {
+    const s = arenaDuel(19),
+      [c, t] = s.cats;
+    c.goldTime = gold;
+    fireSlot(s, 1);
+    const hold = () => step(s, [[0, 0, 6, 0, 0, -2], idle]);
+    for (let i = 0; i < (gold ? 21 : 42); i++) hold();
+    assert.equal(t.taken, 0);
+    hold();
+    assert.equal(t.hits, 1);
+    advanceDuel(s, 35);
+    assert.equal(t.hits, 1);
+    assert.equal(c.kiBeam, 0);
+  }
+  const s = arenaDuel(18),
+    [c, t] = s.cats;
+  step(s, [[0, 0, 0, 6, 10], idle]);
+  advanceDuel(s, 25);
+  assert.equal(t.taken, 0);
+  for (let i = 0; i < 180; i++) step(s, [[0, 0, 6, 0, 0], idle]);
+  assert.ok(t.hits > 10);
+  assert.equal(c.kiBeam, 0);
+});
+test("Boku starts gated, charge breaks at 25% and completed sphere hits both enemies only", () => {
+  for (const broken of [false, true]) {
+    const s = equip(start(3, [19, 1, 4, 1])),
+      [c, t, ally, b] = s.cats;
+    assert.equal(c.ultimate, 360);
+    c.ultimate = 0;
+    s.cats.forEach((a, i) => {
+      a.x = i ? 3 : -3;
+      a.y = [0, 0, 2, -2][i];
+    });
+    step(s, [[0, 0, 6, 0, 10], idle, idle, idle]);
+    assert.ok(superArmor(c));
+    c.taken = broken ? 65 : 64;
+    for (let i = 0; i < 299; i++) step(s, [[0, 1, 1, 0, 1], idle, idle, idle]);
+    assert.equal(t.taken, 0);
+    if (!broken) {
+      assert.equal(c.spirit, 1);
+      assert.equal(c.y, 0);
+    }
+    for (let i = 0; i < 55; i++) step(s, [idle, idle, idle, idle]);
+    assert.equal(ally.taken, 0);
+    assert.equal(t.taken, b.taken);
+    if (broken) assert.equal(t.taken, 0);
+    else {
+      const d = arenaDuel(5);
+      d.cats[1].x = 0;
+      step(d, [[0, 0, 3, 0, 10], idle]);
+      advanceDuel(d, 60);
+      assert.ok(Math.abs(t.taken - 1.5 * d.cats[1].taken) <= 1);
+    }
+  }
+});
+test("delayed ninja releases, shadow grabs, beams and spirit channels converge", () => {
+  for (const [id, code] of [
+    [16, 3],
+    [17, 3],
+    [16, 10],
+    [17, 10],
+    [18, 10],
+    [19, 2],
+    [19, 10],
+  ]) {
+    const create = () => {
+      const s = arenaDuel(id);
+      s.cats[0].ultimate = 0;
+      return new Rollback(s, [0, 1]);
+    };
+    const a = create(),
+      b = create();
+    const input = (t) => [
+      0,
+      0,
+      6,
+      0,
+      !t || (code === 3 && t < 39) ? code : 0,
+      code === 2 ? -2 : 0,
+    ];
+    for (let t = 0; t < 360; t++) {
+      a.put(t, 0, input(t));
+      b.put(t, 1, idle);
+      a.put(t, 1, idle);
+      if (t >= 6) b.put(t - 6, 0, input(t - 6));
+      a.advance();
+      b.advance();
+    }
+    for (let i = 354; i < 360; i++) b.put(i, 0, input(i));
+    assert.deepEqual(a.s, b.s);
   }
 });

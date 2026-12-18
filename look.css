@@ -1641,7 +1641,7 @@ main {
 #shuffle svg {transition:transform .25s}
 #lobby :is(#shuffle,#prevCat,#nextCat):disabled {opacity:.45;cursor:default}
 #lobby #skins {
-  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;
   margin:13px 0;align-items:stretch
 }
 #lobby #skins button {
@@ -1815,3 +1815,8 @@ body.belaflora {
   background:linear-gradient(#163e4b82,#17355095),url("/belaflora.webp") 50% 45.6% / 177% 171%;
 }
 #hud.detailed #radar.city { width:clamp(135px,15vw,204px) }
+#roles button[data-role="Especiais"]{color:#ffdb8f;flex:1.35}
+#lobby #skins button[data-special]{border-color:#edbd7594;background:linear-gradient(145deg,#523e58,#203e50 65%,#755339)}
+#lobby #skins button[data-special].on{border-color:#ffda8f;box-shadow:0 0 0 2px #ffc973,0 0 18px #ffd77d70}
+#lobby #skins:has([data-special]:not([hidden])):not(:has(button:not([data-special]):not([hidden]))){grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(min-width:950px){#lobby #roles button{font-size:11px}}
