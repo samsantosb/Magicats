@@ -4565,10 +4565,10 @@ test("delayed ninja releases, shadow grabs, beams and spirit channels converge",
   }
 });
 
-test("Saruske's M2 has triple radius, hits at its edge and respects tree cover", () => {
+test("Saruske's M2 travels slowly, hits at its edge and respects tree cover", () => {
   for (const [x, y, dx, dy, hit] of [
-    [-6, 0, 12, 4.18, true],
-    [-6, 0, 12, 4.2, false],
+    [-6, 0, 12, 2.84, true],
+    [-6, 0, 12, 2.86, false],
     [8, 8, 7, 0, false],
   ]) {
     const s = arenaDuel(16),
@@ -4578,8 +4578,10 @@ test("Saruske's M2 has triple radius, hits at its edge and respects tree cover",
     t.x = x + dx;
     t.y = y + dy;
     fireSlot(s, 1, 12, 0);
-    assert.equal(s.shots[0].size, 1.23 * 3);
-    advanceDuel(s, 34);
+    assert.equal(s.shots[0].size, 2.35);
+    assert.equal(s.shots[0].blast, 3);
+    assert.equal(s.shots[0].dx, 0.34);
+    advanceDuel(s, 41);
     assert.equal(t.taken > 0, hit);
   }
   const s = arenaDuel(1);
@@ -4598,6 +4600,7 @@ test("Saruske's wake remains after flight and burns only enemies crossing it", (
     while (n-- > 0) step(s, [idle, idle, idle, idle]);
   };
   step(s, [[0, 0, 12, 0, 2], idle, idle, idle]);
+  const first = s.effects.find((e) => e.type === "cinderPath");
   wait(35);
   t.y = 0;
   ally.y = 0.8;
@@ -4606,13 +4609,23 @@ test("Saruske's wake remains after flight and burns only enemies crossing it", (
   assert.ok(t.burn);
   assert.equal(ally.burn, 0);
   t.y = 5;
-  wait(49);
+  wait(36);
+  assert.equal(first.life, 1);
+  assert.ok(s.effects.includes(first));
+  wait(1);
+  assert.ok(!s.effects.includes(first));
+  wait(12);
   assert.equal(t.taken, 2);
   assert.equal(c.dealt, 2);
   wait(80);
   b.y = 0;
   wait(6);
-  assert.ok(!b.burn && !s.effects.some((e) => e.type === "cinderPath"));
+  assert.ok(!b.burn);
+  assert.equal(s.shots.length, 0);
+  const remaining = s.effects.filter((e) => e.type === "cinderPath");
+  assert.ok(remaining.every((e) => e.x > 20));
+  wait(76);
+  assert.ok(!s.effects.some((e) => e.type === "cinderPath"));
 });
 test("Genki Dama tripled area matches the new visible boundary", () => {
   const r = 11 * Math.sqrt(3);

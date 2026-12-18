@@ -512,120 +512,204 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
     grad.addColorStop(1, tint + "00");
     oval(0, 0, r, r, grad);
   }
+  // Pin each curl to the ground. Its tip drifts, while the base stays on the burn zone.
   function solarEmber(r, seed) {
+    const wave = sin(seed + now * 0.14),
+      bend = 0.42 * wave;
     g.save();
-    g.scale(r, r);
-    const bend = 0.3 * sin(seed + now * 0.19);
-    for (const [col, f] of [
-      ["#df3722", 1],
-      ["#ff9224", 0.77],
-      ["#fff396", 0.46],
-    ]) {
-      g.beginPath();
-      g.moveTo(-0.48 * f, 0.08);
-      g.bezierCurveTo(
-        -0.98 * f,
-        -0.64 * f,
-        0.08 * f,
-        -0.75 * f,
-        bend,
-        -1.7 * f,
-      );
-      g.bezierCurveTo(0.77 * f, -0.9 * f, 1.12 * f, 0.6 * f, -0.48 * f, 0.08);
-      g.fillStyle = col;
-      g.fill();
-    }
+    g.scale(r, r * (1 + 0.12 * sin(1.6 * seed + now * 0.2)));
+    g.beginPath();
+    g.moveTo(-0.62, 0.07);
+    g.bezierCurveTo(-1, -0.42, -0.22, -0.81, -0.57, -1.25);
+    g.quadraticCurveTo(-0.24, -1.15, -0.28, -0.75);
+    g.bezierCurveTo(0.39, -1.28, bend - 0.64, -1.65, bend + 0.26, -2.06);
+    g.bezierCurveTo(bend - 0.15, -1.4, 0.72, -1.02, 0.44, -0.49);
+    g.quadraticCurveTo(0.79, -0.74, 0.73, -1.12);
+    g.bezierCurveTo(1.24, -0.35, 0.45, 0.4, -0.62, 0.07);
+    g.fillStyle = "#ca4023";
+    g.fill();
+    g.beginPath();
+    g.moveTo(-0.56, 0.06);
+    g.bezierCurveTo(-0.85, -0.45, -0.15, -0.48, -0.33, -0.96);
+    g.quadraticCurveTo(-0.09, -0.8, -0.1, -0.58);
+    g.bezierCurveTo(0.42, -0.87, bend - 0.32, -1.34, bend + 0.15, -1.76);
+    g.bezierCurveTo(bend + 0.02, -1.16, 0.67, -0.67, 0.34, -0.24);
+    g.quadraticCurveTo(0.64, -0.38, 0.71, -0.67);
+    g.quadraticCurveTo(0.66, 0.36, -0.56, 0.06);
+    g.fillStyle = "#ff8a28";
+    g.fill();
+    g.beginPath();
+    g.moveTo(-0.52, 0.04);
+    g.bezierCurveTo(-0.15, -0.29, 0.22, -0.21, 0.08 + bend * 0.44, -0.97);
+    g.bezierCurveTo(0.69, -0.36, 0.26, 0.3, -0.52, 0.04);
+    g.fillStyle = "#ffdf68";
+    g.fill();
+    oval(0.02, -0.09, 0.23, 0.073, "#fff7bd", 0, -0.45);
     g.restore();
   }
+
+  // Join neighboring scorch marks along the actual path, including diagonal shots.
+  const wakes = new Map();
   for (const e of s.effects) {
     if (e.type !== "cinderPath") continue;
-    const f = e.life / e.total;
-    local(...screen(e.x, e.y), () => {
-      g.globalAlpha *= Math.min(1, f * 4);
-      g.save();
+    if (!wakes.has(e.owner)) wakes.set(e.owner, []);
+    wakes.get(e.owner).push(e);
+  }
+  for (const path of wakes.values()) {
+    const start = path[0],
+      end = path.at(-1);
+    const length = Math.hypot(end.x - start.x, end.y - start.y);
+    local(...screen(start.x, start.y), () => {
       g.scale(1, sy);
-      g.rotate(e.angle);
-      line(
-        [
-          [-0.77, 0],
-          [0.77, 0],
-        ],
-        "#9d322e70",
-        e.size * 1.85,
-      );
-      line(
-        [
-          [-0.8, 0],
-          [0.8, 0],
-        ],
-        "#ff641dc9",
-        0.92,
-      );
-      line(
-        [
-          [-0.81, 0],
-          [-0.3, 0.13 * sin(now * 0.19 + e.x)],
-          [0.81, 0],
-        ],
-        "#ffd350da",
-        0.32,
-      );
-      g.restore();
-      halo(1.35, "#ff6c19");
-      for (let j = 0; j < 3; j++) {
-        const a = e.angle + j * 2.12 + e.x * 2.15 + e.y * 1.95,
-          h = (now * 0.037 + j * 0.31 + e.x * 0.12 + 100) % 1;
-        g.save();
-        g.translate(0.63 * cos(a), 0.47 * sin(a));
-        solarEmber((0.29 + 0.52 * h) * (0.48 + f * 0.65), e.x + j + e.y);
-        oval(0.25 * sin(a + now * 0.14), -1.67 * h, 0.043, 0.101, "#fff399");
-        g.restore();
-      }
+      g.rotate(start.angle);
+      const fade = Math.min(1, end.life / 19);
+      const strip = (w, color, shift) => {
+        g.beginPath();
+        for (const sign of [-1, 1]) {
+          for (let i = 0; i <= path.length * 4; i++) {
+            const k = (sign < 0 ? i : path.length * 4 - i) / (path.length * 4),
+              x = k * (length + 1.6) - 0.8,
+              seed =
+                start.x * cos(start.angle) + start.y * sin(start.angle) + x,
+              strength = Math.min(
+                1,
+                (start.life + k * (end.life - start.life)) / 24,
+              ),
+              edge = Math.sqrt(
+                Math.min(1, (x + 0.8) * 1.32, (length + 0.8 - x) * 1.32),
+              ),
+              curl =
+                0.13 * sin(seed * 2.3 + now * 0.098) +
+                0.09 * sin(seed * 4.3 - now * 0.12 + shift),
+              half =
+                w * (0.89 + 0.11 * sin(seed * 5.3 + sign * 2 + now * 0.081));
+            g.lineTo(x, edge * (curl + sign * half * strength));
+          }
+        }
+        g.closePath();
+        g.fillStyle = color;
+        g.fill();
+      };
+      g.globalAlpha *= fade;
+      strip(1.1, "#5723328c", 0.4);
+      strip(0.94, "#b23b20", 0.6);
+      strip(0.74, "#f56620", 0.8);
+      strip(0.46, "#ffb533", 1.4);
+      strip(0.19, "#fff0a1", 2.2);
     });
+    for (const e of path) {
+      const age = e.total - e.life + sub,
+        heat = 1 - age / e.total,
+        seed = e.x * 5.03 + e.y * 3.74 + e.owner;
+      const sway = 0.48 * sin(seed * 3.2);
+      local(
+        ...screen(e.x - sway * sin(e.angle), e.y + sway * cos(e.angle)),
+        () => {
+          g.globalAlpha *= Math.min(1, heat * 5);
+          const size = 0.42 + heat * 0.36 + 0.17 * sin(seed + now * 0.109);
+          halo(size * 1.65, "#ff9323");
+          g.save();
+          g.rotate(-0.35 * cos(e.angle) + 0.12 * sin(seed));
+          solarEmber(size, seed);
+          g.restore();
+          for (let k = 0; k < 2; k++) {
+            const f = (age * 0.027 + k * 0.43 + Math.abs(seed)) % 1;
+            const x = 0.49 * cos(seed + k) + f * 0.33 * sin(now * 0.077 + seed);
+            oval(
+              x,
+              -0.36 - f * 1.98,
+              0.059 * (1 - f),
+              0.171 * (1 - f),
+              k ? milk : "#ffab37",
+              0,
+              0.62 * sin(seed + now * 0.09),
+            );
+          }
+        },
+      );
+    }
   }
   for (const p of s.shots) {
     if (!p.inferno) continue;
-    local(...screen(p.x, p.y, 0.76), () => {
-      const r = p.size;
+    local(...screen(p.x, p.y, 0.74), () => {
       g.scale(1, sy);
       g.rotate(Math.atan2(p.dy, p.dx));
-      g.scale(r, r);
-      halo(1.46, "#ff6227");
-      g.save();
-      g.rotate(-PI / 2);
-      for (let j = -3; j <= 3; j++) {
+      g.scale(p.size, p.size);
+      halo(1.42, "#ff762f");
+      // Three tapered streamers peel back from the leading edge.
+      for (const side of [-1, 1]) {
         g.save();
-        g.translate(j * 0.231, 0.15);
-        solarEmber(0.94 + 0.14 * sin(now * 0.27 + j) - 0.12 * Math.abs(j), j);
+        g.scale(1, side);
+        const flick = 0.15 * sin(now * 0.19 + side * 3);
+        for (const [col, k] of [
+          ["#b72c26", 1],
+          ["#ff6c20", 0.89],
+          ["#ffcf44", 0.68],
+        ]) {
+          g.beginPath();
+          g.moveTo(0.42, 0.8 * k);
+          g.bezierCurveTo(
+            -0.46,
+            1.24 * k,
+            -0.85,
+            0.39 * k,
+            -1.76 * k,
+            (0.76 + flick) * k,
+          );
+          g.quadraticCurveTo(-1.49 * k, 0.34 * k, -0.94, 0.44 * k);
+          g.bezierCurveTo(-1.46, 0.18, -1.81 * k, 0.48, -2.39 * k, flick);
+          g.quadraticCurveTo(-1.47 * k, -0.24, 0.18, 0);
+          g.fillStyle = col;
+          g.fill();
+        }
         g.restore();
       }
-      g.restore();
-      const core = g.createRadialGradient(0.31, -0.22, 0.04, 0, 0, 1);
-      for (const [stop, col] of [
-        [0, "#fffdee"],
-        [0.33, "#fff68d"],
-        [0.68, "#ffad27"],
-        [0.94, "#f0491c"],
-        [1, "#9d231c"],
-      ])
-        core.addColorStop(stop, col);
-      oval(0, 0, 1, 1, core);
-      for (let j = 0; j < 8; j++) {
-        const a = j * 2.4 + now * 0.08;
-        oval(
-          0.03,
-          0,
-          0.98 - 0.08 * (j % 4),
-          0.94 - 0.083 * (j % 4),
-          j % 2 ? "#ffee65" : "#fffbd6",
-          0.042,
-          a,
-          0,
-          0.91 + 0.4 * sin(a),
-        );
-        oval(0.1, 0, 0.77, 0.29, "#fff6ad9c", 0.032, a * 0.7, a, a + 1.3);
+      const phase = now * 0.085;
+      for (const [r, tint] of [
+        [0.996, "#ae2d22"],
+        [0.946, "#fa6421"],
+        [0.81, "#ffb32e"],
+        [0.61, "#ffdf5b"],
+      ]) {
+        g.beginPath();
+        for (let j = 0; j < 64; j++) {
+          const a = (j * tau) / 64;
+          const d =
+            r *
+            (1 +
+              0.041 * sin(4 * a + phase + r * 9) +
+              0.029 * cos(7 * a - phase * 1.3));
+          g.lineTo((1 - r) * 0.32 + d * cos(a), d * sin(a));
+        }
+        g.closePath();
+        g.fillStyle = tint;
+        g.fill();
       }
-      oval(0, 0, 1, 1, "#ffeeb9", 0.022);
+      for (let j = 0; j < 3; j++) {
+        g.save();
+        g.rotate(phase + (j * tau) / 3);
+        g.beginPath();
+        g.moveTo(-0.94, 0);
+        g.bezierCurveTo(-0.72, -0.91, 0.54, -0.76, 0.34, 0.01);
+        g.bezierCurveTo(0.1, -0.48, -0.49, -0.52, -0.94, 0);
+        g.fillStyle = j === 1 ? "#fff4a8" : "#fffad2";
+        g.fill();
+        oval(-0.58, -0.55, 0.21, 0.037, "#fffbcc", 0, -0.59);
+        g.restore();
+      }
+      oval(0.05, 0, 0.32, 0.31, "#fffde3");
+      for (let j = 0; j < 11; j++) {
+        const f = (now * 0.03 + j * 0.618) % 1;
+        oval(
+          0.41 - f * 2.8,
+          (j % 2 ? 1 : -1) * (0.93 + 0.22 * sin(j + phase) + 0.17 * f),
+          0.11 * (1 - f),
+          0.044 * (1 - f),
+          j % 2 ? milk : honey,
+          0,
+          0.35 * sin(j),
+        );
+      }
     });
   }
   function flame(r) {

@@ -2881,7 +2881,7 @@ export const kits = [
       "Bola de fogo",
       6,
       3,
-      "Esfera gigante que explode ao contato. O rastro permanece por 1,25 s e queima quem cruzar.",
+      "Esfera lenta que explode ao contato. O rastro permanece por 1,25 s e queima quem cruzar.",
     ],
     [
       3,
@@ -3017,7 +3017,7 @@ export function arenaSpell(id, code) {
       ...kits[id][index],
       code,
       ids: [element],
-      ...(fire && index === 1 && { inferno: true, size: 1.23 * 3 }),
+      ...(fire && index === 1 && { inferno: true, size: 2.35 }),
       type: (fire
         ? ["kunai", "fireball", "chidori"]
         : ["shuriken", "fuma", "rasengan"])[index],
@@ -7439,7 +7439,7 @@ function volleyShot(s, c, p, angle) {
     bigBang: 0.47,
     kunai: 0.64,
     shuriken: 0.6,
-    fireball: 0.49,
+    fireball: 0.34,
     fuma: 0.47,
     blackSun: 0.53,
   }[p.type];
