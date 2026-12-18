@@ -134,7 +134,7 @@ export function firstContact(cats, team, p, s) {
       bodyRadius + (p.size ?? shotRadius(p.type)),
     );
     if (hit <= distance) {
-      if (s && (p.inferno || p.type === "snowball")) {
+      if (s && (p.inferno || p.type === "snowball" || p.type === "fuma")) {
         const dx = t.x - p.x,
           dy = t.y - p.y,
           d = Math.hypot(dx, dy);

@@ -2909,7 +2909,7 @@ export const kits = [
       "Fūma shuriken",
       8,
       15,
-      "Lâmina gigante que gira sobre o primeiro alvo. Seis golpes em área com hitstun e sangramento.",
+      "Persegue o inimigo visível mais próximo do cursor, mesmo após uma rolagem. Ao atingir, gira sobre ele e aplica seis cortes em área com hitstun e sangramento.",
     ],
     [
       3,
@@ -3030,7 +3030,8 @@ export function arenaSpell(id, code) {
       ...(fire && index === 1 && { inferno: true, size: 2.35 }),
       type: (fire
         ? ["kunai", "fireball", "chidori"]
-        : ["shuriken", "fuma", "rasengan"])[index],
+        : ["shuriken", "mark", "rasengan"])[index],
+      ...(!fire && index === 1 && { homingShot: "fuma" }),
       range: index === 2 ? ninjaRange : 72,
       basic: index === 0,
       damage: (fire ? [4, 23, 42] : [3, 5, 39])[index],
@@ -6270,10 +6271,17 @@ export function step(s, inputs) {
           primed: c.skin === 1 && !!t.burn,
           release: c.channelEnd,
         });
-      } else if (magic.homingWind) {
+      } else if (magic.homingWind || magic.homingShot) {
         const t = s.cats[target];
         c.angle = Math.atan2(t.x - c.x, t.y - c.y);
-        launch(s, c, i, { ...magic, type: "gustshot", target }, ax, ay);
+        launch(
+          s,
+          c,
+          i,
+          { ...magic, type: magic.homingShot ?? "gustshot", target },
+          ax,
+          ay,
+        );
       } else if (magic.type === "mark") {
         const t = s.cats[target];
         c.angle = Math.atan2(t.x - c.x, t.y - c.y);
@@ -6439,11 +6447,16 @@ export function step(s, inputs) {
       return true;
     }
     const speed = Math.hypot(p.dx, p.dy);
-    if (p.type === "blackSun" || p.type === "missile" || p.homingWind) {
+    if (
+      p.type === "blackSun" ||
+      p.type === "missile" ||
+      p.homingWind ||
+      p.homingShot
+    ) {
       const target = s.cats[p.target];
       if (!target?.hp || target.hidden || target.team === s.cats[p.i].team)
         return false;
-      if (target.dodge) {
+      if (target.dodge && p.type !== "fuma") {
         impact(target, "evade", 0, s.cats[p.i]);
         if (target.rolling && Math.hypot(target.x - p.x, target.y - p.y) < 3)
           perfect(target);
@@ -6676,7 +6689,13 @@ export function step(s, inputs) {
       }
       return false;
     }
-    const contact = firstContact(s.cats, c.team, p, s);
+    // The blade attaches only to the locked rival. Nearby enemies take the spin damage.
+    const contact = firstContact(
+      p.type === "fuma" ? [s.cats[p.target]] : s.cats,
+      c.team,
+      p,
+      s,
+    );
     // The roll's starting position is the silhouette the missile would have hit.
     for (const t of s.cats) {
       if (
@@ -6928,7 +6947,7 @@ export function bot(s, i) {
     if (
       c.fixed &&
       (([3, 4, 11].includes(c.skin) && key === kits[c.skin][0].code) ||
-        ([1, 8, 11].includes(c.skin) && key === kits[c.skin][1].code))
+        ([1, 8, 11, 17].includes(c.skin) && key === kits[c.skin][1].code))
     ) {
       // Bots use a fixed 16:9 view. Human inputs carry the selected seat, never a client camera.
       if (

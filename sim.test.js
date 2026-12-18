@@ -4390,7 +4390,7 @@ test("fire jutsu ignites, Big Bang splashes, Fuma locks and cuts nearby enemies"
       c.x = i ? 3 : -3;
       c.y = [0, 0, -1, 1][i];
     });
-    step(s, [[0, 0, 6, 0, 2], idle, idle, idle]);
+    step(s, [[0, 0, 6, 0, 2, 1], idle, idle, idle]);
     for (let i = 0; i < 27; i++) step(s, [idle, idle, idle, idle]);
     const [, t, ally, b] = s.cats;
     assert.equal(ally.taken, 0);
@@ -4870,4 +4870,27 @@ test("Ninjas route around a tree when their locked target changes direction", ()
     assert.equal(b.hits, id === 16 ? 1 : 6);
     assert.equal(a.ninjaDash, 0);
   }
+});
+test("Fuma follows the chosen seat through a turn and a roll without attaching to a closer enemy", () => {
+  const s = equip(start(3, [17, 1, 9, 4]));
+  const [c, near, ally, t] = s.cats;
+  s.cats.forEach((p, i) =>
+    Object.assign(p, { x: [-9, -6, 0, 7][i], y: i === 2 ? -5 : 0 }),
+  );
+  step(s, [[0, 0, 16, 0, 2, 3], idle, idle, idle]);
+  assert.equal(s.shots[0].target, 3);
+  for (let j = 0; j < 100; j++)
+    step(s, [idle, idle, idle, j === 10 ? [0, 1, 0, 1, rollCode] : idle]);
+  assert.ok(t.y > 5);
+  assert.equal(near.taken, 0);
+  assert.equal(ally.taken, 0);
+  assert.ok(t.hits >= 6 && t.bleed);
+});
+test("Fuma requires a visible enemy and never spends cooldown on an invalid target", () => {
+  const s = arenaDuel(17),
+    [c, t] = s.cats;
+  c.y = t.y = 16;
+  fireSlot(s, 1);
+  assert.equal(c.slots[1].lock, 0);
+  assert.equal(s.shots.length, 0);
 });

@@ -1532,8 +1532,8 @@ function spellTarget() {
   const s = game.s,
     u = screen(1, 0)[0] - screen(0, 0)[0];
   const skill = spell(skin, activeSkill().code);
-  if (skin >= 12 && !skill.basic && !s.cats[me].kiBeam) return ground;
   if (skill.type === "mark") return cursorTarget(skill.range, skill.hook);
+  if (skin >= 12 && !skill.basic && !s.cats[me].kiBeam) return ground;
   if (skill.type === "snowball") return cursorTarget();
   let best = 1,
     point = ground;
