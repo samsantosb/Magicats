@@ -4419,7 +4419,7 @@ test("ninja releases scale with charge, respect trees and dodge and respect indi
     }
     assert.ok(damage[0] < damage[1] && damage[1] < damage[2]);
     for (const [x, y, d, dodge] of [
-      [-3, 0, id === 16 ? 16.2 : 12.2, 0],
+      [-3, 0, 22.2, 0],
       [9, 8, 6, 0],
       [-3, 0, 6, 12],
     ]) {
@@ -4720,16 +4720,16 @@ test("golden ki concentrates the old boosted five shots into four even when the 
     }
 });
 
-test("Chidori connects at 16 m and Rasengan keeps its 12 m reach", () => {
+test("Both ninja attacks connect at the full 22 m acquisition range", () => {
   for (const id of [16, 17]) {
     const s = arenaDuel(id),
       [a, b] = s.cats;
-    const range = id === 16 ? 16 : 12;
+    const range = 22;
     assert.equal(arenaSpell(id, 3).range, range);
     a.x = -range / 2;
     b.x = range / 2;
     fireSlot(s, 2, range);
-    advanceDuel(s, 22);
+    advanceDuel(s, 30);
     assert.ok(b.hits);
   }
 });
@@ -4792,4 +4792,82 @@ test("Both projectile ultimates pierce E in either seat", () => {
       advanceDuel(s, 30);
       assert.ok(b.taken);
     }
+});
+test("Final Flash pierces cover while Kamehameha still stops at trees and walls", () => {
+  for (const obstacle of ["tree", "wall"]) {
+    for (const id of [18, 19]) {
+      const s = arenaDuel(id),
+        [c, t] = s.cats;
+      c.x = -6;
+      t.x = 6;
+      if (obstacle === "tree") c.y = t.y = 16;
+      else
+        s.effects.push({
+          type: "wall",
+          x: 0,
+          y: 0,
+          angle: Math.PI / 2,
+          size: 6,
+          life: 350,
+          total: 350,
+          team: t.team,
+          hp: 500,
+          ids: [6],
+        });
+      step(s, [[0, 0, 12, 0, id === 18 ? 10 : 2], idle]);
+      for (let j = 0; j < 65; j++) step(s, [[0, 0, 12, 0, 0, -2], idle]);
+      assert.ok(id === 18 ? c.beamRange === 44 : c.beamRange < 12);
+      assert.equal(t.hits > 0, id === 18);
+    }
+  }
+});
+test("Benedita resists control from preparation through the last pulse but takes damage", () => {
+  const s = arenaDuel(18),
+    [c, t] = s.cats;
+  step(s, [[0, 0, 6, 0, 10], idle]);
+  for (let j = 0; j < 198; j++) {
+    assert.ok(superArmor(c));
+    Object.assign(c, { stun: 10, freeze: 12, lift: 9, push: 8 });
+    if (j === 30) Object.assign(c, { burn: 23, burnOwner: 1 });
+    step(s, [idle, idle]);
+    assert.equal(c.stun + c.freeze + c.lift + c.push, 0);
+  }
+  assert.equal(t.hits, 20);
+  assert.equal(c.taken, 1);
+  assert.ok(!superArmor(c));
+});
+
+test("Charged attacks pursue a running rival beyond the original lock range, even through a roll", () => {
+  for (const id of [16, 17]) {
+    for (const roll of [true, false]) {
+      const s = arenaDuel(id),
+        [a, b] = s.cats;
+      a.x = -11;
+      b.x = 11;
+      for (let frame = 0; frame < 60; frame++) fireSlot(s, 2, 22);
+      for (let frame = 0; frame < 85; frame++) {
+        step(s, [idle, [1, 0, 1, 0, roll && frame === 3 ? rollCode : 0]]);
+      }
+      assert.ok(b.x > 11);
+      assert.ok(a.x > 11);
+      assert.equal(b.hits, id === 16 ? 1 : 6);
+      assert.equal(a.ninjaDash, 0);
+    }
+  }
+});
+test("Ninjas route around a tree when their locked target changes direction", () => {
+  for (const id of [16, 17]) {
+    const s = arenaDuel(id),
+      [a, b] = s.cats;
+    a.x = -8;
+    b.x = 8;
+    a.y = b.y = 14;
+    fireSlot(s, 2, 16);
+    advanceDuel(s, 1);
+    assert.ok(a.ninjaDash);
+    b.y = 18;
+    advanceDuel(s, 65);
+    assert.equal(b.hits, id === 16 ? 1 : 6);
+    assert.equal(a.ninjaDash, 0);
+  }
 });

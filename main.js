@@ -1497,8 +1497,7 @@ function cursorTarget(range, hook = false, aerial = false) {
     c = s.cats[me];
   if (!mouse) return world();
   const visible = (t, p) =>
-    (!c.ninjaCharge ||
-      Math.hypot(t.x - c.x, t.y - c.y) <= ninjaRange(c.skin)) &&
+    (!c.ninjaCharge || Math.hypot(t.x - c.x, t.y - c.y) <= ninjaRange) &&
     (!hook || grabbable(t)) &&
     (!aerial || canPursue(c, t) || (c.cd <= 1 && grabbable(t))) &&
     p.x >= 0 &&
@@ -1909,7 +1908,7 @@ function tick() {
       if (repeat?.source === "secondary" || repeat?.slot === 1) v[5] = -2;
     }
     if (c.ninjaCharge) {
-      const aim = cursorTarget(ninjaRange(skin));
+      const aim = cursorTarget(ninjaRange);
       v[2] = aim.x - c.x;
       v[3] = aim.y - c.y;
       v[4] = eDown !== null ? 3 : 0;
@@ -2411,7 +2410,7 @@ function hud(s, now, aimPoint) {
         ? " · " + c.airHits + (c.shadowAir ? "/6" : c.staffAir ? "/10" : "/5")
         : "");
   if (c.ninjaCharge) {
-    const range = ninjaRange(skin);
+    const range = ninjaRange;
     $("combo").textContent =
       kits[skin][2].name +
       " · Superarmadura · " +
@@ -2422,13 +2421,15 @@ function hud(s, now, aimPoint) {
         ? "Solte E para avançar"
         : `Sem alvo em ${range} m`;
   }
+  if (c.ninjaDash)
+    $("combo").textContent = kits[skin][2].name + " · Perseguindo";
   if (c.goldTime)
     $("quick").textContent =
       "Forma dourada · " + (c.goldTime / 60).toFixed(1) + "s";
   if (c.kiBeam) {
     const wait = c.kiBeam - c.beamDuration + c.beamPrep;
     $("combo").textContent =
-      (skin === 19 ? "Superarmadura · " : "") +
+      "Superarmadura · " +
       (wait > 0
         ? "Preparando · " + (wait / 60).toFixed(1) + "s"
         : "Guie o raio · " + (c.kiBeam / 60).toFixed(1) + "s");

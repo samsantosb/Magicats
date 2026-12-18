@@ -380,7 +380,7 @@ export const passives = [
     "O R começa com 6 s de recarga. Durante a carga, Boku fica imóvel e só a derrota interrompe a esfera.",
   ],
 ];
-export const ninjaRange = (skin) => (skin === 16 ? 16 : 12);
+export const ninjaRange = 22;
 export const routes = [
   [
     "Ressaca",
@@ -518,7 +518,7 @@ export const techniques = [
   ],
   [
     "Raio veloz",
-    "Segure E por até 1 s e solte para avançar até 16 m com superarmadura.",
+    "Solte E para perseguir um rival visível em até 22 m com superarmadura.",
   ],
   [
     "Expulsão",
@@ -1111,7 +1111,7 @@ export const ultimates = [
   [
     "Final Flash",
     33,
-    "Guie um raio colossal por 3 s com o cursor. Atravessa inimigos até encontrar cobertura.",
+    "Guie um raio de 44 m por 3 s com o cursor. Atravessa inimigos e obstáculos. Superarmadura durante o preparo e o disparo.",
     "#ffdc62",
     0,
   ],
@@ -1167,7 +1167,7 @@ export const superArmor = (c) =>
       c.ninjaCharge ||
       c.ninjaDash ||
       c.palmArmor ||
-      (c.skin === 19 && c.kiBeam) ||
+      c.kiBeam ||
       c.rushing ||
       c.sandCast ||
       c.hookAt ||
@@ -2893,7 +2893,7 @@ export const kits = [
       "Chidori",
       10,
       10,
-      "Segure E por até 1 s. Superarmadura na carga e no avanço de até 16 m. O choque derruba no lugar.",
+      "Carregue E por até 1 s. Persiga o rival visível mais perto do cursor em até 22 m. Superarmadura até o choque, que derruba no lugar.",
     ],
   ],
   [
@@ -2916,7 +2916,7 @@ export const kits = [
       "Rasengan",
       11,
       15,
-      "Segure E por até 1 s e avance até 12 m. Superarmadura da carga ao sexto impacto, que arremessa o alvo.",
+      "Carregue E por até 1 s. Persiga o rival visível mais perto do cursor em até 22 m. Superarmadura até o sexto impacto, que arremessa o alvo.",
     ],
   ],
   ...[18, 19].map((id) => [
@@ -3031,7 +3031,7 @@ export function arenaSpell(id, code) {
       type: (fire
         ? ["kunai", "fireball", "chidori"]
         : ["shuriken", "fuma", "rasengan"])[index],
-      range: index === 2 ? ninjaRange(id) : 72,
+      range: index === 2 ? ninjaRange : 72,
       basic: index === 0,
       damage: (fire ? [4, 23, 42] : [3, 5, 39])[index],
       color: (fire
@@ -7193,8 +7193,7 @@ export function bot(s, i) {
       return command(ready(0) && !blockedLane ? 1 : 0);
     }
     if (c.skin >= 16) {
-      if (ready(2) && d < ninjaRange(c.skin) - 1 && !blockedLane)
-        return command(3);
+      if (ready(2) && d < ninjaRange - 1 && !blockedLane) return command(3);
       if (ready(1) && d < 19 && !blockedLane) return command(2);
       return command(ready(0) && !blockedLane ? 1 : 0);
     }
@@ -7573,7 +7572,7 @@ function ninjaMove(s, c, v) {
     const point = { x: c.x + c.ninjaAimX, y: c.y + c.ninjaAimY };
     c.ninjaPower = c.ninjaCharge / 60;
     c.ninjaCharge = 0;
-    const range = ninjaRange(c.skin);
+    const range = ninjaRange;
     c.ninjaSeat = selectTarget(
       s,
       c,
@@ -7581,28 +7580,34 @@ function ninjaMove(s, c, v) {
       range,
       (t) => Math.hypot(t.x - c.x, t.y - c.y) <= range,
     ).id;
-    c.ninjaDash = range;
+    // Range gates acquisition only. Bound the chase in time in case a route is blocked.
+    c.ninjaDash = 90;
   }
   const t = s.cats[c.ninjaSeat];
   c.cd = c.recovery = 18;
-  if (
-    !canMark(s, c, t, ninjaRange(c.skin)) ||
-    Math.hypot(t.x - c.x, t.y - c.y) > c.ninjaDash + 0.001
-  ) {
+  if (!t?.hp || t.hidden || t.team === c.team) {
     c.ninjaDash = 0;
-    signal(c, "Fora de alcance");
+    signal(c, t ? "Alvo perdido" : "Fora de alcance");
     return;
   }
-  const d = Math.hypot(t.x - c.x, t.y - c.y);
-  c.angle = Math.atan2(t.x - c.x, t.y - c.y);
-  const stride = Math.min(0.94, Math.max(0, d - 1.2));
-  c.x += Math.sin(c.angle) * stride;
-  c.y += Math.cos(c.angle) * stride;
-  c.ninjaDash -= stride;
+  const dx = t.x - c.x,
+    dy = t.y - c.y;
+  const [x, y] = steer(s, c, dx, dy, [], s.effects);
+  const stride = Math.min(0.94, Math.max(0, Math.hypot(dx, dy) - 1.2));
+  c.angle = Math.atan2(x, y);
+  c.moving = stride > 0;
+  c.x += x * stride;
+  c.y += y * stride;
   for (const tree of coverFor(s)) separate(c, tree);
   resolveWalls(s, c);
-  if (Math.hypot(c.x - t.x, c.y - t.y) > 1.5) return;
+  // A roll still avoids damage during its invulnerable frames.
+  if (Math.hypot(c.x - t.x, c.y - t.y) > 1.5 || !canMark(s, c, t, 1.5)) {
+    if (!--c.ninjaDash) signal(c, "Alvo perdido");
+    return;
+  }
+  c.angle = Math.atan2(t.x - c.x, t.y - c.y);
   c.ninjaDash = 0;
+  c.moving = false;
   if (c.skin === 16) {
     const before = t.hits;
     hit(c, t, { type: "chidori", ids: [10], damage: 15 + 27 * c.ninjaPower });
@@ -7676,7 +7681,7 @@ function kiChannel(s, c, v) {
     );
   }
   const pulse = age - c.beamPrep;
-  c.beamRange = clearDistance(s, c, c.angle, final ? 44 : 34);
+  c.beamRange = final ? 44 : clearDistance(s, c, c.angle, 34);
   if (pulse >= 0 && pulse % 9 === 0) {
     const x = Math.sin(c.angle),
       y = Math.cos(c.angle);
@@ -7693,8 +7698,9 @@ function kiChannel(s, c, v) {
       )
         continue;
       if (
+        !final &&
         clearDistance(s, c, Math.atan2(dx, dy), Math.hypot(dx, dy)) <
-        Math.hypot(dx, dy)
+          Math.hypot(dx, dy)
       )
         continue;
       hit(c, t, {

@@ -910,6 +910,32 @@ export function drawNew(g, s, u, t, sub, screen, timeSource) {
     if (now - c.shockAt < 27)
       local(...screen(c.x, c.y, 1), () => chakra(true, 0.9));
     if (!c.ninjaCharge && !c.ninjaDash) continue;
+    if (c.ninjaDash && c.moving) {
+      local(...screen(c.x, c.y, 0.72), () => {
+        g.scale(1, sy);
+        g.rotate(-c.angle);
+        for (let side = -1; side <= 1; side++) {
+          const x = side * 0.42,
+            length = 2.6 + 0.45 * sin(now * 0.8 + side * 2);
+          const trail =
+            c.skin === 16
+              ? [
+                  [x, 0],
+                  [x * 1.7, -0.9],
+                  [x * 0.7, -1.3],
+                  [x * 1.9, -length],
+                ]
+              : [
+                  [x, 0],
+                  [x + 0.23 * sin(now * 0.6), -0.9],
+                  [x - 0.28 * sin(now * 0.6), -1.7],
+                  [x * 1.3, -length],
+                ];
+          line(trail, c.skin === 16 ? "#968cff88" : "#40ccff88", 0.18);
+          line(trail, ice, 0.05);
+        }
+      });
+    }
     const power = c.ninjaCharge ? c.ninjaCharge / 60 : c.ninjaPower;
     local(
       ...screen(c.x + 0.76 * sin(c.angle), c.y + 0.76 * cos(c.angle), 1.17),
