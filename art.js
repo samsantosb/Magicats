@@ -3,7 +3,7 @@ import { woodland, understory } from "./woodland.js";
 import { gouache, tailoring } from "./atelier.js";
 import { breeds, appearance } from "./breeds.js";
 import { buildPlaza } from "./belaflora.js";
-import { cityCover, trunks, daylight } from "./geometry.js";
+import { trunks, daylight } from "./geometry.js";
 import * as T from "three";
 import {
   affinity,
@@ -1879,14 +1879,6 @@ function setCity(active) {
   town.visible = active;
   if (!active || paintTown) return;
   paintTown = buildPlaza(town, breeze);
-  for (const { x, y, size, monument } of cityCover) {
-    if (monument) {
-      shade(group(town, x - 0.46, 0, y + 0.2), size * 2);
-      continue;
-    }
-    if (size === 1.8 || size === 1.25) shade(group(town, x, 0, y), size * 1.78);
-    else tree(x, y + 0.18, size * 3.92, size !== 1.55, town);
-  }
 }
 export function track(s, sub = 0) {
   const c =

@@ -1197,7 +1197,7 @@ function connect(create) {
   host = create;
   status("Conectando…");
   $("training").hidden = $("online").hidden = true;
-  let id = "magicats-sam-v74-" + code,
+  let id = "magicats-sam-v75-" + code,
     p = (peer = create ? new Peer(id) : new Peer());
   // Signalling is needed for new seats only. Keep established P2P matches
   // alive and never re-initialize the roster on a second server "open".
@@ -2140,8 +2140,13 @@ function hud(s, now, aimPoint) {
     pen.clearRect(0, 0, 280, 280);
     if (s.mode === 4) {
       const k = 131.6 / radius;
-      pen.fillStyle = "#07262bce";
-      for (const { x, y, size } of cityCover) {
+      for (const { x, y, size, monument } of cityCover) {
+        pen.fillStyle =
+          monument === "fountain"
+            ? "#84e9ef"
+            : monument === "shop"
+              ? "#ffd18c"
+              : "#07262bce";
         pen.beginPath();
         pen.arc(140 + k * x, 140 + k * y, size * k, 0, 2 * Math.PI);
         pen.fill();
