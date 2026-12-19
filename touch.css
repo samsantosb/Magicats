@@ -468,3 +468,15 @@
     font-size: 21px;
   }
 }
+
+/* Never let stick drags scroll the viewport. Keep lobby and results scrollable. */
+html.touch:has(#hud:not([hidden])) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.touch body:has(#hud:not([hidden])) {
+  position: fixed;
+  inset: 0;
+  min-height: 0;
+  touch-action: none;
+}

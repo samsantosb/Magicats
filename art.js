@@ -1,3 +1,4 @@
+import { cameraAnchor } from "./touch.js";
 import { echoPoint } from "./sim.js";
 import { woodland, understory } from "./woodland.js";
 import { gouache, tailoring } from "./atelier.js";
@@ -2184,6 +2185,7 @@ for (let j = 0; j < 100; j++)
     0.036,
     "rock",
   );
+let anchorX, anchorY, watched;
 let follow = 0,
   inTown = false,
   paintTown;
@@ -2212,16 +2214,27 @@ export function track(s, sub = 0) {
         )
       : 0;
   const pan = Math.sin(Math.PI * phase) ** 2 * 3.6;
-  if (inTown) {
-    camera.position.x = c.x * 0.97;
-    camera.position.z = 15 + c.y * 0.97 - pan;
-    camera.updateMatrixWorld();
-    return;
+  const mobile = document.documentElement.classList.contains("touch");
+  let x = c.x,
+    y = c.y;
+  if (mobile) {
+    if (watched !== s.cats.indexOf(c)) anchorX = anchorY = undefined;
+    watched = s.cats.indexOf(c);
+    x = anchorX = cameraAnchor(anchorX, x, camera.right * 0.36);
+    y = anchorY = cameraAnchor(anchorY, y, scale * 1.274 * 0.28);
   }
+  const factor = mobile ? 1 : inTown ? 0.97 : 0.94;
   const clamp = (x, k) => Math.max(-k, Math.min(x, k));
-  camera.position.x = clamp(c.x * 0.94, Math.max(0, 43.95 - camera.right));
+  camera.position.x = clamp(
+    x * factor,
+    inTown ? Infinity : Math.max(0, 43.95 - camera.right),
+  );
   camera.position.z =
-    15 + clamp(c.y * 0.94 - pan, Math.max(0, 43.45 - scale * 1.274));
+    15 +
+    clamp(
+      y * factor - pan,
+      inTown ? Infinity : Math.max(0, 43.45 - scale * 1.274),
+    );
   camera.updateMatrixWorld();
 }
 const actors = group(stage),
@@ -2264,6 +2277,7 @@ function adaptBuffer(dt) {
   renderer.setPixelRatio(Math.max(0.85, nativeSample * fidelity));
 }
 function resize() {
+  anchorX = anchorY = undefined;
   aspect = innerWidth / innerHeight;
   const handheld = matchMedia("(pointer:coarse)").matches;
   const budget = handheld ? 1250000 : playing ? 3000000 : 4300000;

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bearing, aimScore } from "./touch.js";
+import { bearing, aimScore, cameraAnchor } from "./touch.js";
 import { leadTarget, arenaSpell } from "./sim.js";
 test("Mobile stick has a dead zone and eight network-safe movement directions", () => {
   assert.deepEqual(bearing(3, -4), [0, 0]);
@@ -41,4 +41,12 @@ test("Touch lead follows strafing on waves and shots, skips teleports and keeps 
     assert.ok(aim.y > 1.2 && aim.y <= 2.5);
     assert.deepEqual(leadTarget(c, t, { x: 4, y: 0 }, p, true), t);
   }
+});
+
+test("Touch camera holds through footwork, tracks long runs and stays put on reversal", () => {
+  let anchor;
+  const positions = [-5, -3, -6, -2, 0, 2, 1, -4, -6].map(
+    (x) => (anchor = cameraAnchor(anchor, x, 3)),
+  );
+  assert.deepEqual(positions, [-5, -5, -5, -5, -3, -1, -1, -1, -3]);
 });

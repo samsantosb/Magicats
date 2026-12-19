@@ -136,3 +136,11 @@ export function aimScore(origin, target, point, direct, distance) {
   if (cosine < Math.cos(Math.PI / 12)) return Infinity;
   return (1 - cosine) * 900 + gap * 0.06;
 }
+
+// Keep the world still until the player reaches the edge of the central band.
+export function cameraAnchor(previous, player, margin) {
+  return Math.max(
+    player - margin,
+    Math.min(player + margin, previous ?? player),
+  );
+}
