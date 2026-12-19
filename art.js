@@ -2265,7 +2265,8 @@ function adaptBuffer(dt) {
 }
 function resize() {
   aspect = innerWidth / innerHeight;
-  const budget = playing ? 3000000 : 4300000;
+  const handheld = matchMedia("(pointer:coarse)").matches;
+  const budget = handheld ? 1250000 : playing ? 3000000 : 4300000;
   const sample = Math.min(
     2,
     Math.max(devicePixelRatio, playing ? 1.2 : 1.65),
@@ -2282,6 +2283,8 @@ function resize() {
     : aspect < 1
       ? 5.9
       : Math.max(2.98, 4.6 / aspect);
+  if (playing && handheld && aspect < 1)
+    scale = Math.max(scale, Math.min(23, 9.8 / aspect));
   camera.left = -scale * aspect;
   camera.right = -camera.left;
   camera.top = scale;

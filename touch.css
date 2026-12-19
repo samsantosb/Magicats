@@ -1,0 +1,470 @@
+#stick,
+#areaCast,
+.touchGuide {
+  display: none;
+}
+.touch {
+  --left: max(12px, env(safe-area-inset-left));
+  --right: max(12px, env(safe-area-inset-right));
+  --bottom: max(16px, env(safe-area-inset-bottom));
+  --top: max(8px, env(safe-area-inset-top));
+}
+.touch body {
+  overflow: hidden;
+  min-height: 100dvh;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+.touch :is(button, select, input) {
+  touch-action: manipulation;
+}
+.touch :is(input, select) {
+  font-size: 16px;
+  user-select: text;
+}
+.touch dialog {
+  max-height: 88dvh;
+  max-width: 94vw;
+  overflow: auto;
+}
+.touch .touchGuide {
+  display: block;
+  color: #ffe1a1;
+}
+.touch #lobby {
+  align-items: flex-start;
+  overscroll-behavior: contain;
+  overflow-x: hidden;
+}
+.touch #lobby section {
+  margin-bottom: var(--bottom);
+}
+.touch #lobby #filters {
+  flex-wrap: wrap;
+}
+.touch #lobby #roles {
+  flex: 1 0 100%;
+}
+.touch #lobby #roles button {
+  font-size: 11px;
+  min-height: 32px;
+}
+.touch #lobby #difficulty {
+  flex: auto;
+  max-width: none;
+  font-size: 14px;
+}
+.touch #lobby #skins {
+  grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
+}
+.touch #lobby :is(#modes, #roomActions) {
+  flex-wrap: wrap;
+}
+.touch #lobby :is(#modes, #training, #online, #roomActions) button {
+  min-height: 40px;
+}
+.touch #lobby #turntable {
+  touch-action: pan-y;
+}
+.touch #lobby #turntable::after {
+  display: none;
+}
+.touch #result {
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+  overflow: auto;
+  display: flex;
+}
+.touch #result article {
+  margin: auto;
+  padding: 16px 10px;
+  max-width: 100%;
+  min-width: 0;
+}
+.touch #result button {
+  min-height: 44px;
+}
+.touch #result:not([hidden]) ~ :is(#audio, #tune) {
+  display: none;
+}
+.touch #hud {
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch #hud :is(#exchange, #calendar, #detailsHint) {
+  display: none;
+}
+.touch #hud:not([hidden]) ~ #audio {
+  top: calc(var(--top) + 38px);
+  right: var(--right);
+}
+.touch #hud:not([hidden]) ~ #tune {
+  display: none;
+}
+.touch #hud .exit {
+  top: var(--top);
+  right: var(--right);
+}
+.touch #hud :is(.exit, #inspect, #reset),
+.touch #hud:not([hidden]) ~ #audio {
+  min-height: 34px;
+}
+.touch #hud #radar {
+  left: var(--left);
+  top: var(--top);
+  width: 58px;
+}
+.touch #hud #clock {
+  top: var(--top);
+  max-width: 52vw;
+  font-size: 10px;
+}
+.touch #hud #notice {
+  top: calc(var(--top) + 30px);
+  font-size: 10px;
+  max-width: 44vw;
+}
+.touch #hud #boons {
+  left: var(--left);
+  top: calc(var(--top) + 64px);
+}
+.touch #hud #reset {
+  top: calc(var(--top) + 76px);
+  left: auto;
+  right: var(--right);
+  transform: none;
+}
+.touch #hud #lab {
+  left: var(--left);
+  top: calc(var(--top) + 88px);
+}
+.touch #hud #inspect {
+  font-size: 0;
+}
+.touch #hud #inspect::after {
+  content: "Hitbox";
+  font-size: 11px;
+}
+.touch #hud #frameData {
+  max-width: 80vw;
+  overflow: auto;
+}
+.touch #hud:not(.detailed) footer {
+  display: block;
+  inset: 0;
+  width: auto;
+  height: auto;
+  transform: none;
+  pointer-events: none;
+}
+.touch #hud:not(.detailed) :is(#belt, #keys, #commands) {
+  display: contents;
+  opacity: 1;
+}
+.touch #hud #keys .rune,
+.touch #hud #special,
+.touch #hud #areaCast,
+.touch #hud #roll {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  width: 54px;
+  height: 54px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  right: var(--right);
+  bottom: var(--bottom);
+  grid-template-rows: 1fr;
+}
+.touch #hud #keys .jewel {
+  width: 48px;
+  height: 48px;
+}
+.touch #hud #keys .rune:first-child {
+  width: 70px;
+  height: 70px;
+}
+.touch #hud #keys .rune:first-child .jewel {
+  width: 63px;
+  height: 63px;
+}
+.touch #hud #keys .rune:nth-child(2) {
+  right: calc(var(--right) + 84px);
+  bottom: calc(var(--bottom) + 4px);
+}
+.touch #hud #keys .rune:nth-child(3) {
+  right: calc(var(--right) + 70px);
+  bottom: calc(var(--bottom) + 78px);
+}
+.touch #hud #special {
+  right: calc(var(--right) + 2px);
+  bottom: calc(var(--bottom) + 97px);
+}
+.touch #hud #areaCast {
+  width: 45px;
+  height: 45px;
+  right: calc(var(--right) + 135px);
+  bottom: calc(var(--bottom) + 68px);
+  font: bold 12px system-ui;
+  background: #123840db;
+  color: #ffedbf;
+  border: 2px solid #f7d890;
+}
+.touch #hud #keys .pressed .jewel,
+.touch #hud .pressed {
+  filter: brightness(1.36);
+  outline: 2px solid #fff2b3;
+  outline-offset: 4px;
+}
+.touch #hud #health {
+  position: absolute;
+  left: var(--left);
+  bottom: calc(var(--bottom) + 134px);
+  width: 48px;
+  height: 48px;
+  font-size: 10px;
+}
+.touch #hud #health em {
+  display: none;
+}
+.touch #hud #roll {
+  left: calc(var(--left) + 67px);
+  bottom: calc(var(--bottom) + 131px);
+  border: 2px solid #e7cb87;
+  font: bold 12px system-ui;
+  box-shadow: 0 2px 6px #14212877;
+}
+.touch #hud #combo {
+  position: absolute;
+  bottom: var(--bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 42vw;
+  font-size: 11px;
+}
+.touch #stick {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  bottom: var(--bottom);
+  left: var(--left);
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: radial-gradient(
+    #143e489c,
+    #15344466 62%,
+    #ffe7ab44 63%,
+    #16384980 67%
+  );
+  border: 1px solid #ffdf9ebd;
+  box-shadow: inset 0 0 12px #152a3a99;
+}
+.touch #stick.active {
+  left: var(--sx);
+  top: var(--sy);
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.touch #stick i {
+  width: 46px;
+  height: 46px;
+  border: 2px solid #ffe0a4;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 38% 26%,
+    #bde5dbee,
+    #377571de 60%,
+    #143246df
+  );
+  box-shadow: 0 4px 9px #14304488;
+}
+@media (orientation: portrait) {
+  .touch #lobby #catPicker {
+    width: 68vw;
+  }
+  .touch #lobby #filters {
+    gap: 5px;
+  }
+  .touch #lobby:not([hidden]) ~ :is(#audio, #tune),
+  .touch #lobby #help {
+    top: var(--top);
+    z-index: 2;
+  }
+  .touch #hud #combo {
+    bottom: calc(var(--bottom) + 198px);
+    max-width: 80vw;
+  }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .touch #lobby section {
+    width: min(50vw, 490px);
+    margin-left: var(--left);
+    margin-top: var(--top);
+    padding: 12px;
+  }
+  .touch #lobby #catPicker {
+    width: 32vw;
+    left: 74%;
+    top: 74%;
+  }
+  .touch #lobby #turntable {
+    left: 74%;
+    width: 38vw;
+  }
+  .touch #lobby #heroName {
+    font-size: 20px;
+  }
+  .touch #lobby #breedName {
+    font-size: 11px;
+  }
+  .touch #lobby #roles button {
+    font-size: 10px;
+    padding: 3px;
+  }
+  .touch #lobby:not([hidden]) ~ :is(#audio, #tune),
+  .touch #lobby #help {
+    position: fixed;
+    top: var(--top);
+    bottom: auto;
+    font-size: 11px;
+    padding: 7px 8px;
+  }
+  .touch #lobby:not([hidden]) ~ #tune {
+    right: var(--right);
+  }
+  .touch #lobby:not([hidden]) ~ #audio {
+    right: calc(var(--right) + 180px);
+  }
+  .touch #lobby #help {
+    right: calc(var(--right) + 76px);
+  }
+  .touch #hud #lab {
+    top: var(--top);
+    left: calc(var(--left) + 68px);
+  }
+  .touch #hud #boons {
+    display: none;
+  }
+}
+.touch #hud #roll {
+  left: auto;
+  right: calc(var(--right) + 149px);
+  bottom: var(--bottom);
+}
+.touch #hud #health {
+  left: calc(var(--left) + 31px);
+}
+.touch #hud #areaCast {
+  bottom: calc(var(--bottom) + 72px);
+}
+.touch #result article {
+  max-height: none;
+  overflow: visible;
+}
+@media (max-width: 360px) {
+  .touch #stick {
+    width: 85px;
+    height: 85px;
+  }
+  .touch #hud #health {
+    left: calc(var(--left) + 17px);
+    bottom: calc(var(--bottom) + 100px);
+  }
+  .touch #hud #roll {
+    width: 47px;
+    height: 47px;
+  }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .touch #result :is(#again, .exit, #restart) {
+    width: auto;
+    min-width: 30%;
+    padding: 7px 12px;
+    display: inline-block;
+  }
+  .touch #result #outcome {
+    margin: 2px auto;
+  }
+  .touch #result #scores {
+    margin: 4px 0;
+  }
+  .touch #result #votes:empty {
+    display: none;
+  }
+}
+#frameTools {
+  display: none;
+}
+.touch #hud #lab {
+  display: block;
+  z-index: 2;
+}
+.touch #hud #frameTools {
+  display: inline-flex;
+  gap: 4px;
+  pointer-events: auto;
+}
+.touch #hud #frameTools button {
+  font: 600 11px system-ui;
+  padding: 6px;
+  min-height: 32px;
+  background: #133841e6;
+  color: #fff1c8;
+}
+.touch #hud #frameData {
+  max-height: 45vh;
+  pointer-events: auto;
+  overflow: auto;
+}
+.touch #hud #areaCast.locked {
+  background: #182330b8;
+  border-color: #907f67;
+}
+.touch #lobby.inRoom #members {
+  grid-template-columns: 1fr;
+  max-height: none;
+}
+.touch #lobby #members > div {
+  min-width: 0;
+  white-space: normal;
+}
+.touch #lobby #members span b {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.touch #lobby #roomActions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.touch #lobby #roomActions button {
+  flex: 1 1 auto;
+  min-width: 65px;
+  width: auto;
+}
+.touch #lobby #roomActions .exit {
+  position: static;
+}
+@media (max-width: 360px) {
+  .touch #lobby #roles button {
+    font-size: 10px;
+    padding-inline: 3px;
+  }
+  .touch #lobby #stats {
+    gap: 2px;
+  }
+  .touch #lobby #modes button {
+    font-size: 10px;
+  }
+  .touch #lobby #powers button {
+    font-size: 10px;
+  }
+  .touch #lobby #title {
+    font-size: 21px;
+  }
+}

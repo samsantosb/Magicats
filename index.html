@@ -2,10 +2,11 @@
 <html lang="pt-BR">
   <meta charset="utf-8" /><meta
     name="viewport"
-    content="width=device-width,initial-scale=1"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
   />
   <title>Magicats • Bosque do Sol</title>
   <link rel="stylesheet" href="/look.css" />
+  <link rel="stylesheet" href="/touch.css" />
   <body>
     <main id="lobby">
       <section>
@@ -83,9 +84,12 @@
       <button id="reset">Reiniciar treino</button>
       <aside id="lab" hidden>
         <button aria-pressed="false" id="inspect">F · Hitboxes e frames</button>
+        <span id="frameTools" hidden><button id="pauseLab">Pausar</button><button id="stepLab" disabled>+1 f</button></span>
         <div id="frameData" hidden></div>
       </aside>
       <button class="exit">Sair</button>
+      <div id="stick" aria-hidden="true"><i></i></div>
+      <button id="areaCast" aria-label="Habilidade alternativa de área">Área</button>
       <footer>
         <div id="quick"></div>
         <div id="recipe">
@@ -111,6 +115,7 @@
     </div>
     <dialog>
       <h2>Como jogar</h2>
+      <p class="touchGuide"><b>No celular</b> • Mova com o polegar esquerdo. Segure M1 para atacar ou toque na arena. Um toque rápido nos poderes mira no rival próximo. Arraste o botão para apontar. Solte para lançar M2, E ou R. Segure para canalizar os raios, girar a espada ou carregar os golpes ninja. Área usa a recarga do E. Toque em Rolar para esquivar na direção do movimento.</p>
       <p>◆ Tank protege e abre espaço. ✦ DPS pressiona e finaliza. ✚ Support cura e controla a luta. No 3v3, os trios começam em lados opostos de Belaflora. Use as alamedas laterais para flanquear e as fontes, colunas e bancas como cobertura. A coluna da esquerda na sala é o time A e a da direita é o B. Vence o último time com vida.</p>
       <label class="effectsLevel">Volume dos efeitos <input id="effectsVolume" type="range" min="0" max="100" value="64"></label>
       <p>O aviso vermelho sobre seu gato indica uma ameaça na posição atual. Abaixo do HP dos outros gatos, ↝ mostra a recarga da rolagem em segundos. ✓ indica recarga concluída. Pressione Espaço nos últimos 0,15 s da recuperação para rolar assim que puder.</p>
@@ -191,7 +196,7 @@
       <form id="enter">
         <h2>Entrar na sala</h2>
         <input
-          id="pin"
+          id="pin" autocapitalize="characters" autocomplete="off" spellcheck="false"
           autofocus
           placeholder="Código"
           aria-label="Código da sala"

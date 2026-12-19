@@ -4309,17 +4309,27 @@ export function assistBasic(s, c, ground) {
   return point;
 }
 // Estimate travel once at launch. Projectiles never steer in flight.
-export function leadTarget(c, t, prev, p) {
-  if (!prev || !shotTypes.includes(p.type) || t.dodge || t.push || t.glide)
+export function leadTarget(c, t, prev, p, touch = false) {
+  const wave = touch && p.type === "tsunami";
+  if (
+    !prev ||
+    (!wave && !shotTypes.includes(p.type)) ||
+    t.dodge ||
+    t.push ||
+    t.glide
+  )
     return t;
   const dx = t.x - prev.x,
     dy = t.y - prev.y,
     v = Math.hypot(dx, dy);
   if (!v || v > 0.26) return t;
+  const speed = wave
+    ? waveReach / ((c.skin === 14 ? sandWaveLife : waveLife) - 1)
+    : missileSpeed(c, p);
   const frames = Math.min(
-    10,
-    1.65 / v,
-    Math.hypot(t.x - c.x, t.y - c.y) / missileSpeed(c, p),
+    touch ? 18 : 10,
+    (touch ? 2.5 : 1.65) / v,
+    Math.hypot(t.x - c.x, t.y - c.y) / speed,
   );
   return { x: t.x + dx * frames, y: t.y + dy * frames };
 }

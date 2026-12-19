@@ -1,3 +1,4 @@
+import { touchControls, aimScore } from "./touch.js";
 import { arenaSize, cityCover } from "./geometry.js";
 import { energyMax, isRay } from "./sim.js";
 import {
@@ -253,6 +254,8 @@ $("again").onclick = () => {
 };
 let endAt, mvp;
 function results(s) {
+  mobile.reset();
+  touchLock = undefined;
   endAt = performance.now();
   mvp = matchMvp(s);
   heldBasic = false;
@@ -565,7 +568,10 @@ function powers(id) {
     const title = document.createElement("b");
     title.textContent = m ? m.name : passives[id][0];
     let detail = m ? m.description : passives[id][1];
-    if (i === 2 && aimedE(id)) detail += " Confirme com M1.";
+    if (i === 2 && aimedE(id))
+      detail += document.documentElement.classList.contains("touch")
+        ? " Arraste E e solte para lançar."
+        : " Confirme com M1.";
     if (i === 2 && skies[id].name !== m.name)
       detail +=
         " " +
@@ -805,6 +811,8 @@ $("help").onclick = () => document.querySelector("dialog").showModal();
 $("close").onclick = () => document.querySelector("dialog").close();
 document.querySelectorAll(".exit").forEach((b) => (b.onclick = () => leave()));
 function leave(reason = "") {
+  mobile.reset();
+  touchLock = undefined;
   modeGuide();
   $("result").hidden = true;
   roomRound = round = 0;
@@ -834,6 +842,8 @@ function leave(reason = "") {
   status(reason);
 }
 function launch(skins, humans, index, training = false) {
+  mobile.reset();
+  touchLock = undefined;
   if (!validRoster(skins)) return;
   noteUntil = -1;
   resetSounds();
@@ -885,6 +895,7 @@ function launch(skins, humans, index, training = false) {
   last = performance.now();
   acc = 0;
   showDetails(false);
+  $("areaCast").hidden = skin >= 16 || skin === 9;
   $("hud").hidden = false;
   $("lobby").hidden = true;
   $("keys").innerHTML = kits[skin]
@@ -1318,10 +1329,11 @@ $("begin").onclick = () => {
 const directions = new Set();
 let rollAim = null,
   rollUntil = 0;
-const direction = () => [
-  Number(directions.has("KeyD")) - Number(directions.has("KeyA")),
-  Number(directions.has("KeyS")) - Number(directions.has("KeyW")),
-];
+const direction = () =>
+  mobile.direction() ?? [
+    Number(directions.has("KeyD")) - Number(directions.has("KeyA")),
+    Number(directions.has("KeyS")) - Number(directions.has("KeyW")),
+  ];
 const skyRepeatMs = 650;
 // 200 ms at 60 Hz. Holding a button must never reserve the next recovery.
 const tapBuffer = 12;
@@ -1340,8 +1352,18 @@ let labPaused = false;
 function setLab(open) {
   labPaused = false;
   $("inspect").setAttribute("aria-pressed", String(open));
-  $("frameData").hidden = !open;
+  $("frameData").hidden = $("frameTools").hidden = !open;
+  $("pauseLab").textContent = "Pausar";
+  $("stepLab").disabled = true;
 }
+$("pauseLab").onclick = () => {
+  labPaused = !labPaused;
+  $("pauseLab").textContent = labPaused ? "Retomar" : "Pausar";
+  $("stepLab").disabled = !labPaused;
+};
+$("stepLab").onclick = () => {
+  if (labPaused && running && game?.s.practice) tick();
+};
 $("inspect").onclick = () => setLab($("frameData").hidden);
 function showDetails(open) {
   $("hud").classList.toggle("detailed", open);
@@ -1365,7 +1387,7 @@ onkeydown = (e) => {
     if (e.code === "KeyF") return $("inspect").click();
     if (!$("frameData").hidden) {
       if (e.code === "KeyP") {
-        labPaused = !labPaused;
+        $("pauseLab").click();
         return;
       }
       if (e.code === "Period" && labPaused) {
@@ -1379,25 +1401,7 @@ onkeydown = (e) => {
     return;
   }
   if (e.code === "Space") {
-    eDown = null;
-    const c = game.s.cats[me];
-    if (
-      c.hp &&
-      c.captive == null &&
-      c.grabbing == null &&
-      !c.hookAt &&
-      rollWait(c) <= tapBuffer
-    ) {
-      // Cancel earlier attacks here, so a later click in this same frame survives.
-      cast = 0;
-      repeat = pendingAim = armed = null;
-      noteUntil = -1;
-      rollUntil = game.s.t + tapBuffer;
-      const [x, y] = direction(),
-        point = world();
-      rollAim =
-        x || y ? [x, y] : mouse ? [point.x - c.x, point.y - c.y] : [0, 0];
-    }
+    requestRoll();
     return;
   }
 
@@ -1533,6 +1537,16 @@ function spellTarget() {
     u = screen(1, 0)[0] - screen(0, 0)[0];
   const skill = spell(skin, activeSkill().code);
   if (skill.type === "mark") return cursorTarget(skill.range, skill.hook);
+  if (
+    touchLock != null &&
+    selected < 2 &&
+    armed !== 3 &&
+    skill.type !== "snowball"
+  ) {
+    const t = s.cats[touchLock];
+    if (t?.hp && !t.hidden)
+      return aimedAt(s, { x: t.x, y: t.y, id: touchLock, touch: true }, skill);
+  }
   if (skin >= 12 && !skill.basic && !s.cats[me].kiBeam) return ground;
   if (skill.type === "snowball") return cursorTarget();
   let best = 1,
@@ -1563,8 +1577,8 @@ function aimedAt(s, point, skill) {
   const t = s.cats[point.id];
   if (!t?.hp) return point;
   const prev = game.history.get(s.t - 1)?.before.cats[point.id];
-  const { x, y } = leadTarget(s.cats[me], t, prev, skill);
-  return { x, y, id: point.id };
+  const { x, y } = leadTarget(s.cats[me], t, prev, skill, point.touch);
+  return { x, y, id: point.id, touch: point.touch };
 }
 function requestSpell(index, automatic = false) {
   const c = game.s.cats[me];
@@ -1683,7 +1697,109 @@ function releaseE() {
   cast = skyCode;
   pendingAim = skin === 9 ? spellTarget() : world();
 }
+function requestRoll() {
+  eDown = null;
+  const c = game.s.cats[me];
+  if (
+    c.hp &&
+    c.captive == null &&
+    c.grabbing == null &&
+    !c.hookAt &&
+    rollWait(c) <= tapBuffer
+  ) {
+    // Cancel earlier attacks here, so a later click in this same frame survives.
+    cast = 0;
+    repeat = pendingAim = armed = null;
+    noteUntil = -1;
+    rollUntil = game.s.t + tapBuffer;
+    const [x, y] = direction(),
+      point = world();
+    rollAim = x || y ? [x, y] : mouse ? [point.x - c.x, point.y - c.y] : [0, 0];
+  }
+}
+let touchLock;
+function touchAim({ direct, point }) {
+  const s = game.s,
+    c = s.cats[me];
+  const origin = screen(c.x, c.y);
+  const gain = Math.min(innerWidth, innerHeight) / 148;
+  const aim = direct
+    ? point
+    : point && [origin[0] + point[0] * gain, origin[1] + point[1] * gain];
+  let best = Infinity;
+  touchLock = undefined;
+  mouse = aim;
+  for (const t of s.cats) {
+    if (!canMark(s, c, t, arenaSize(s) * 2)) continue;
+    const p = screen(t.x, t.y);
+    if (p[0] < 0 || p[0] >= innerWidth || p[1] < 0 || p[1] >= innerHeight)
+      continue;
+    const d = Math.hypot(t.x - c.x, t.y - c.y);
+    const score = aimScore(
+      origin,
+      direct ? screen(t.x, t.y, 1.25) : p,
+      aim,
+      direct,
+      d,
+    );
+    if (score < best) {
+      best = score;
+      mouse = p;
+      touchLock = t.seat;
+    }
+  }
+  if (!mouse) {
+    const [dx, dy] = direction();
+    mouse = screen(
+      c.x + 10 * (dx || dy ? dx : Math.sin(c.angle)),
+      c.y + 10 * (dx || dy ? dy : Math.cos(c.angle)),
+    );
+  }
+}
+const mobile = touchControls($("hud"), {
+  active: () => running && !finished && game,
+  aim: touchAim,
+  roll: requestRoll,
+  start(slot) {
+    if (slot === 0) {
+      heldBasic = true;
+      castAbility(0, "mouse");
+    } else if (slot === 1 && (skin === 9 || skin === 19)) {
+      castAbility(1, "secondary");
+    } else if (slot === 2 && (skin === 16 || skin === 17)) {
+      castAbility(2, null);
+      if (cast === 3) eDown = performance.now();
+    } else if (slot === 3 && skin === 18) {
+      castAbility(3, null);
+    } else {
+      cancelBasic();
+      selected = slot === 3 ? 0 : Math.min(slot, 2);
+      armed = slot === 4 ? skyCode : slot;
+    }
+  },
+  end(slot, cancel) {
+    if (slot === 0) heldBasic = false;
+    if (repeat?.source === "mouse" || repeat?.source === "secondary")
+      repeat = null;
+    eDown = null;
+    const queued = armed;
+    armed = null;
+    if (!cancel && queued !== null && running && !finished) {
+      if (queued === skyCode) {
+        const c = game.s.cats[me];
+        if (!cast && c.hp && c.slots[2].lock <= tapBuffer) {
+          cast = skyCode;
+          pendingAim = world();
+        }
+      } else castAbility(slot, null);
+    }
+    selected = 0;
+    touchLock = undefined;
+  },
+});
 onblur = () => {
+  mobile.reset();
+  touchLock = undefined;
   showDetails(false);
   armed = null;
   eDown = null;
@@ -1703,6 +1819,8 @@ onmouseup = (e) => {
     repeat = null;
 };
 onpointermove = (e) => {
+  if (e.pointerType === "touch") return;
+  touchLock = undefined;
   mouse = [e.clientX, e.clientY];
 };
 $("hud").oncontextmenu = (e) => e.preventDefault();
@@ -1796,6 +1914,7 @@ function tick() {
       repeat = { slot: 2, source: "KeyE" };
       eDown = null;
     }
+    mobile.track();
     if (rollAim && t > rollUntil) rollAim = null;
     if (!rollAim) repeatReady(c);
     if (
@@ -1985,11 +2104,15 @@ function hud(s, now, aimPoint) {
     });
     $("vital").textContent = c.hp + " / " + c.max;
     const wait = rollWait(c);
-    $("roll").textContent = rollAim
-      ? "Esquiva na fila"
-      : wait
-        ? "Espaço · " + (Math.ceil(wait / 6) / 10).toFixed(1) + "s"
-        : "Espaço · Rolar";
+    $("roll").textContent = document.documentElement.classList.contains("touch")
+      ? wait
+        ? (Math.ceil(wait / 6) / 10).toFixed(1) + "s"
+        : "Rolar"
+      : rollAim
+        ? "Esquiva na fila"
+        : wait
+          ? "Espaço · " + (Math.ceil(wait / 6) / 10).toFixed(1) + "s"
+          : "Espaço · Rolar";
     $("roll").style.setProperty(
       "--fill",
       100 * Math.max(0, 1 - wait / rollCooldown) + "%",
@@ -2185,7 +2308,13 @@ function hud(s, now, aimPoint) {
       const [hero, dummy] = game.s.cats;
       $("frameData").textContent = [
         "60 Hz · Quadro " + s.t,
-        labPaused ? "P · Retomar   . · +1 f" : "P · Pausar e avançar",
+        document.documentElement.classList.contains("touch")
+          ? labPaused
+            ? "Pausado"
+            : "Em tempo real"
+          : labPaused
+            ? "P · Retomar   . · +1 f"
+            : "P · Pausar e avançar",
         "Preparo       " + (s.startup || 0) + " f",
         "Recuperação   " + (s.recovery || 0) + " f",
         "Hitstun¹      " + (dummy.lastStun || 0) + " f",
@@ -2217,6 +2346,13 @@ function hud(s, now, aimPoint) {
         ? (Math.ceil(lock / 6) / 10).toFixed(1) + "s"
         : "";
     });
+    if (!$("areaCast").hidden) {
+      const lock = c.slots[2].lock;
+      $("areaCast").textContent = lock
+        ? (Math.ceil(lock / 6) / 10).toFixed(1) + "s"
+        : "Área";
+      $("areaCast").classList.toggle("locked", !!lock);
+    }
     $("slots").textContent =
       c.armor && !selected
         ? "Esmagar · 0.9s"
@@ -2328,8 +2464,11 @@ function hud(s, now, aimPoint) {
                   : "Recarga · ") +
                 (Math.ceil(c.slots[selected].lock / 6) / 10).toFixed(1) +
                 "s"
-              : ["Clique esquerdo", "Clique direito", "Tecla E"][selected] +
-                " · Pronta";
+              : (document.documentElement.classList.contains("touch")
+                  ? keyLabel[selected]
+                  : ["Clique esquerdo", "Clique direito", "Tecla E"][
+                      selected
+                    ]) + " · Pronta";
     if (repeat) {
       const remaining =
         repeat.slot === 3 ? c.ultimate : c.slots[repeat.slot].lock;
@@ -2442,6 +2581,8 @@ function hud(s, now, aimPoint) {
         : activeSkill().name + " · Mire na arena";
   } else if (mobilityE(skin, cast))
     $("combo").textContent = "Movimento na fila";
+  if (armed !== null && document.documentElement.classList.contains("touch"))
+    $("combo").textContent = "Arraste para mirar · Solte para lançar";
   if (c.channelEnd)
     $("combo").textContent =
       castState(c) + " · " + ((c.channelEnd - s.t) / 60).toFixed(1) + "s";
